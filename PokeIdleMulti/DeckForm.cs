@@ -45,6 +45,7 @@ internal sealed class DeckForm : Form
 
     private readonly Dictionary<string, bool?> _kickLive = new();
     private readonly Dictionary<string, bool?> _twitchLive = new();
+    private readonly OfficialStreamers _official = new();
     private DateTime _liveCheckAt;
     private bool _liveChecking;
     private bool _watching;
@@ -1028,7 +1029,7 @@ internal sealed class DeckForm : Form
                 + (site == LiveSite.Twitch && watcher?.Status(k.Channel) is { Length: > 0 } light ? " " + light : "")
                 + (site == LiveSite.Kick && _kickWatchers[index]?.Status(k.Channel) is { Length: > 0 } kickLight ? " " + kickLight : "")
                 + ((site == LiveSite.Kick ? redeem : twitchRedeem)?.Text(k.Channel) is { Length: > 0 } points ? $" ({points})" : ""));
-            if (_config.TwitchChannels.Count > 0 && _config.TwitchLives > 0)
+            if (LiveChannels(LiveSite.Twitch).Count > 0 && _config.TwitchLives > 0)
                 parts.Add(_twitchLogin[index] == false ? "Twitch: entre na Twitch (Lives → Mostrar)"
                         + (_twitchSeen[index] is string seen ? $" [{seen}]" : "")
                     : window.TwitchChannels.Any() ? "Twitch no ar: " + string.Join(", ", Played(LiveSite.Twitch))
@@ -1049,7 +1050,7 @@ internal sealed class DeckForm : Form
             else if (twitchRedeem is { NoLogin: true } && window.TwitchChannels.Any())
                 parts.Add("pontos da Twitch: entre na Twitch nas lives desta conta");
             var playback = Played(LiveSite.Kick);
-            if (_config.KickChannels.Count > 0 && _config.KickLives > 0)
+            if (LiveChannels(LiveSite.Kick).Count > 0 && _config.KickLives > 0)
                 parts.Add(kick.Count > 0 ? "Kick no ar: " + string.Join(", ", playback)
                     : _config.Kick[index].Slots == 0 ? "Kick: todas fechadas no botão lives"
                     : _kickLive.Count == 0 ? "Kick: conferindo quem está no ar…"
@@ -1736,6 +1737,7 @@ internal sealed class DeckForm : Form
                 return;
             }
             pane.ShowInfoTip(BonusLine(index, summary));
+            UpdateOfficial(summary);
             await GuardBonusAsync(index, summary);
         }
         finally
@@ -1743,6 +1745,25 @@ internal sealed class DeckForm : Form
             _bonusBusy[index] = false;
         }
     }
+
+    private void UpdateOfficial(BonusSummary summary)
+    {
+        var now = DateTime.Now;
+        bool changed = false;
+        foreach (var (site, info) in new[] { (LiveSite.Twitch, summary.Twitch), (LiveSite.Kick, summary.Kick) })
+        {
+            if (info is null || info.Channels.Count == 0)
+                continue;
+            changed |= _official.Update(site, info.Channels, now);
+            var status = site == LiveSite.Kick ? _kickLive : _twitchLive;
+            foreach (var channel in _official.Streamers(site, now) ?? Array.Empty<BonusChannel>())
+                status[channel.Login] = channel.Live;
+        }
+        if (changed)
+            ApplyLives();
+    }
+
+    private List<string> LiveChannels(LiveSite site) => _official.Channels(site, _config.Channels(site), DateTime.Now);
 
     /// <summary>O tempo que falta do bônus escolhido em cada site, para a dica do cabeçalho; null sem bônus escolhido.</summary>
     private string? BonusLine(int index, BonusSummary summary)
@@ -2420,7 +2441,7 @@ internal sealed class DeckForm : Form
         if (_env is null || _lives[index] is not null || _panes[index].Off)
             return;
         var urls = new List<string>();
-        int twitchSlots = Math.Min(_config.TwitchLives, _config.TwitchChannels.Count);
+        int twitchSlots = Math.Min(_config.TwitchLives, LiveChannels(LiveSite.Twitch).Count);
         if (twitchSlots > 0)
         {
             // Sem login da Twitch nesta conta ainda: uma aba para entrar, e os players só abrem depois (sem login não
@@ -2430,7 +2451,7 @@ internal sealed class DeckForm : Form
                 urls.Add("https://www.twitch.tv/login");
         }
 
-        int kickSlots = Math.Min(_config.KickLives, _config.KickChannels.Count);
+        int kickSlots = Math.Min(_config.KickLives, LiveChannels(LiveSite.Kick).Count);
         if (urls.Count > 0 || twitchSlots > 0 || kickSlots > 0)
         {
             _lives[index] = await LivesWindow.CreateAsync(_env, _panes[index].ProfileName, _config.AccountNames[index], urls,
@@ -2470,8 +2491,11 @@ internal sealed class DeckForm : Form
         _liveCheckAt = DateTime.Now.AddMinutes(2);
         try
         {
-            var kick = _config.KickLives > 0 ? _config.KickChannels.ToList() : new List<string>();
-            var twitch = _config.TwitchLives > 0 ? _config.TwitchChannels.ToList() : new List<string>();
+            var now = DateTime.Now;
+            var kick = _config.KickLives > 0
+                ? LiveChannels(LiveSite.Kick).Where(c => !_official.IsOfficial(LiveSite.Kick, c, now)).ToList() : new List<string>();
+            var twitch = _config.TwitchLives > 0
+                ? LiveChannels(LiveSite.Twitch).Where(c => !_official.IsOfficial(LiveSite.Twitch, c, now)).ToList() : new List<string>();
             var kickLive = Task.WhenAll(kick.Select(KickLive.IsLiveAsync));
             var twitchLive = TwitchLive.LiveAsync(twitch);
             var kickNow = await kickLive;
@@ -3016,7 +3040,7 @@ internal sealed class DeckForm : Form
             {
                 // Sem as fechadas no botão twitch da conta, e cada uma levou a vaga dela junto.
                 var twitch = _config.Twitch[i];
-                var open = _config.TwitchChannels.Where(c => !twitch.Closed.Contains(c));
+                var open = LiveChannels(LiveSite.Twitch).Where(c => !twitch.Closed.Contains(c));
                 window.SetLives(LiveSite.Twitch, _twitchLogin[i] == false ? new()
                     : KickLive.Pick(open, _twitchLive, twitch.SlotsOf(_config.TwitchLives)).Select(c => (c, TwitchLiveUrl(i, c))).ToList());
             }
@@ -3024,7 +3048,7 @@ internal sealed class DeckForm : Form
             {
                 // Sem as fechadas no botão lives da conta, e cada uma levou a vaga dela junto.
                 var kick = _config.Kick[i];
-                var channels = _config.KickChannels.Where(c => !kick.Closed.Contains(c));
+                var channels = LiveChannels(LiveSite.Kick).Where(c => !kick.Closed.Contains(c));
                 window.SetLives(LiveSite.Kick, KickLive.Pick(channels, _kickLive, kick.SlotsOf(_config.KickLives)).Select(c => (c, KickLiveUrl(i, c))).ToList());
             }
         }
@@ -4663,6 +4687,8 @@ internal sealed class DeckForm : Form
             await Eval(_panes[0], GuardSocket);
             await Eval(_panes[0], GuardState(10));
             await RefreshBonusAsync(0);
+            var officialKick = LiveChannels(LiveSite.Kick);
+            bool officialOffline = _kickLive.GetValueOrDefault("faturetosl") == false;
             var guardRedeems = _fakeRedeems.ToList();
             bool guardLogged = _redeemLog.LinesOf(0).Any(l => l.EndsWith(
                 $"  {account0} · Kick · surskity: guarda do bônus: o de XP vence em 10 min; resgato aqui (1000 pontos, canal offline)"));
@@ -4685,6 +4711,11 @@ internal sealed class DeckForm : Form
             _config.RedeemKick = new KickReward?[Accounts];
             _redeemKick[0].Restart();
             _guard.Restart();
+            _official.Clear();
+            _kickLive.Remove("faturetosl");
+            Check("lives do jogo: a lista oficial que o jogo manda entra antes da do deck, com o 'ao vivo' do jogo",
+                officialKick.Count > 1 && officialKick[0] == "faturetosl" && officialKick.Skip(1).SequenceEqual(_config.KickChannels) && officialOffline,
+                $"Kick={string.Join(",", officialKick)} faturetosl no ar={_kickLive.GetValueOrDefault("faturetosl")}");
             Check("guarda do bônus: com o bônus vencendo, resgata 1 num canal fora das lives (offline primeiro) e confere que o tempo subiu",
                 guardRedeems.Count == 1 && guardRedeems[0].StartsWith("surskity xp Bearer 123|abc ") && guardLogged && guardRedeemLogged && waiting
                 && confirmed && guardTip.Contains("Kick XP: 1 h ") && guardTip.EndsWith("(guarda do bônus ligada)") && _fakeRedeems.Count == 1 && noneLogs == 1,
@@ -5323,6 +5354,31 @@ internal sealed class DeckForm : Form
             MarkVoted(1, DateTime.Now.AddHours(23).AddMinutes(59).AddSeconds(30));
             Check("com a hora do IdleHub o 'votou' já conta o tempo", _panes[1].VoteText == "🗳 23 h 59 min", _panes[1].VoteText ?? "");
             _votedAt[1] = default;
+
+            var officialNow = DateTime.Now;
+            var official = new OfficialStreamers();
+            bool officialFirst = official.Update(LiveSite.Twitch, new[]
+            {
+                new BonusChannel { Login = "Rodil", Live = true }, new BonusChannel { Login = "cogu", Live = false },
+                new BonusChannel { Login = "rodil", Live = true }, new BonusChannel { Login = " ", Live = true },
+            }, officialNow);
+            bool officialSame = official.Update(LiveSite.Twitch, new[]
+            {
+                new BonusChannel { Login = "rodil", Live = true }, new BonusChannel { Login = "cogu", Live = false },
+            }, officialNow.AddSeconds(30));
+            bool officialLive = official.Update(LiveSite.Twitch, new[]
+            {
+                new BonusChannel { Login = "rodil", Live = true }, new BonusChannel { Login = "cogu", Live = true },
+            }, officialNow.AddMinutes(1));
+            var officialMerged = official.Channels(LiveSite.Twitch, new[] { "tftoddy", "COGU", "" }, officialNow.AddMinutes(1));
+            var officialStale = official.Channels(LiveSite.Twitch, new[] { "tftoddy" }, officialNow.AddMinutes(7));
+            Check("lives do jogo: os oficiais com o bônus ligado na ordem do jogo, depois os extras sem repetir; sem notícia do jogo há 5 min, só os extras",
+                officialFirst && !officialSame && officialLive
+                && officialMerged.SequenceEqual(new[] { "rodil", "cogu", "tftoddy" })
+                && official.IsOfficial(LiveSite.Twitch, "Rodil", officialNow.AddMinutes(1)) && !official.IsOfficial(LiveSite.Kick, "rodil", officialNow)
+                && official.Channels(LiveSite.Kick, new[] { "biscoitao" }, officialNow).SequenceEqual(new[] { "biscoitao" })
+                && officialStale.SequenceEqual(new[] { "tftoddy" }),
+                $"primeira={officialFirst} igual={officialSame} mudou={officialLive} juntos={string.Join(",", officialMerged)} velha={string.Join(",", officialStale)}");
 
             // O cabeçalho da conta 1 (com extensão, kick, carrinho e voto) na grade e em colunas, a mais apertada:
             // a imagem para conferir o tamanho dos botões, e o que não coube.

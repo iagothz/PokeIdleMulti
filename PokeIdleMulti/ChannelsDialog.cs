@@ -15,9 +15,10 @@ internal sealed class ChannelsDialog : Form
     private static readonly object[] Rewards = { "Não resgatar", "+15% XP · 300", "+15% Captura · 500", "+15% Shiny · 1000" };
 
     private const string ListTip =
-        "Um canal por linha, como aparece no endereço (twitch.tv/rodil → rodil). Use os streamers oficiais do painel de bônus " +
-        "do jogo.\n\nO deck abre o player das primeiras da lista que estiverem no ar, até o número de \"Lives abertas por conta\" " +
-        "(a primeira tem prioridade), e não deixa live offline aberta. Ao salvar, as lives abertas reabrem com os canais novos." +
+        "Um canal por linha, como aparece no endereço (twitch.tv/rodil → rodil). Os streamers oficiais com o bônus ligado vêm " +
+        "sozinhos do painel de bônus do jogo, na ordem dele, e esta lista entra depois deles como extra (e vale sozinha enquanto " +
+        "nenhuma conta está no jogo).\n\nO deck abre o player das primeiras que estiverem no ar, até o número de \"Lives abertas " +
+        "por conta\" (a primeira tem prioridade), e não deixa live offline aberta. Ao salvar, as lives abertas reabrem com os canais novos." +
         "\n\nAs lives abrem leves: o player da Twitch fica parado e o da Kick em branco (só para o baú e os resgates), e quem " +
         "assiste é o deck, sem navegador. Gasta quase nada e rende igual.";
 
