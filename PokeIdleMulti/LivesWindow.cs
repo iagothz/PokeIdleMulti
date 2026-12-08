@@ -28,7 +28,7 @@ internal sealed class LivesWindow : Form
     private readonly ToolStripButton _fullPage = new("Página inteira")
     {
         Alignment = ToolStripItemAlignment.Right, CheckOnClick = true, Visible = false,
-        ToolTipText = "Mostra a página toda da live (com o vídeo), se algo do chat ficar cortado",
+        ToolTipText = "Mostra a página toda da live (com o vídeo e o menu do site: entrar, sair da conta, tela cheia…)",
     };
     private readonly ToolStripButton _next = new("Próxima conta ▶") { Alignment = ToolStripItemAlignment.Right, Visible = false };
     private int _selected;
@@ -41,7 +41,7 @@ internal sealed class LivesWindow : Form
     private CoreWebView2Environment _env = null!;
     private string _profile = "";
     private Action<CoreWebView2>? _setup;
-    private Func<LiveSite, string, string> _chatUrl = (_, channel) => channel;
+    private Func<LiveSite, string, bool, string> _chatUrl = (_, channel, _) => channel;
 
     // A página do canal da Kick é desenhada na largura de computador, que põe o chat numa lateral de 340 px à
     // direita com o botão dos pontos embaixo (na largura de celular esse botão some). Na coluna de cada live
@@ -100,6 +100,7 @@ internal sealed class LivesWindow : Form
         public WebView2? Chat { get; set; }
         public string? ChatChannel { get; set; }
         public bool ChatLoaded { get; set; }
+        public bool ChatFull { get; set; }
     }
 
     // Aceita o aviso de conteúdo adulto da Twitch (sem isso o vídeo nem começa), manda tocar se estiver pausado e
@@ -446,7 +447,7 @@ internal sealed class LivesWindow : Form
     /// de 05/11 (sem DRM e janela pequena fora da tela). Só o teste de consumo mexe neles, para comparar.
     /// </summary>
     public static Task<LivesWindow> CreateAsync(CoreWebView2Environment env, string profile, string accountName,
-        IEnumerable<string> urls, int twitchSlots, int kickSlots, Func<LiveSite, string, string> chatUrl, Action<CoreWebView2>? setup,
+        IEnumerable<string> urls, int twitchSlots, int kickSlots, Func<LiveSite, string, bool, string> chatUrl, Action<CoreWebView2>? setup,
         bool lean = true, bool cuts0511 = true)
     {
         var window = new LivesWindow(accountName)
@@ -792,8 +793,12 @@ internal sealed class LivesWindow : Form
     {
         page.ChatChannel = page.Channel;
         page.ChatLoaded = false;
-        page.Chat?.CoreWebView2?.Navigate(page.Channel is null || page.Site is not LiveSite site ? "about:blank" : _chatUrl(site, page.Channel));
+        page.ChatFull = WantsFullSite(page);
+        page.Chat?.CoreWebView2?.Navigate(page.Channel is null || page.Site is not LiveSite site ? "about:blank" : _chatUrl(site, page.Channel, page.ChatFull));
     }
+
+    private bool WantsFullSite(Page page) =>
+        page.Site == LiveSite.Twitch && _fullPage.Checked && _selected < _pages.Count && _pages[_selected] == page;
 
     private static void CloseChat(Page page)
     {
@@ -828,6 +833,12 @@ internal sealed class LivesWindow : Form
             CloseChat(page);
         else if (page.Chat is not null && page.ChatChannel != channel)
             NavigateChat(page);
+    }
+
+    public bool FullPage
+    {
+        get => _fullPage.Checked;
+        set => _fullPage.Checked = value;
     }
 
     private ChatView CurrentChat => !_revealed ? ChatView.Hidden : Columns ? ChatView.Points : ChatView.Full;
@@ -900,6 +911,8 @@ internal sealed class LivesWindow : Form
         // Na tela, numa aba de live: abre as páginas do chat que faltam.
         if (_revealed && (columns || SelectedSite is not null))
             ShowChats();
+        foreach (var page in _pages.Where(p => p.Chat?.CoreWebView2 is not null && p.ChatFull != WantsFullSite(p)))
+            NavigateChat(page);
         if (CurrentChat != _chatApplied)
             ApplyChat();
     }
