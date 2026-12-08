@@ -149,6 +149,36 @@ internal sealed class AccountPane : UserControl
     /// <summary>A página do jogo abriu um link do IdleHub (o "votar" de dentro do jogo).</summary>
     public event Action<AccountPane, string>? VoteLinkRequested;
 
+    public event Action<AccountPane, string>? PainelMensagem;
+
+    public event Action<AccountPane>? PaginaReiniciando;
+
+    public Task PostarNoPainelAsync(string json)
+    {
+        var feito = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Postar()
+        {
+            try
+            {
+                if (Core is not CoreWebView2 core)
+                    throw new InvalidOperationException("A conta não tem página aberta");
+                core.PostWebMessageAsJson(json);
+                feito.TrySetResult();
+            }
+            catch (Exception erro)
+            {
+                feito.TrySetException(erro);
+            }
+        }
+        if (IsDisposed || !IsHandleCreated)
+            feito.TrySetException(new InvalidOperationException("A conta não está pronta"));
+        else if (InvokeRequired)
+            BeginInvoke(Postar);
+        else
+            Postar();
+        return feito.Task;
+    }
+
     public int Index { get; }
     public string ProfileName => $"conta{Index + 1}";
     public string AccountName { get; set; } = "";
@@ -189,6 +219,7 @@ internal sealed class AccountPane : UserControl
         core.NavigationStarting += (_, e) =>
         {
             Diag?.Navigation(e.Uri, e.IsRedirected);
+            PaginaReiniciando?.Invoke(this);
             if (e.IsRedirected || Off || _wiping)
                 return;
             _openSince = _failedSince = null;
@@ -245,7 +276,9 @@ internal sealed class AccountPane : UserControl
             {
                 return;
             }
-            if (message is not null && message.StartsWith(PaneDiag.MessagePrefix))
+            if (message is not null && message.StartsWith(PokeIdleDeck.Painel.Protocolo.MensagemPagina.Prefixo, StringComparison.Ordinal))
+                PainelMensagem?.Invoke(this, message);
+            else if (message is not null && message.StartsWith(PaneDiag.MessagePrefix))
                 Diag?.Page(message);
             else if (message == "F11")
                 FullscreenRequested?.Invoke(this);
@@ -257,6 +290,7 @@ internal sealed class AccountPane : UserControl
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Restock.Script);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Pvp.Script);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Bonus.Script);
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(PainelScript.Script);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(FrameLimitScript);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(SpriteLimitScript);
         _fpsScript = null;

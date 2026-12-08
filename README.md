@@ -45,7 +45,7 @@ configurações continuam, porque não ficam no exe.
 
 1. **Entre no jogo em cada conta.** As 4 abrem na tela de login do pokeidle.io; cada uma guarda o próprio
    login.
-2. **Dê nome às contas.** Na barra de cima, clique com o botão direito no botão da conta → **Renomear…**
+2. **Dê nome às contas.** Na barra lateral, clique com o botão direito no botão da conta → **Renomear…**
    (o nick do jogo, por exemplo).
 3. **Desligue o que não usa.** O ⏻ no canto direito do cabeçalho de cada conta desliga a conta inteira (jogo,
    extensões, lives e voto), e ela não gasta nada até ligar de novo. Uma conta parada na tela de login gasta
@@ -68,7 +68,7 @@ configurações continuam, porque não ficam no exe.
   🛒 recompra, ⚔ fila de PvP, 🗳 voto no TopIdle e os botões das extensões. Ao lado do nome aparece há quanto tempo a conta
   está rodando e os avisos (por exemplo, "na tela de login"). Com as contas em colunas, o cabeçalho se aperta
   para nenhum botão sumir; se ainda faltar espaço, o ⚔ e o 🛒 desligados saem dele (os dois ficam no botão
-  direito da conta, na barra de cima).
+  direito da conta, na barra lateral).
 - **Jogo que não abre:** se a página carrega mas o jogo fica na tela de abertura (o logo com a barra de carga),
   sem conectar nem mostrar o login, em 60 s o deck recarrega a conta sozinho; se de novo não abrir, espera mais a
   cada vez (2 min, 3 min… até 5 min). Página que nem carregou (sem internet, site fora do ar) também é tentada de
@@ -77,7 +77,7 @@ configurações continuam, porque não ficam no exe.
   registro dos resgates, extensões, resgate em lote) e as caixas de aviso são escuras, com cantos arredondados e
   botões em português com o verbo (os que apagam ou gastam em vermelho). O registro de cada janela fica recolhido:
   abre no **▸ Registro**. As explicações ficam nas dicas (passe o mouse no ⓘ).
-- **Zoom:** **− Zoom 100% +** na barra de cima muda todas as contas juntas (na setinha, de 50% a 150%).
+- **Zoom:** **− Zoom 100% +** na barra lateral muda todas as contas juntas (na setinha, de 50% a 150%).
   Ampliar uma conta põe o zoom em 100%; voltar para a grade ou as colunas devolve o zoom de antes (por
   exemplo, 50% para as 4 contas caberem na tela).
 - **⇄ Eco:** ligado, um clique numa conta se repete nas outras, no mesmo botão (pelo caminho e pelo texto
@@ -156,7 +156,7 @@ próxima vez que a página carregar.
 ### Apagar os dados da conta
 
 Para a conta que continua travada depois da carga mesmo com o ⟳: o jogo guarda o login e o id do aparelho no
-localStorage, e o recarregar limpo deixa os dois. No clique direito da conta (barra de cima), **Apagar os dados da conta
+localStorage, e o recarregar limpo deixa os dois. No clique direito da conta (barra lateral), **Apagar os dados da conta
 (entrar de novo)…** sai do jogo, apaga e abre o jogo na tela de login:
 
 - **Apagar o jogo:** tudo o que o site do jogo guarda na conta (localStorage, IndexedDB, cookies, os do Cloudflare
@@ -250,7 +250,28 @@ página; o deck percebe quando o voto entra. A barra de baixo diz quais contas p
 - Cada extensão com popup ganha um botão no cabeçalho da conta. Extensão nova só entra na página depois de
   recarregar a conta (⟳).
 - **🎯 Sniper:** com o Rotom Sniper instalado, liga e desliga ele em todas as contas (ou uma por uma) pela
-  barra de cima.
+  barra lateral.
+
+### ▤ Painel nativo (em construção)
+
+O painel da direita vai substituir a extensão pokeidle-helper: tudo o que ela faz passa a ser do próprio deck.
+Esta primeira fase entrega a base:
+
+- **Barra lateral:** a barra de botões fica à esquerda, e o **▤ Painel** mostra ou esconde o painel.
+- **Painel da direita:** uma conta por vez, escolhida no seletor do topo. Embaixo dele, a linha de status
+  ("● conectado · nick · hunt · Nv"). As abas (Sessão, Hunts, Top Catch, Progresso, Time, Economia, Drops,
+  Bestiário, Histórico, Automação, Mercado, Opções) ainda estão vazias e ganham conteúdo nas próximas fases.
+  A largura se ajusta arrastando a divisória, e a largura, a conta e a aba ficam salvas no `deck.json`.
+- **Leitura do jogo:** o `painel.js` lê as mensagens que o jogo recebe, sem mudar nada no que o jogo ou as
+  extensões veem, e manda para o deck só o que o painel usa, já sem token, e-mail e outros dados sensíveis.
+- **Banco por conta:** cada nick ganha um banco SQLite em `%LOCALAPPDATA%\PokeIdleMulti\painel\conta-<nick>.db`,
+  aberto quando o jogo informa o nick.
+- **Log do painel:** `%LOCALAPPDATA%\PokeIdleMulti\painel\logs\painel.log`, em JSON por linha, com rotação
+  (5 MB por arquivo, 3 arquivos). Não grava token, e-mail nem senha.
+
+A configuração do painel é opcional: copie o `painel.example.json` para `%LOCALAPPDATA%\PokeIdleMulti\painel.json`
+e mude o que precisar: `logLevel` (`DEBUG`, `INFO`, `WARN` ou `ERROR`) e os tempos da sessão em ms
+(`sessaoMinimaMs`, `pausaMaximaMs`, `amostraMinimaMs`). Um campo inválido faz o painel usar o padrão inteiro, e o motivo vai para o log.
 
 ## Configurar
 
@@ -259,7 +280,7 @@ Quase tudo se configura pelas janelas do deck, e fica salvo sozinho em
 
 | Onde | O quê |
 |---|---|
-| Botão direito na conta, na barra de cima | Renomear, apagar os dados (entrar de novo), recarregar, som, desligar, lives nesta conta, diagnóstico, recompra, fila de PvP |
+| Botão direito na conta, na barra lateral | Renomear, apagar os dados (entrar de novo), recarregar, som, desligar, lives nesta conta, diagnóstico, recompra, fila de PvP |
 | **Lives** | Quais contas abrem lives; mostrar a janela das lives |
 | **Lives → Config…** | Canais da Twitch e da Kick (em ordem de prioridade), quantas lives da Twitch e da Kick abrir por conta, o resgate automático dos pontos (qual bônus cada conta resgata em cada site) e o baú da Twitch |
 | **🛒** no cabeçalho | Recompra da conta: pokebola, revives, poções, ouro mínimo |
@@ -307,6 +328,8 @@ dotnet publish PokeIdleMulti.csproj -c Release -r win-x64 --self-contained true 
 O exe sai em `publish\PokeIdleMulti.exe` (renomeie para `PokeIdleDeck.exe`). Com `--self-contained false` ele
 fica com ~1,5 MB, mas aí o PC precisa do .NET 8 Desktop Runtime.
 
+**Testes do painel:** na raiz do repositório, `dotnet test PokeIdleMulti.sln -c Release`.
+
 **Autoteste:** `PokeIdleDeck.exe --self-test` abre contas de teste (em `%LOCALAPPDATA%\PokeIdleMulti\selftest`,
 sem mexer nas suas), confere tudo e grava o resultado em `%TEMP%\PokeIdleDeck-selftest.txt`. A janela dele
 abre no monitor principal. Apague a pasta `selftest` antes de cada rodada.
@@ -315,7 +338,10 @@ abre no monitor principal. Apague a pasta `selftest` antes de cada rodada.
 
 | Arquivo | O quê |
 |---|---|
-| `DeckForm.cs` | A janela, a barra de cima e a de baixo, os layouts, lives, voto e o autoteste |
+| `DeckForm.cs` | A janela, a barra lateral e a de baixo, os layouts, lives, voto e o autoteste |
+| `DeckForm.Painel.cs`, `PainelLateral.cs`, `Painel.cs`, `painel.js` | O painel da direita: a ligação com cada conta, o controle e o script que lê as mensagens do jogo |
+| `..\PokeIdleDeck.Painel` | A biblioteca do painel nativo (protocolo, estado do jogo, catálogos, banco por conta e log), sem WinForms |
+| `..\PokeIdleDeck.Painel.Tests` | Os testes da biblioteca (xUnit) |
 | `AccountPane.cs` | Uma conta: o cabeçalho e a página do jogo |
 | `DeckConfig.cs` | O `deck.json` |
 | `LivesWindow.cs`, `TwitchLive.cs`, `KickLive.cs`, `VideoQuality.cs`, `AdBlock.cs` | As lives da Twitch e da Kick |

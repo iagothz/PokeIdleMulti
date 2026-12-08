@@ -1,0 +1,237 @@
+using PokeIdleDeck.Painel.Catalogos;
+using PokeIdleDeck.Painel.Configuracao;
+using PokeIdleDeck.Painel.Conta;
+using PokeIdleDeck.Painel.Persistencia;
+using PokeIdleDeck.Painel.Protocolo;
+using PokeIdleDeck.Painel.Registro;
+
+namespace PokeIdleMulti;
+
+internal sealed partial class DeckForm
+{
+    private void CriarPainel()
+    {
+        var pasta = Path.Combine(_root, "painel");
+        if (_selfTest && Directory.Exists(pasta))
+            Directory.Delete(pasta, true);
+        var (config, avisos) = ConfigPainel.Carregar(Path.Combine(_root, "painel.json"));
+        _configPainel = config;
+        _logArquivoPainel = new LogArquivoRotativo(Path.Combine(pasta, "logs"), config.NivelLog, config.Logs.MaxBytesPorSegmento, config.Logs.MaxSegmentos);
+        _logPainel = _logArquivoPainel.ComModulo("deck");
+        foreach (var aviso in avisos)
+            _logPainel.Warn(aviso);
+        for (int i = 0; i < Accounts; i++)
+        {
+            int indice = i;
+            var pane = _panes[i];
+            var servico = new ServicoConta(i, pasta, _logArquivoPainel, pane.PostarNoPainelAsync);
+            pane.PainelMensagem += (_, bruto) => servico.ReceberDaPagina(bruto);
+            pane.PaginaReiniciando += _ => servico.ReiniciarPagina();
+            servico.Mudou += instantaneo =>
+            {
+                if (IsDisposed || !IsHandleCreated)
+                    return;
+                BeginInvoke(() =>
+                {
+                    if (_config.PainelConta == indice)
+                        _painel.Mostrar(instantaneo);
+                });
+            };
+            _servicos[i] = servico;
+        }
+        _painel.Width = _config.PainelLargura;
+        _painel.MostrarContas(_config.AccountNames, _config.PainelConta);
+        _painel.Aba = _config.PainelAba;
+        _painel.Mostrar(_servicos[_config.PainelConta].Atual);
+        _painel.ContaEscolhida += EscolherContaDoPainel;
+        _painel.AbaEscolhida += aba =>
+        {
+            _config.PainelAba = aba;
+            SaveConfig();
+        };
+        _divisor.SplitterMoved += (_, _) =>
+        {
+            _config.PainelLargura = _painel.Width;
+            SaveConfig();
+        };
+        AplicarVisibilidadePainel();
+        _logPainel.Info("Painel iniciado", new Dictionary<string, object?> { ["visivel"] = _config.PainelVisivel, ["conta"] = _config.PainelConta + 1 });
+    }
+
+    private void EscolherContaDoPainel(int conta)
+    {
+        _config.PainelConta = conta;
+        _painel.Mostrar(_servicos[conta].Atual);
+        SaveConfig();
+    }
+
+    private void AlternarPainel()
+    {
+        _config.PainelVisivel = !_config.PainelVisivel;
+        AplicarVisibilidadePainel();
+        SaveConfig();
+    }
+
+    private void AplicarVisibilidadePainel()
+    {
+        _painel.Visible = _divisor.Visible = _config.PainelVisivel;
+        _painelButton.Checked = _config.PainelVisivel;
+    }
+
+    private void AtualizarPainel()
+    {
+        if (_painel.Visible)
+            _painel.Mostrar(_servicos[_config.PainelConta].Atual);
+    }
+
+    private async Task CarregarCatalogosAsync()
+    {
+        var log = _logPainel.ComModulo("catalogos");
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            await CarregadorCatalogos.CarregarAsync(_configPainel.Jogo, new FontesHttp(http, _configPainel.Jogo.Origem), log, _painelCancelamento.Token);
+        }
+        catch (OperationCanceledException) when (_painelCancelamento.IsCancellationRequested)
+        {
+        }
+        catch (Exception erro)
+        {
+            log.Error("Falha ao carregar os catálogos do jogo", null, erro);
+        }
+    }
+
+    private void FecharPainel()
+    {
+        _painelCancelamento.Cancel();
+        try
+        {
+            if (!Task.WhenAll(_servicos.Where(s => s is not null).Select(s => s.DisposeAsync().AsTask())).Wait(TimeSpan.FromSeconds(3)))
+                _logPainel.Warn("Serviços do painel não fecharam em 3 s");
+        }
+        catch (Exception erro)
+        {
+            _logPainel.Error("Falha ao fechar os serviços do painel", null, erro);
+        }
+        _logPainel.Info("Painel fechado");
+        _logArquivoPainel?.Dispose();
+    }
+
+    private async Task SelfTestPainelAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar)
+    {
+        const string Socket = """
+            (() => {
+              window.__estadoSocket = 1;
+              const ws = new WebSocket('wss://deck.test/');
+              Object.defineProperty(ws, 'readyState', { get: () => window.__estadoSocket, configurable: true });
+              window.__enviados = [];
+              window.__jogo = 0;
+              ws.addEventListener('message', () => window.__jogo++);
+              ws.send = d => window.__enviados.push(JSON.parse(d));
+              window.__msg = o => ws.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(o) }));
+              return 1;
+            })()
+            """;
+        const string Extensao = """
+            (() => {
+              window.__ext = 0;
+              const Anterior = window.WebSocket;
+              window.WebSocket = new Proxy(Anterior, {
+                construct(t, a, n) { const ws = Reflect.construct(t, a, n); ws.addEventListener('message', () => window.__ext++); return ws; },
+              });
+              return 1;
+            })()
+            """;
+        static string Welcome(string nick) =>
+            "window.__msg({ t: 'welcome', token: 'segredo-painel', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [] }], " +
+            "estado: { cheio: true, nick: '" + nick + "', email: 'painel@teste.invalid', level: 7, gold: 100, huntSlug: 'bellsprout' } }); 1";
+        Task<string> Eval(int conta, string script) => _panes[conta].WebView.ExecuteScriptAsync(script);
+        async Task<string> Enviados(int conta) => await Eval(conta, "JSON.stringify(window.__enviados.map(m => m.t))");
+
+        if (!_config.PainelVisivel)
+            AlternarPainel();
+        _painel.SelecionarConta(0);
+
+        await Eval(0, Socket);
+        await Eval(0, Welcome("teste"));
+        bool chegou = await esperar(() => _servicos[0].Atual is { Nick: "teste", HuntSlug: "bellsprout", Level: 7 } && _painel.TextoStatus.Contains("Bellsprout"), 3);
+        check("painel: o welcome da conta 1 chega ao serviço; o painel mostra conectado, o nick e a hunt",
+            chegou && _painel.TextoStatus.StartsWith("● conectado") && _painel.TextoStatus.Contains("Bellsprout") && _painel.TextoStatus.Contains("Nv 7"),
+            $"status='{_painel.TextoStatus}' nick={_servicos[0].Atual.Nick}");
+
+        await Eval(1, Socket);
+        await Eval(1, Welcome("outra"));
+        await esperar(() => _servicos[1].Atual.Nick == "outra", 3);
+        _painel.SelecionarConta(1);
+        string mostrado = _painel.TextoStatus;
+        string mandados = await Enviados(0) + await Enviados(1);
+        check("painel: trocar a conta no seletor troca o que aparece e não manda nada ao jogo",
+            mostrado.Contains("outra") && _config.PainelConta == 1 && mandados == "\"[]\"\"[]\"",
+            $"status='{mostrado}' conta={_config.PainelConta + 1} enviados={mandados}");
+        _painel.SelecionarConta(0);
+
+        var enviado = await _servicos[0].EnviarAsync(Comando.TopCatchPedir());
+        string socket = await Enviados(0);
+        await Eval(0, "window.__estadoSocket = 3; 1");
+        await Task.Delay(1000);
+        var semConexao = await _servicos[0].EnviarAsync(Comando.TopCatchPedir());
+        await Eval(0, "window.__estadoSocket = 1; 1");
+        check("painel: comando vai pelo socket e volta enviado; sem socket aberto volta sem-conexao",
+            enviado.Enviado && socket.Contains("topcatch.pedir") && semConexao.Motivo == MotivoRecusa.SemConexao,
+            $"1º={enviado} socket={socket} 2º={semConexao}");
+
+        await Eval(0, Extensao);
+        await Eval(0, Socket);
+        long antes = _servicos[0].Atual.Processadas;
+        await Eval(0, "for (let i = 0; i < 25; i++) window.__msg({ t: 'estado', estado: { gold: 1000 + i } }); 1");
+        bool todas = await esperar(() => _servicos[0].Atual.Processadas - antes >= 25, 3);
+        await Task.Delay(300);
+        string jogo = await Eval(0, "window.__jogo");
+        string extensao = await Eval(0, "window.__ext");
+        long painel = _servicos[0].Atual.Processadas - antes;
+        check("painel: com a extensão de teste carregada, o jogo, a extensão e o painel recebem a mesma mensagem",
+            todas && jogo == "25" && extensao == "25" && painel == 25 && _servicos[0].Atual.Gold == 1024,
+            $"jogo={jogo} extensão={extensao} painel={painel} gold={_servicos[0].Atual.Gold}");
+
+        int cargas = _panes[0].Loads;
+        _panes[0].Reload();
+        bool recarregou = await esperar(() => _panes[0].Loads > cargas && _panes[0].Status == PaneStatus.Ok, 20);
+        await Eval(0, Socket);
+        await Task.Delay(1000);
+        var depois = await _servicos[0].EnviarAsync(Comando.TopCatchPedir());
+        string socketNovo = await Enviados(0);
+        check("painel: recarregar a página troca o socket acompanhado",
+            recarregou && depois.Enviado && socketNovo.Contains("topcatch.pedir"),
+            $"recarregou={recarregou} resultado={depois} socket={socketNovo}");
+
+        var estado = WindowState;
+        var limites = Bounds;
+        WindowState = FormWindowState.Normal;
+        Bounds = new Rectangle(Location, new Size(1280, 800));
+        await Task.Delay(600);
+        var fora = _bar.Items.Cast<ToolStripItem>()
+            .Where(i => i.Available && (i.Placement != ToolStripItemPlacement.Main || !_bar.ClientRectangle.Contains(i.Bounds)))
+            .Select(i => string.IsNullOrEmpty(i.Text) ? i.GetType().Name : i.Text).ToList();
+        check("painel: a barra lateral mostra todos os itens, sem overflow, com a janela em 1280x800",
+            !_bar.OverflowButton.Visible && fora.Count == 0,
+            $"fora=[{string.Join(", ", fora)}] barra={_bar.Bounds} janela={Bounds.Size}");
+        Bounds = limites;
+        WindowState = estado;
+
+        string banco = Path.Combine(_root, "painel", NomeArquivoConta.De("teste"));
+        string pastaLogs = Path.Combine(_root, "painel", "logs");
+        var arquivos = Directory.Exists(pastaLogs) ? Directory.GetFiles(pastaLogs) : Array.Empty<string>();
+        var textos = arquivos.Select(LerCompartilhado).ToList();
+        bool vazou = textos.Any(t => t.Contains("segredo-painel") || t.Contains("painel@teste.invalid"));
+        check("painel: o banco da conta 1 foi criado com o nick e o log do painel não tem token",
+            File.Exists(banco) && arquivos.Length > 0 && !vazou,
+            $"banco={File.Exists(banco)} logs={arquivos.Length} vazou={vazou}");
+    }
+
+    private static string LerCompartilhado(string caminho)
+    {
+        using var fluxo = new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var leitor = new StreamReader(fluxo);
+        return leitor.ReadToEnd();
+    }
+}

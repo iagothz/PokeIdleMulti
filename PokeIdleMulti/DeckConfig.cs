@@ -69,6 +69,14 @@ internal sealed class DeckConfig
 
     public bool Maximized { get; set; } = true;
 
+    public bool PainelVisivel { get; set; } = true;
+
+    public int PainelLargura { get; set; } = 380;
+
+    public int PainelConta { get; set; }
+
+    public string PainelAba { get; set; } = PainelLateral.AbaPadrao;
+
     /// <summary>
     /// Contas (1 a 4) que mantêm as lives abertas. O bônus só vale para a conta do jogo vinculada
     /// à Twitch/Kick logada nas lives dela, então normalmente é só a main.
@@ -218,6 +226,9 @@ internal sealed class DeckConfig
         config.PvpScreen = Fill(config.PvpScreen, _ => PvpScreens.Off).Select(PvpScreens.Normalized).ToArray();
         config.PvpSpeed = Fill(config.PvpSpeed, _ => 0d).Select(PvpScreens.NormalizedSpeed).ToArray();
         config.Focused = Math.Clamp(config.Focused, 0, Accounts - 1);
+        config.PainelLargura = Math.Clamp(config.PainelLargura, PainelLateral.LarguraMinima, PainelLateral.LarguraMaxima);
+        config.PainelConta = Math.Clamp(config.PainelConta, 0, Accounts - 1);
+        config.PainelAba = PainelLateral.Abas.Any(a => a.Chave == config.PainelAba) ? config.PainelAba : PainelLateral.AbaPadrao;
         config.GameFps = Math.Clamp(config.GameFps, 5, 60);
         config.SpriteMs = Math.Clamp(config.SpriteMs, 220, 10000);
         config.KickPointsHeight = Math.Clamp(config.KickPointsHeight, 300, 3000);

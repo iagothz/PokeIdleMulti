@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
+using PokeIdleDeck.Painel.Configuracao;
+using PokeIdleDeck.Painel.Conta;
+using PokeIdleDeck.Painel.Registro;
 
 namespace PokeIdleMulti;
 
@@ -10,7 +13,7 @@ namespace PokeIdleMulti;
 /// as contas ficam em grade 2×2, em colunas ou uma ampliada. As lives da Twitch/Kick rodam escondidas
 /// numa janela à parte, no perfil da conta vinculada.
 /// </summary>
-internal sealed class DeckForm : Form
+internal sealed partial class DeckForm : Form
 {
     private const string GameUrl = "https://pokeidle.io/app";
     private const int Accounts = 4;
@@ -73,12 +76,20 @@ internal sealed class DeckForm : Form
     private readonly ToolStripDropDownButton _zoomButton = new("Zoom 100%");
     private readonly ToolStripButton _zoomInButton = new("+");
     private readonly ToolStripDropDownButton _livesButton = new("Lives");
-    private readonly ToolStripDropDownButton _kickButton = new("💰 Pontos da Kick") { Visible = false };
-    private readonly ToolStripDropDownButton _twitchButton = new("💰 Pontos da Twitch") { Visible = false };
+    private readonly ToolStripDropDownButton _kickButton = new("💰 Kick") { Visible = false };
+    private readonly ToolStripDropDownButton _twitchButton = new("💰 Twitch") { Visible = false };
     private readonly ToolStripButton _extensionsButton = new("🧩 Extensões");
     private readonly ToolStripDropDownButton _sniperButton = new("🎯 Sniper") { Visible = false };
     private readonly bool[] _hasSniper = new bool[Accounts];
     private readonly ToolStripButton _fullscreenButton = new("⛶ Tela cheia");
+    private readonly ToolStripButton _painelButton = new("▤ Painel");
+    private readonly PainelLateral _painel = new() { Dock = DockStyle.Right };
+    private readonly Splitter _divisor = new() { Dock = DockStyle.Right, Width = 4, BackColor = Theme.Border, MinSize = PainelLateral.LarguraMinima, MinExtra = 300 };
+    private readonly ServicoConta[] _servicos = new ServicoConta[Accounts];
+    private readonly CancellationTokenSource _painelCancelamento = new();
+    private LogArquivoRotativo? _logArquivoPainel;
+    private ILogPainel _logPainel = null!;
+    private ConfigPainel _configPainel = ConfigPainel.Padrao;
     private readonly ToolStripSplitButton _ultraButton = new("⚡ ULTRA");
     private readonly ToolStripStatusLabel _ram = new();
     private readonly ToolStripStatusLabel _voteStatus = new();
@@ -191,11 +202,13 @@ internal sealed class DeckForm : Form
             _grid.Controls.Add(pane);
         }
         _grid.Resize += (_, _) => ArrangePanes();
+        CriarPainel();
 
-        // Encaixe: o que preenche entra primeiro, as barras depois.
         Controls.Add(_grid);
-        Controls.Add(_status);
+        Controls.Add(_divisor);
+        Controls.Add(_painel);
         Controls.Add(_bar);
+        Controls.Add(_status);
 
         RestoreWindowBounds();
         _clock.Tick += (_, _) => OnClock();
@@ -204,7 +217,9 @@ internal sealed class DeckForm : Form
     private void BuildBar()
     {
         Theme.Style(_bar);
-        _bar.Padding = new Padding(6, 3, 6, 3);
+        _bar.Dock = DockStyle.Left;
+        _bar.LayoutStyle = ToolStripLayoutStyle.VerticalStackWithOverflow;
+        _bar.Padding = new Padding(3, 6, 3, 6);
         _bar.Items.Add(new ToolStripLabel("PokeIdle Deck") { Font = new Font(_bar.Font, FontStyle.Bold), ForeColor = Theme.Accent });
         _bar.Items.Add(new ToolStripSeparator());
 
@@ -280,6 +295,10 @@ internal sealed class DeckForm : Form
         _ultraButton.DropDownOpening += (_, _) => FillUltraMenu();
         ShowUltra();
         _ultraButton.DropDownItems.Add("…");
+        _painelButton.Alignment = ToolStripItemAlignment.Right;
+        _painelButton.ToolTipText = "Mostra ou esconde o painel da direita, com os dados de uma conta por vez";
+        _painelButton.Click += (_, _) => AlternarPainel();
+        _bar.Items.Add(_painelButton);
         _bar.Items.Add(_fullscreenButton);
         _bar.Items.Add(_ultraButton);
         _bar.Items.Add(_extensionsButton);
@@ -356,6 +375,8 @@ internal sealed class DeckForm : Form
 
         _clock.Start();
         OnClock();
+        if (!_selfTest)
+            _ = CarregarCatalogosAsync();
         if (_selfTest)
         {
             _ = RunSelfTestAsync();
@@ -692,6 +713,7 @@ internal sealed class DeckForm : Form
     {
         _clock.Stop();
         SaveWindowBounds();
+        FecharPainel();
         SaveConfig();
         for (int i = 0; i < Accounts; i++)
             CloseLives(i);
@@ -852,6 +874,7 @@ internal sealed class DeckForm : Form
         _kickButton.Visible = _lives.Any(l => l is not null && l.Tabs(LiveSite.Kick).Any());
         _twitchButton.Visible = _lives.Any(l => l is not null && l.Tabs(LiveSite.Twitch).Any());
         RenderLiveButtons();
+        _painel.MostrarContas(_config.AccountNames, _config.PainelConta);
     }
 
     /// <summary>Os botões kick e twitch de cada conta: o que dá para fechar ou abrir de novo, ou por que não tem nada.</summary>
@@ -872,7 +895,7 @@ internal sealed class DeckForm : Form
         var limit = _config.Limits(site)[index];
         if (_lives[index] is null)
             return (false, false, !_config.LivesAccounts.Contains(index + 1)
-                ? "As lives estão desligadas nesta conta (ligue em Lives, na barra de cima)"
+                ? "As lives estão desligadas nesta conta (ligue em Lives, na barra lateral)"
                 : $"Nenhuma live da {site} para abrir (Lives → Config…)");
         if (limit.Limited)
             return (true, true, $"Lives da {site} fechadas nesta conta: " + (limit.Slots == 0 ? "todas" : ShutText(index, site)) +
@@ -1071,6 +1094,7 @@ internal sealed class DeckForm : Form
     {
         foreach (var pane in _panes)
             pane.RefreshHeader();
+        AtualizarPainel();
         // Medir lista todos os processos do navegador e abre cada um: a cada 10 s basta (e a CPU sai mais estável).
         if (_seconds++ % 10 == 0)
             _ = UpdateMemoryAsync();
@@ -5449,6 +5473,7 @@ internal sealed class DeckForm : Form
                 _ram.Text?.StartsWith("RAM ~") == true && _ram.Text.Contains(" CPU ") && _ram.Text.Contains(" · Kick ")
                 && _ram.Text.Contains(" · Twitch ") && _ram.Text.Contains(" · Deck ") && !_ram.Text.Contains("Conta")
                 && _ram.ToolTipText?.Contains("jogo: ") == true, _ram.Text ?? "");
+            await SelfTestPainelAsync((nome, ok, detalhe) => Check(nome, ok, detalhe), WaitFor);
         }
         catch (Exception ex)
         {
