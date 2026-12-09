@@ -101,4 +101,52 @@ public sealed class BackupTests
         Assert.Equal("pokeidle-helper-backup.json", Backup.NomeDaParte(0));
         Assert.Equal("pokeidle-helper-backup-parte-2.json", Backup.NomeDaParte(1));
     }
+
+    [Fact]
+    public void Ler_coage_numeros_e_zera_contadores_e_mapas_invalidos_como_o_zod()
+    {
+        var o = No(Nova("a")).AsObject();
+        o["inicio"] = null;
+        o["fim"] = "5000";
+        o["msAtivo"] = "600000";
+        o["abates"] = null;
+        o["gold"] = "12";
+        o["capturas"] = "x";
+        o["huntNome"] = 7;
+        o["bolas"] = JsonNode.Parse("""{"1":"dois"}""");
+        o["drops"] = "nada";
+        var r = Backup.Ler(new JsonArray(o));
+        var s = Assert.Single(r.Sessoes);
+        Assert.Equal(0, r.Invalidas);
+        Assert.Equal(0, s.Inicio);
+        Assert.Equal(5000, s.Fim);
+        Assert.Equal(600_000, s.MsAtivo);
+        Assert.Equal(0, s.Abates);
+        Assert.Equal(12, s.Gold);
+        Assert.Equal(0, s.Capturas);
+        Assert.Equal("", s.HuntNome);
+        Assert.Empty(s.Bolas);
+        Assert.Empty(s.Drops);
+    }
+
+    [Fact]
+    public void Ler_ainda_recusa_inicio_negativo_ou_nao_numerico()
+    {
+        var negativo = No(Nova("a")).AsObject();
+        negativo["inicio"] = -1;
+        var texto = No(Nova("b")).AsObject();
+        texto["fim"] = "abc";
+        Assert.Equal(2, Backup.Ler(new JsonArray(negativo, texto)).Invalidas);
+    }
+
+    [Fact]
+    public void Partes_gravam_acentos_sem_escapar_como_o_json_do_navegador()
+    {
+        var s = Nova("a");
+        s.HuntNome = "Caverna Ñandú";
+        var texto = Assert.Single(Backup.Partes([s], "1.0.0-é", 1));
+        Assert.Contains("\"huntNome\":\"Caverna Ñandú\"", texto);
+        Assert.Contains("\"versao\":\"1.0.0-é\"", texto);
+        Assert.Equal("Caverna Ñandú", Backup.Ler(JsonNode.Parse(texto)).Sessoes[0].HuntNome);
+    }
 }

@@ -172,4 +172,12 @@ public sealed class RepositorioMercadoTests : IDisposable
         Assert.Equal(["a"], _r.AnunciosAtivos().Select(a => a.Id));
         Assert.Single(_log.Mensagens(NivelLog.Warn));
     }
+
+    [Fact]
+    public void Anuncios_ativos_com_filtro_nem_le_o_json_dos_vistos_antes_do_inicio()
+    {
+        _banco.Executar("INSERT INTO anunciosMercado (id, ultimaVez, sumiuEm, json) VALUES ($id, 1, NULL, $json);", ("$id", "velho"), ("$json", "{x"));
+        Assert.Empty(_r.AnunciosAtivos(new FiltroAtivos(1_000, 2_000)));
+        Assert.Empty(_log.Mensagens(NivelLog.Warn));
+    }
 }

@@ -55,7 +55,7 @@ public sealed class BackupContaTests : IDisposable
     public void Backup_grava_todas_as_sessoes_na_pasta_da_conta()
     {
         var app = Criar(Nova("a"), Nova("b"));
-        var r = app.FazerBackup(new GravadorBackup(_pasta), "1.2.3");
+        var r = app.FazerBackup(new GravadorBackup(_pasta, "Downloads"), "1.2.3");
         Assert.True(r.Ok);
         var arquivo = Assert.Single(r.Arquivos);
         Assert.Equal(@"pokeidle-helper\Ash_K\pokeidle-helper-backup.json", arquivo);
@@ -119,5 +119,32 @@ public sealed class BackupContaTests : IDisposable
         app.DefinirBackupAutomatico(false);
         Assert.False(app.Backup.Automatico);
         Assert.False(Criar().Backup.Automatico);
+    }
+
+    [Fact]
+    public void Mensagem_do_backup_mostra_a_pasta_de_verdade()
+    {
+        var app = Criar(Nova("a"));
+        var arquivo = Assert.Single(app.FazerBackup(new GravadorBackup(_pasta), "1").Arquivos);
+        Assert.Equal($@"Backup gravado em {_pasta}\{arquivo}", app.Backup.Mensagem);
+    }
+
+    [Fact]
+    public void Rotulo_da_raiz_so_diz_downloads_quando_e_a_pasta_padrao()
+    {
+        Assert.Equal("Downloads", GravadorBackup.RotuloDa(@"C:\Users\a\Downloads\", @"C:\Users\a\downloads"));
+        Assert.Equal(@"D:\Baixados", GravadorBackup.RotuloDa(@"D:\Baixados", @"C:\Users\a\Downloads"));
+    }
+
+    [Fact]
+    public void Backup_automatico_espera_a_importacao_da_extensao()
+    {
+        var app = Criar(Nova("a"));
+        Assert.False(app.BackupAutomaticoPronto);
+        app.IniciarImportacao();
+        Assert.True(app.ConcluirImportacao());
+        Assert.True(app.BackupAutomaticoPronto);
+        app.DefinirBackupAutomatico(false);
+        Assert.False(app.BackupAutomaticoPronto);
     }
 }

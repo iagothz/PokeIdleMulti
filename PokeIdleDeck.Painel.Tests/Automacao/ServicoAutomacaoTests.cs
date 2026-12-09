@@ -138,6 +138,21 @@ public class ServicoAutomacaoTests
     }
 
     [Fact]
+    public void Excecao_num_modulo_anterior_nao_impede_a_rotacao_que_vem_depois()
+    {
+        var s = new Cenario(
+            P0 with { Ligada = true, MelhorAtivo = true, Rotacao = P0.Rotacao with { Ligada = true, Criterio = CriterioRotacao.Xp, ReavaliarMin = 1 } },
+            JogadorDe(level: 300),
+            melhorDaHunt: _ => throw new InvalidOperationException("quebrou"),
+            candidatas: () => new[] { new CandidataRotacao("h200", 200, 1, 99, 1) });
+        s.S.Tique();
+        s.Agora = 120_000;
+        s.S.Tique();
+        Assert.Contains(s.Log.Linhas, l => l.Nivel == NivelLog.Error && l.Ctx != null && Equals(l.Ctx["modulo"], "melhor-ativo"));
+        Assert.Contains(s.Postados, c => c.T == "hunt.select" && c.ParaJson().Contains("h200"));
+    }
+
+    [Fact]
     public void Sem_jogador_cancela_a_viagem_e_recusa_viajar()
     {
         var s = new Cenario(P0 with { Ligada = true });

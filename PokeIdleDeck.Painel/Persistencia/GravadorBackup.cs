@@ -3,9 +3,16 @@ using PokeIdleDeck.Painel.Dominio;
 
 namespace PokeIdleDeck.Painel.Persistencia;
 
-public sealed class GravadorBackup(string raiz)
+public sealed class GravadorBackup(string raiz, string? rotulo = null)
 {
     public string Raiz => raiz;
+
+    public string Rotulo => rotulo ?? raiz;
+
+    public static string RotuloDa(string raiz, string downloadsPadrao) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(raiz)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(downloadsPadrao)), StringComparison.OrdinalIgnoreCase)
+            ? "Downloads"
+            : raiz;
 
     public string PastaDa(string conta) => Path.Combine(raiz, Backup.PastaRaiz, conta);
 

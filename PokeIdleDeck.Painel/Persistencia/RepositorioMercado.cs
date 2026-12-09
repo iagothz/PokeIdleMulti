@@ -76,7 +76,9 @@ public class RepositorioMercado(BancoConta banco, ILogPainel log)
         });
 
     public virtual IReadOnlyList<RegistroAnuncio> AnunciosAtivos(FiltroAtivos? filtro = null) =>
-        LerAnuncios("SELECT id, json FROM anunciosMercado WHERE sumiuEm IS NULL ORDER BY id;")
+        (filtro is null
+            ? LerAnuncios("SELECT id, json FROM anunciosMercado WHERE sumiuEm IS NULL ORDER BY id;")
+            : LerAnuncios("SELECT id, json FROM anunciosMercado WHERE sumiuEm IS NULL AND ultimaVez >= $desde ORDER BY id;", ("$desde", filtro.Desde)))
             .Where(a => a.SumiuEm is null
                 && (filtro is null || (a.UltimaVez >= filtro.Desde && (a.ExpiraEm is not double expira || expira > filtro.Agora))))
             .ToList();

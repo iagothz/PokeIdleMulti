@@ -9,6 +9,7 @@ public enum FimViagem
     TempoEsgotado,
     Cancelada,
     TrocaManual,
+    Simulada,
 }
 
 public sealed record StatusViagem(string Alvo, long Desde, int Tentativas);
@@ -72,14 +73,17 @@ public sealed class Viagem
         a.SlugVisto = slug;
         if (agora - a.Desde >= _limiteMs)
         {
-            Terminar(a, FimViagem.TempoEsgotado);
+            Terminar(a, a.Simulada ? FimViagem.Simulada : FimViagem.TempoEsgotado);
             return;
         }
-        if (a.UltimaTentativa is long u && agora - u < _intervaloMs)
+        if (a.Simulada || (a.UltimaTentativa is long u && agora - u < _intervaloMs))
             return;
         a.UltimaTentativa = agora;
         if (_ctx.Enviar(Comando.HuntSelect(a.Alvo), "viagem"))
+        {
             a.Tentativas++;
+            a.Simulada = _ctx.UltimoEnvioSimulado;
+        }
     }
 
     private void Terminar(Andamento a, FimViagem fim)
@@ -87,7 +91,7 @@ public sealed class Viagem
         _andamento = null;
         Ultimo = new ResultadoViagem(a.Alvo, fim, _ctx.Agora(), a.Tentativas);
         var contexto = Ctx.De(("alvo", a.Alvo), ("fim", fim.ToString()), ("tentativas", a.Tentativas));
-        if (fim is FimViagem.Chegou or FimViagem.Cancelada)
+        if (fim is FimViagem.Chegou or FimViagem.Cancelada or FimViagem.Simulada)
             _ctx.Log.Info("Viagem encerrada", contexto);
         else
             _ctx.Log.Warn("Viagem interrompida", contexto);
@@ -102,6 +106,8 @@ public sealed class Viagem
         public int Tentativas { get; set; }
 
         public long? UltimaTentativa { get; set; }
+
+        public bool Simulada { get; set; }
 
         public string? SlugVisto { get; set; } = slugVisto;
     }

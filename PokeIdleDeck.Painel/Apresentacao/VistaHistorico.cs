@@ -67,15 +67,6 @@ public sealed record VistaHistorico(
     public static string Data(long ms, TimeZoneInfo fuso) =>
         TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), fuso).ToString("dd/MM HH:mm", Pt);
 
-    private static string RotuloRaridade(Raridade r) => r switch
-    {
-        Raridade.Comum => "comum",
-        Raridade.Incomum => "incomum",
-        Raridade.Rara => "rara",
-        Raridade.Mitica => "mítica",
-        _ => "lendária",
-    };
-
     private static string TextoBonus(IReadOnlyList<string> bonus) => bonus.Count > 0 ? $"bônus: {string.Join(" · ", bonus)}" : "sem bônus";
 
     public static VistaHistorico Montar(ResultadoHistorico h, ResultadoDetalheSessao? detalhe, TimeZoneInfo fuso)
@@ -168,7 +159,7 @@ public sealed record VistaHistorico(
                 ? $"Ativo: {p.Nome}" + (p.NivelInicial is double ni ? $" nv {Formatar.Numero(ni)}{(p.NivelFinal is double nf && nf != ni ? $" → {Formatar.Numero(nf)}" : "")}" : "")
                 : "Ativo não registrado")
             + (d.Sazonal is { } s ? $" · dia {s}" : "")
-            + (d.Bicicleta is { } bike ? $" · bike {RotuloRaridade(bike)}" : "")
+            + (d.Bicicleta is { } bike ? $" · bike {CasasBikes.Rotulo[bike]}" : "")
             + (d.Bonus is { } b ? $" · {TextoBonus(b)}" : "");
         static IReadOnlyList<string> Itens(IEnumerable<LinhaQuantidade> l, bool comValor) =>
             l.Select(i => $"{Formatar.Numero(i.Qtd)}× {i.Nome}" + (comValor && i.Valor is double v && v != 0 ? $" · {Formatar.Curto(v)}" : "")).ToList();

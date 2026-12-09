@@ -64,6 +64,7 @@ public sealed record VistaAutomacao(
         FimViagem.Chegou => "chegou",
         FimViagem.TempoEsgotado => "desistiu após 60 s",
         FimViagem.Cancelada => "cancelada",
+        FimViagem.Simulada => "simulada",
         _ => "cancelada (troca manual)",
     };
 

@@ -17,11 +17,29 @@ public sealed partial class AplicacaoConta
 
     public event Action? MercadoMudou;
 
-    public ModeloMercado? Mercado => _mercado?.Modelo;
+    private bool _falhaPrefsMercado;
 
-    public bool VarrerMercado() => _mercado?.Varrer() ?? false;
+    public ModeloMercado? Mercado => _mercado?.Modelo is { } m && _falhaPrefsMercado ? m with { Aviso = AvisoPrefsMercado } : _mercado?.Modelo;
 
-    public void PararMercado() => _mercado?.Parar();
+    public const string AvisoPrefsMercado = "Não consegui gravar as preferências do Mercado; elas valem até fechar o Deck. O detalhe ficou no log.";
+
+    public bool VarrerMercado(string? nickEsperado) => DaContaExibida(nickEsperado, "Varrer") && (_mercado?.Varrer() ?? false);
+
+    public bool PararMercado(string? nickEsperado)
+    {
+        if (!DaContaExibida(nickEsperado, "Parar") || _mercado is null)
+            return false;
+        _mercado.Parar();
+        return true;
+    }
+
+    private bool DaContaExibida(string? nickEsperado, string acao)
+    {
+        if (string.Equals(nickEsperado, _estado.Jogador()?.Nick, StringComparison.OrdinalIgnoreCase))
+            return true;
+        _logBase.ComModulo("mercado").Warn("Pedido do Mercado descartado: a tela mostrava outra conta", Ctx.De(("acao", acao)));
+        return false;
+    }
 
     public void TiqueMercado() => _mercado?.Tique();
 
@@ -38,9 +56,11 @@ public sealed partial class AplicacaoConta
             try
             {
                 _repositorio.Banco.GravarMeta(PreferenciasMercado.Chave, JsonSerializer.Serialize(p, JsonMercado.Opcoes));
+                _falhaPrefsMercado = false;
             }
             catch (Exception erro)
             {
+                _falhaPrefsMercado = true;
                 _log.Error("Falha ao gravar as preferências do Mercado", null, erro);
             }
         }
@@ -74,6 +94,7 @@ public sealed partial class AplicacaoConta
             _mercado.Mudou -= AvisarMercado;
         }
         _mercado = null;
+        _falhaPrefsMercado = false;
         _preferenciasMercado = PreferenciasMercado.Padrao;
         if (_repositorio is null)
             return;

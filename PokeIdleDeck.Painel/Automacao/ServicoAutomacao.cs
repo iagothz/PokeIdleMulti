@@ -18,7 +18,8 @@ public sealed record DependenciasAutomacao(
     Func<string?>? SemanaTopCatch,
     Func<IReadOnlySet<string>, IReadOnlyList<AlvoTopCatch>?>? AlvosTopCatch,
     Func<long> Agora,
-    ILogPainel Log);
+    ILogPainel Log,
+    int PrimeiroIdComando = 1);
 
 public sealed record ModeloAutomacao(
     bool Ligada,
@@ -47,7 +48,7 @@ public sealed class ServicoAutomacao
     {
         _d = d;
         PreferenciasAutomacao P() => d.Preferencias();
-        Emissor = new Emissor(d.Postar, () => P().Ligada, d.Agora, d.Log);
+        Emissor = new Emissor(d.Postar, () => P().Ligada, d.Agora, d.Log, d.PrimeiroIdComando);
         var ctx = new Contexto(this);
         _viagem = new Viagem(ctx);
         _autoBall = new AutoBallDex(ctx);
@@ -220,5 +221,7 @@ public sealed class ServicoAutomacao
         public Jogador? Jogador() => s._d.Jogador();
 
         public bool Enviar(Comando? comando, string origem) => s.Emissor.Enviar(comando, origem);
+
+        public bool UltimoEnvioSimulado => s.Emissor.UltimaSituacao == SituacaoComando.Simulado;
     }
 }

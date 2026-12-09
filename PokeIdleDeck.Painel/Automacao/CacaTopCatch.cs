@@ -37,6 +37,7 @@ public sealed class CacaTopCatch
     private int _falhas;
     private ResultadoViagem? _viagemVista;
     private long _bolaEnviadaEm = long.MinValue / 2;
+    private bool _bolaSimulada;
 
     public CacaTopCatch(IContextoAutomacao ctx, OpcoesCaca o)
     {
@@ -56,6 +57,7 @@ public sealed class CacaTopCatch
         _alvoSlug = null;
         _desde = null;
         _falhas = 0;
+        _bolaSimulada = false;
         Status = null;
     }
 
@@ -153,7 +155,7 @@ public sealed class CacaTopCatch
         if (j is null)
             return;
         var a = j.Automacao;
-        if (a.AutoBallSemParar || (a.AutoBall && !a.AutoBallAteCapturar))
+        if (_bolaSimulada || a.AutoBallSemParar || (a.AutoBall && !a.AutoBallAteCapturar))
             return;
         var agora = _ctx.Agora();
         if (agora - _bolaEnviadaEm < EsperaReenvioBolaMs)
@@ -164,6 +166,7 @@ public sealed class CacaTopCatch
         if (!_ctx.Enviar(AutoBallDex.PacoteAutoSet(a with { AutoBallSemParar = true, AutoBallAteCapturar = false, BallIds = ballIds }), "top-catch"))
             return;
         _bolaEnviadaEm = agora;
+        _bolaSimulada = _ctx.UltimoEnvioSimulado;
         _ctx.Log.Info("Top Catch: lançar sem parar ligado para capturar");
     }
 

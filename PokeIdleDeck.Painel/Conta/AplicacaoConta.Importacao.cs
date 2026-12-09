@@ -150,6 +150,11 @@ public sealed partial class AplicacaoConta
 
     public void FalharImportacao(string motivo)
     {
+        if (_nickImportacao is null || _repositorio?.Banco.Nick != _nickImportacao)
+        {
+            _log.Warn("Falha de importação de outra conta descartada", new Dictionary<string, object?> { ["motivo"] = motivo });
+            return;
+        }
         _mensagemImportacao = $"Não foi possível importar os dados da extensão: {motivo}. Ela será tentada de novo ao recarregar a conta.";
         _log.Warn("Importação da extensão falhou", new Dictionary<string, object?> { ["motivo"] = motivo });
     }

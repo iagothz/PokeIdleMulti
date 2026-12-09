@@ -11,12 +11,16 @@ public static class ImportacaoExtensao
 
     public const int MaxBytesPorPagina = 4_000_000;
 
+    public const string ChaveDono = "pokeidle-deck.importadoPor";
+
     public static int TamanhoPagina(string loja) => loja == "sessoes" ? 20 : 500;
 
     public const string ScriptExiste = """
         (async () => {
           const existe = indexedDB.databases ? (await indexedDB.databases()).some(b => b.name === "pokeidle-helper") : false;
-          return JSON.stringify({ origem: location.origin, existe });
+          let dono = null;
+          try { dono = localStorage.getItem("pokeidle-deck.importadoPor"); } catch { dono = null; }
+          return JSON.stringify({ origem: location.origin, existe, dono });
         })()
         """;
 
@@ -42,6 +46,26 @@ public static class ImportacaoExtensao
             _ => throw new InvalidOperationException("resposta fora do formato"),
         };
     }
+
+    public static string? LerDono(JsonNode? resposta)
+    {
+        if (resposta is not JsonValue texto || !texto.TryGetValue<string>(out var bruto))
+            return null;
+        try
+        {
+            return JsonNode.Parse(bruto) is JsonObject o && o["dono"] is JsonValue d && d.TryGetValue<string>(out var dono) && dono.Length > 0 ? dono : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    public static bool PodeImportar(string? dono, string nick) =>
+        dono is null || string.Equals(dono, nick, StringComparison.OrdinalIgnoreCase);
+
+    public static string ScriptMarcarDono(string nick) =>
+        $"(() => {{ localStorage.setItem({JsonValue.Create(ChaveDono).ToJsonString()}, {JsonValue.Create(nick).ToJsonString()}); return true; }})()";
 
     public static string ScriptPagina(string loja, JsonNode? depoisDe, int limite)
     {

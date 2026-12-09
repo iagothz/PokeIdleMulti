@@ -157,6 +157,46 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     }
 
     [Fact]
+    public void Resultado_atrasado_de_antes_da_troca_de_conta_nao_marca_registro_da_conta_nova()
+    {
+        var app = Criar();
+        var ids = new List<int>();
+        app.DefinirPostador((id, _) => { ids.Add(id); return SituacaoComando.Enviado; });
+        app.Receber(Welcome(), _agora);
+        app.Automacao.PedirTopCatch();
+        var antigo = ids[^1];
+        using var outro = BancoConta.Abrir(_pasta, "Misty");
+        app.UsarRepositorio(new RepositorioSessoes(outro, _log));
+        app.Receber(Welcome(), _agora);
+        app.Automacao.PedirTopCatch();
+        Assert.NotEqual(antigo, ids[^1]);
+        app.Automacao.AoResultado(antigo, false, "limite");
+        Assert.Equal(SituacaoComando.Enviado, app.Automacao.Modelo().Comandos[0].Situacao);
+    }
+
+    [Fact]
+    public void Modelo_reaproveita_top_catch_shinies_e_itens_enquanto_nada_muda()
+    {
+        var app = Criar();
+        app.Receber(Welcome(e =>
+        {
+            e["level"] = 50;
+            e["topCatch"] = JsonNode.Parse("""{"s":"2026-11-29","n":2,"r":0}""");
+        }), _agora);
+        var a = app.Modelo();
+        var b = app.Modelo();
+        Assert.Same(a.TopCatch, b.TopCatch);
+        Assert.Same(a.Shinies, b.Shinies);
+        Assert.Same(a.ItensCompraveis, b.ItensCompraveis);
+        app.Receber(JsonNode.Parse("""{"t":"topCatch","s":"2026-11-29","n":3,"e":[["69",5]]}"""), _agora);
+        var c = app.Modelo();
+        Assert.NotSame(b.TopCatch, c.TopCatch);
+        Assert.Equal(3, c.TopCatch!.N);
+        app.Receber(JsonNode.Parse("""{"t":"estado","estado":{"gold":1}}"""), _agora);
+        Assert.NotSame(c.ItensCompraveis, app.Modelo().ItensCompraveis);
+    }
+
+    [Fact]
     public void Troca_de_nick_na_mesma_semana_nao_herda_a_lista_do_top_catch()
     {
         var app = Criar();

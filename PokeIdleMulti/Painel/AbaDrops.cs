@@ -36,6 +36,7 @@ internal sealed class AbaDrops : AbaRolavel
     private string _chaveConsulta = "";
     private readonly ConsultaDaAba<(ModeloDrops Drops, TierOutland? Maximo)> _pedidos = new();
     private bool _preenchendo;
+    private bool _outlandAberta;
 
     public AbaDrops()
     {
@@ -69,6 +70,13 @@ internal sealed class AbaDrops : AbaRolavel
             Redesenhar(PreencherVista);
         };
         _farmar.Click += (_, _) => AoFarmar();
+        _onde.MouseClick += (_, e) =>
+        {
+            if (_onde.GetItemAt(e.X, e.Y) is not { } item || _vista is null || item.Index >= _vista.Onde.Count || !_vista.Onde[item.Index].Grupo)
+                return;
+            _outlandAberta = !_outlandAberta;
+            Redesenhar(PreencherVista);
+        };
         Mostrar(null, null);
     }
 
@@ -98,14 +106,14 @@ internal sealed class AbaDrops : AbaRolavel
     {
         var visao = _porHunt.Checked ? VisaoDrops.Hunt : VisaoDrops.Item;
         var vazio = new ModeloDrops(null, [], null, [], [], []);
-        var v = VistaDrops.Montar(_dados?.Drops ?? vazio, Prefs, _dados?.Maximo, visao, _itemEscolhido, _huntEscolhida, _modelo?.Sessao?.HuntSlug, _modelo?.Automacao?.Farm);
+        var v = VistaDrops.Montar(_dados?.Drops ?? vazio, Prefs, _dados?.Maximo, visao, _itemEscolhido, _huntEscolhida, _modelo?.Sessao?.HuntSlug, _modelo?.Automacao?.Farm, _outlandAberta);
         _vista = v;
         TextoDaAba = string.Join("\n", v.Textos());
         _preenchendo = true;
         try
         {
             var temDados = v.Vazio is null;
-            Definir(_vazio, v.Vazio);
+            Definir(_vazio, AvisoConsulta(_pedidos, _modelo?.Progresso is not null) ?? v.Vazio);
             _controles.Visible = _linhaTier.Visible = temDados;
             Opcoes(_tier, v.Tiers, v.TierEscolhido);
             Definir(_dica, v.DicaTier);
@@ -188,6 +196,11 @@ internal sealed class AbaDrops : AbaRolavel
                 _dados = r;
                 Redesenhar(PreencherVista);
             },
-            erro => Log?.Error("Falha ao consultar a aba Drops", null, erro));
+            erro =>
+            {
+                Log?.Error("Falha ao consultar a aba Drops", null, erro);
+                if (!IsDisposed)
+                    Redesenhar(PreencherVista);
+            });
     }
 }

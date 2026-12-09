@@ -42,8 +42,7 @@ public sealed class BancoConta : IDisposable
         {
             lock (_trava)
             {
-                using var cmd = _conexao.CreateCommand();
-                cmd.CommandText = "PRAGMA user_version;";
+                using var cmd = Comando("PRAGMA user_version;", []);
                 return Convert.ToInt32(cmd.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
             }
         }
@@ -157,8 +156,7 @@ public sealed class BancoConta : IDisposable
     {
         lock (_trava)
         {
-            using var cmd = _conexao.CreateCommand();
-            cmd.CommandText = "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index');";
+            using var cmd = Comando("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index');", []);
             using var leitor = cmd.ExecuteReader();
             var lista = new List<(string, string)>();
             while (leitor.Read())

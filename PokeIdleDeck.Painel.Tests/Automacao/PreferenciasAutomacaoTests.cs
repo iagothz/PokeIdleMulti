@@ -90,4 +90,20 @@ public class PreferenciasAutomacaoTests
         Assert.Null(Ler("""{"outlandTier":99}""").OutlandTier);
         Assert.Equal(120, Ler("""{"outlandTier":120}""").OutlandTier);
     }
+
+    [Fact]
+    public void Chave_duplicada_no_meta_vale_a_ultima_como_no_navegador()
+    {
+        var p = PreferenciasAutomacao.LerTexto("""{"ligada":false,"viagem":false,"ligada":true,"rotacao":{"ligada":true,"criterio":"xp","criterio":"nivel"}}""");
+        Assert.True(p.Ligada);
+        Assert.False(p.Viagem);
+        Assert.Equal(CriterioRotacao.Nivel, p.Rotacao.Criterio);
+    }
+
+    [Fact]
+    public void Id_maior_que_o_inteiro_seguro_descarta_a_regra()
+    {
+        var p = Ler("""{"reposicao":{"regras":[{"kind":"ball","id":1e300,"minimo":1,"alvo":2},{"kind":"item","id":9007199254740991,"minimo":1,"alvo":2}]}}""");
+        Assert.Equal(new[] { new RegraReposicao(KindCompra.Item, 9007199254740991, 1, 2) }, p.Reposicao.Regras);
+    }
 }

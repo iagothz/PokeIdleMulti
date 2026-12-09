@@ -26,6 +26,7 @@ internal sealed class AbaEconomia : AbaRolavel
     private readonly Label _ovo = Rotulo(Theme.Muted);
     private IConsultaConta? _consulta;
     private string? _nick;
+    private VistaEconomia? _ultima;
     private long _ultimaConsulta;
     private readonly ConsultaDaAba<EconomiaHunt?> _pedidos = new();
 
@@ -45,7 +46,10 @@ internal sealed class AbaEconomia : AbaRolavel
         _nick = modelo?.Nick;
         _pedidos.Trocar(consulta);
         if (trocou)
+        {
+            _ultima = null;
             Redesenhar(() => PreencherVista(null));
+        }
         Consultar(trocou);
     }
 
@@ -53,7 +57,7 @@ internal sealed class AbaEconomia : AbaRolavel
     {
         TextoDaAba = v is null ? "" : string.Join("\n", v.Textos());
         var tem = v is { Vazio: null };
-        Definir(_vazio, v?.Vazio);
+        Definir(_vazio, AvisoConsulta(_pedidos, _nick is not null) ?? v?.Vazio);
         Definir(_titulo, tem ? v!.Titulo : null);
         var a = tem ? v!.Autocatch : null;
         _tituloAutocatch.Visible = a is not null;
@@ -99,8 +103,14 @@ internal sealed class AbaEconomia : AbaRolavel
                 if (IsDisposed)
                     return;
                 var v = VistaEconomia.Montar(economia);
+                _ultima = v;
                 Redesenhar(() => PreencherVista(v));
             },
-            erro => Log?.Error("Falha ao consultar a aba Economia", null, erro));
+            erro =>
+            {
+                Log?.Error("Falha ao consultar a aba Economia", null, erro);
+                if (!IsDisposed)
+                    Redesenhar(() => PreencherVista(_ultima));
+            });
     }
 }

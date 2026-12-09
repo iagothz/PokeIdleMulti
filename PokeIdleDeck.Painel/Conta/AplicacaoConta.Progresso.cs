@@ -28,7 +28,6 @@ public sealed record ModeloProgresso(
     RitmoProgresso Ritmo,
     RitmoXp RitmoTreinador,
     RitmoXp RitmoPokemon,
-    long BonusAgora,
     IReadOnlyList<BonusAtivo> BonusAtivos,
     CurvaDaHunt? CurvaNivel,
     IReadOnlyList<ReceptorNoProgresso> XpShare);
@@ -102,9 +101,8 @@ public sealed partial class AplicacaoConta
             ritmo,
             ritmos.Treinador,
             ritmos.Pokemon,
-            ritmos.Agora,
             ritmos.Mult.Ativos,
-            ativo is not null && hunt is not null ? CurvaDaHunt(hunt, ativo, atual, jogador.Level) : null,
+            ativo is not null && hunt is not null ? CurvaDaHuntMemo(hunt, ativo, atual, jogador.Level) : null,
             xpShare);
     }
 
@@ -122,6 +120,14 @@ public sealed partial class AplicacaoConta
             .Select(c => new RefinoStat(c.Nome, c.Pontos!.Value, Progressao.CustoRefino(c.Pontos!.Value).Proximo))
             .ToList();
     }
+
+    private const long JanelaCurvaMs = 5_000;
+    private readonly Memo<CurvaDaHunt?> _memoCurva = new();
+
+    private CurvaDaHunt? CurvaDaHuntMemo(Hunt hunt, PokemonJogador ativo, Sessao? atual, double? nivelTreinador) =>
+        _memoCurva.Obter(
+            [_versaoSessoes, hunt.Slug, ativo.Id.Texto, ativo.Level, nivelTreinador, _estado.ParametrosCombate.TipoSazonal, atual?.Id, _agora() / JanelaCurvaMs],
+            () => CurvaDaHunt(hunt, ativo, atual, nivelTreinador));
 
     private CurvaDaHunt? CurvaDaHunt(Hunt hunt, PokemonJogador ativo, Sessao? atual, double? nivelTreinador)
     {

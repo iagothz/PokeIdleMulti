@@ -60,7 +60,7 @@ public sealed class TimeTests : IDisposable
         var m = Criar().Modelo();
         Assert.Null(m.Time);
         var v = VistaTime.Montar(m);
-        Assert.Equal(VistaTime.TextoSemLogin, v.Vazio);
+        Assert.Equal(VistaTime.TextoSemHunt, v.Vazio);
         Assert.Null(VistaTime.Elementos(null));
     }
 
@@ -83,7 +83,7 @@ public sealed class TimeTests : IDisposable
         Assert.Equal("Geodude", m.Time?.HuntNome);
         var v = VistaTime.Montar(m);
         Assert.Null(v.Vazio);
-        Assert.Equal("Seu time em Geodude", v.Titulo);
+        Assert.Equal($"Seu time em Geodude · nv {Formatar.Numero(m.Time!.HuntNivel)}", v.Titulo);
         Assert.Matches("sem calibração", v.Calibracao);
         var nomes = v.Linhas.Select(l => l.Nome).ToList();
         Assert.True(nomes.IndexOf("Squirtle") < nomes.IndexOf("Charmander"));
@@ -133,5 +133,25 @@ public sealed class TimeTests : IDisposable
     public void Time_por_elementos_sem_welcome_e_nulo()
     {
         Assert.Null(Criar().TimeElementos(0));
+    }
+
+    [Fact]
+    public void Forca_relativa_arredonda_meio_para_cima_como_o_navegador()
+    {
+        Assert.Equal("3", VistaTime.ForcaRelativa(2.5, 100));
+        Assert.Equal("1", VistaTime.ForcaRelativa(0.1, 100));
+        Assert.Equal("100", VistaTime.ForcaRelativa(80, 80));
+    }
+
+    [Theory]
+    [InlineData("10.5", 10)]
+    [InlineData(" 7 ", 7)]
+    [InlineData("1e2", 100)]
+    [InlineData("", 0)]
+    [InlineData("abc", 0)]
+    [InlineData("-3", 0)]
+    public void Nivel_minimo_le_o_texto_como_o_navegador(string texto, double esperado)
+    {
+        Assert.Equal(esperado, VistaTime.LerNivelMinimo(texto));
     }
 }

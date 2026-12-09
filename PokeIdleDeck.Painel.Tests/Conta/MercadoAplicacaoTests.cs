@@ -74,7 +74,7 @@ public sealed class MercadoAplicacaoTests : IDisposable
     {
         var app = new AplicacaoConta(_log, ConfigPainel.Padrao, () => Agora);
         Assert.Null(app.Mercado);
-        Assert.False(app.VarrerMercado());
+        Assert.False(app.VarrerMercado(null));
     }
 
     [Fact]
@@ -82,11 +82,11 @@ public sealed class MercadoAplicacaoTests : IDisposable
     {
         var app = ComPostador();
         app.Receber(Welcome(), Agora);
-        Assert.True(app.VarrerMercado());
+        Assert.True(app.VarrerMercado("Iagoths"));
         app.TiqueMercado();
         Assert.Contains(_enviados, c => c.T is "market.listar" or "market.historicoGlobal");
         app.Receber(Fixture.Json("mercado-vitrine.json"), Agora);
-        app.PararMercado();
+        app.PararMercado("Iagoths");
         app.TiqueMercado();
         var m = app.Mercado!;
         Assert.Equal(FaseVarredura.Parada, m.Progresso.Fase);
@@ -109,7 +109,7 @@ public sealed class MercadoAplicacaoTests : IDisposable
     {
         var app = ComPostador();
         app.Receber(Welcome(), Agora);
-        app.VarrerMercado();
+        app.VarrerMercado("Iagoths");
         app.TiqueMercado();
         app.AoResultadoComandoMercado(_enviados[^1].T, false, MotivoRecusa.SemConexao);
         Assert.True(app.Mercado!.Progresso.Pausada || app.Mercado.Progresso.Fase != FaseVarredura.Parada);
@@ -131,9 +131,32 @@ public sealed class MercadoAplicacaoTests : IDisposable
     {
         var app = ComPostador();
         app.Receber(Welcome(), Agora);
-        Assert.True(app.VarrerMercado());
+        Assert.True(app.VarrerMercado("Iagoths"));
         app.ReiniciarPagina();
         app.TiqueMercado();
         Assert.True(app.Mercado!.Progresso.Pausada);
+    }
+
+    [Fact]
+    public void Varrer_e_parar_de_outra_conta_sao_descartados()
+    {
+        var app = ComPostador();
+        app.Receber(Welcome(), Agora);
+        Assert.False(app.VarrerMercado("OutroNick"));
+        Assert.Equal(FaseVarredura.Parada, app.Mercado!.Progresso.Fase);
+        Assert.True(app.VarrerMercado("iagoths"));
+        Assert.False(app.PararMercado("OutroNick"));
+        app.TiqueMercado();
+        Assert.NotEqual(FaseVarredura.Parada, app.Mercado.Progresso.Fase);
+    }
+
+    [Fact]
+    public void Falha_ao_gravar_as_preferencias_do_mercado_aparece_na_aba()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), Agora);
+        _banco.Dispose();
+        app.SalvarPreferenciasMercado(PreferenciasMercado.Padrao with { MargemMinimaPct = 25 });
+        Assert.Equal(AplicacaoConta.AvisoPrefsMercado, app.Mercado!.Aviso);
     }
 }

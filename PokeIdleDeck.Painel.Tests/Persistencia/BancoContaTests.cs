@@ -93,4 +93,13 @@ public sealed class BancoContaTests : IDisposable
         Assert.Equal("2", banco.LerMeta("b"));
         Assert.Null(banco.LerMeta("c"));
     }
+
+    [Fact]
+    public void Versao_e_objetos_do_esquema_funcionam_dentro_de_uma_transacao()
+    {
+        using var banco = BancoConta.Abrir(_pasta, "Ash");
+        var (versao, objetos) = banco.EmTransacao(() => (banco.VersaoEsquema, banco.ObjetosDoEsquema()));
+        Assert.Equal(1, versao);
+        Assert.Contains(("table", "meta"), objetos);
+    }
 }

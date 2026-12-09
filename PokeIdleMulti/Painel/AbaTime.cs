@@ -93,7 +93,7 @@ internal sealed class AbaTime : AbaRolavel
 
     private string Criterio => _porGold.Checked ? "gold" : "xp";
 
-    private double NivelMinimo => double.TryParse(_nivelMinimo.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? Math.Max(0, Math.Floor(n)) : 0;
+    private double NivelMinimo => VistaTime.LerNivelMinimo(_nivelMinimo.Text);
 
     private string? PokemonEscolhido => _pokemon.SelectedIndex > 0 && _pokemon.SelectedIndex <= _opcoes.Count ? _opcoes[_pokemon.SelectedIndex - 1].Id : null;
 
@@ -106,7 +106,7 @@ internal sealed class AbaTime : AbaRolavel
 
     private void PreencherTime(VistaTime v, ModeloConta? modelo, bool trocouConta)
     {
-        Definir(_vazio, v.Vazio);
+        Definir(_vazio, v.Vazio ?? (_pedidos.Falhou ? PokeIdleDeck.Painel.Apresentacao.TextosConsulta.Falha : null));
         Definir(_titulo, v.Titulo);
         Definir(_calibracao, v.Calibracao);
         Preencher(_linhas, v.Linhas.Select(l => new ListViewItem([$"{l.Nome} nv {l.Nivel} · {l.Detalhes}", l.Valor, l.Coluna3])
@@ -139,7 +139,7 @@ internal sealed class AbaTime : AbaRolavel
             MostrarSimulacao(null, null);
             MostrarElementos(null);
         }
-        var temDados = v.Vazio != VistaTime.TextoSemLogin;
+        var temDados = modelo?.Progresso is not null;
         _tituloElementos.Visible = _controlesElementos.Visible = _notaElementos.Visible = temDados;
     }
 
@@ -172,7 +172,12 @@ internal sealed class AbaTime : AbaRolavel
                 });
                 AtualizarTexto();
             },
-            erro => Log?.Error("Falha ao consultar a aba Time", null, erro));
+            erro =>
+            {
+                Log?.Error("Falha ao consultar a aba Time", null, erro);
+                if (!IsDisposed)
+                    Redesenhar(() => Definir(_vazio, VistaTime.Montar(_modelo ?? Vazio).Vazio ?? PokeIdleDeck.Painel.Apresentacao.TextosConsulta.Falha));
+            });
     }
 
     private void MostrarSimulacao(IReadOnlyList<AnaliseDeHunt>? hunts, string? criterio)

@@ -202,4 +202,21 @@ public class ViagemRotacaoTests
         Assert.Null(r.Tique());
         Assert.Empty(destinos);
     }
+
+    [Fact]
+    public void Na_simulacao_tenta_uma_vez_e_encerra_como_simulada_sem_aviso()
+    {
+        var c = new ContextoFalso(JogadorDe(huntSlug: "a")) { Simulando = true };
+        var v = new Viagem(c, 1000, 3000);
+        v.Iniciar("b");
+        c.AgoraMs = 1000;
+        v.Tique();
+        c.AgoraMs = 2000;
+        v.Tique();
+        Assert.Single(c.Enviados);
+        c.AgoraMs = 3000;
+        v.Tique();
+        Assert.Equal(FimViagem.Simulada, v.Ultimo!.Fim);
+        Assert.DoesNotContain(c.Memoria.Linhas, l => l.Nivel == PokeIdleDeck.Painel.Registro.NivelLog.Warn);
+    }
 }

@@ -160,4 +160,11 @@ public class VistaAutomacaoTests
         Assert.Equal(VistaAutomacao.AssinaturaRegras([a], true), VistaAutomacao.AssinaturaRegras([a with { Estoque = "149" }], true));
         Assert.NotEqual(VistaAutomacao.AssinaturaRegras([a], true), VistaAutomacao.AssinaturaRegras([a with { Alvo = "400" }], true));
     }
+
+    [Fact]
+    public void Viagem_simulada_tem_rotulo_proprio()
+    {
+        Assert.Equal("simulada", VistaAutomacao.TextoFim(FimViagem.Simulada));
+        Assert.Equal("cancelada (troca manual)", VistaAutomacao.TextoFim(FimViagem.TrocaManual));
+    }
 }

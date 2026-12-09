@@ -204,4 +204,48 @@ public sealed class ProgressoTests : IDisposable
         Assert.DoesNotContain("NaN", Tudo(VistaProgresso.Montar(m, Agora)));
         Assert.DoesNotContain("∞", Tudo(VistaProgresso.Montar(m, Agora)));
     }
+
+    [Theory]
+    [InlineData("5", 5)]
+    [InlineData(" 12 ", 12)]
+    [InlineData("1000000", 1000000)]
+    [InlineData("", null)]
+    [InlineData("0", null)]
+    [InlineData("2.5", null)]
+    [InlineData("1000001", null)]
+    public void Alvo_para_guardar_aceita_inteiro_positivo_mesmo_abaixo_do_nivel(string texto, int? esperado)
+    {
+        Assert.Equal(esperado, VistaProgresso.AlvoParaGuardar(texto));
+    }
+
+    [Theory]
+    [InlineData(0.456, "46%")]
+    [InlineData(1, "100%")]
+    [InlineData(double.NaN, "—")]
+    [InlineData(double.PositiveInfinity, "—")]
+    public void Fracao_do_teto_nao_imprime_nan_nem_infinito(double fracao, string esperado)
+    {
+        Assert.Equal(esperado, VistaProgresso.PercentualTeto(fracao));
+    }
+
+    [Fact]
+    public void Bonus_usa_um_relogio_so_para_o_prazo_e_para_a_nota()
+    {
+        var vencido = new BonusAtivo("XP", 2, null, 1_000);
+        Assert.Equal(VistaProgresso.TextoBonusAtivos([vencido], 2_000), VistaProgresso.TextoBonusAtivos([vencido], 2_000));
+        Assert.DoesNotContain("Os tempos já contam", VistaProgresso.TextoBonusAtivos([vencido], 2_000));
+        Assert.Contains("Os tempos já contam", VistaProgresso.TextoBonusAtivos([vencido], 500));
+    }
+
+    [Fact]
+    public void Curva_e_reaproveitada_entre_publicacoes_e_refeita_quando_o_historico_muda()
+    {
+        var app = Criar(SessaoComTrechos());
+        app.Receber(Welcome(), 0);
+        var a = app.Modelo().Progresso!.CurvaNivel;
+        Assert.NotNull(a);
+        Assert.Same(a, app.Modelo().Progresso!.CurvaNivel);
+        app.LimparHistorico();
+        Assert.Null(app.Modelo().Progresso!.CurvaNivel);
+    }
 }

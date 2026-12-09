@@ -49,7 +49,6 @@ public sealed partial class AplicacaoConta
     private string? _huntDoCache;
     private bool _deltaPendente;
 
-
     public AplicacaoConta(ILogPainel log, ConfigPainel config, Func<long> agora)
     {
         _logBase = log;
@@ -74,7 +73,11 @@ public sealed partial class AplicacaoConta
 
     internal IReadOnlyDictionary<string, ProjecaoSessao> ProjecoesPorSessao => _cacheProjecoes;
 
-    private void Invalidar() => _cacheRanking = null;
+    private void Invalidar()
+    {
+        _cacheRanking = null;
+        _versaoSessoes++;
+    }
 
     public void DefinirCatalogos(CatalogoEspecies? especies, CatalogoItens? itens)
     {
@@ -297,10 +300,10 @@ public sealed partial class AplicacaoConta
             ativo is not null)
         {
             Automacao = Automacao.Modelo(),
-            TopCatch = MontarTopCatch(jogador),
-            Shinies = _estado.RecebeuWelcome ? MontarShinies(agora) : null,
+            TopCatch = MontarTopCatchMemo(jogador),
+            Shinies = _estado.RecebeuWelcome ? MontarShiniesMemo(agora) : null,
             PreferenciasAutomacao = _preferenciasAutomacao,
-            ItensCompraveis = _estado.RecebeuWelcome ? Automacao_.ItensCompraveis.De(_estado, _itens) : null,
+            ItensCompraveis = _estado.RecebeuWelcome ? _memoItens.Obter([_estado, jogador, _itens], () => Automacao_.ItensCompraveis.De(_estado, _itens)) : null,
             Nick = jogador?.Nick,
             Progresso = _estado.RecebeuWelcome ? MontarProgresso(atual, precos) : null,
             Time = _estado.RecebeuWelcome ? _cacheTime : null,

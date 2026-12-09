@@ -100,8 +100,8 @@ internal sealed class PainelLateral : UserControl
         _abas.TabPages["economia"]!.Controls.Add(_abaEconomia);
         _abas.TabPages["mercado"]!.Controls.Add(_abaMercado);
         _abas.TabPages["opcoes"]!.Controls.Add(_abaOpcoes);
-        _abaMercado.VarrerPedido += () => VarrerMercadoPedido?.Invoke();
-        _abaMercado.PararPedido += () => PararMercadoPedido?.Invoke();
+        _abaMercado.VarrerPedido += nick => VarrerMercadoPedido?.Invoke(nick);
+        _abaMercado.PararPedido += nick => PararMercadoPedido?.Invoke(nick);
         _abaMercado.PreferenciasAlteradas += (mudar, nick) => PreferenciasMercadoAlteradas?.Invoke(mudar, nick);
         _abaDrops.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abaProgresso.MetaAlterada += nivel => MetaAlterada?.Invoke(nivel);
@@ -150,9 +150,9 @@ internal sealed class PainelLateral : UserControl
 
     internal AbaOpcoes Opcoes => _abaOpcoes;
 
-    public event Action? VarrerMercadoPedido;
+    public event Action<string?>? VarrerMercadoPedido;
 
-    public event Action? PararMercadoPedido;
+    public event Action<string?>? PararMercadoPedido;
 
     public event Action<Func<PreferenciasMercado, PreferenciasMercado>, string?>? PreferenciasMercadoAlteradas;
 

@@ -22,6 +22,8 @@ public sealed partial class AplicacaoConta
 
     public EstadoBackup Backup => new(_backupAutomatico, _mensagemBackup);
 
+    public bool BackupAutomaticoPronto => _backupAutomatico && Importacao.Feita;
+
     public void DefinirBackupAutomatico(bool ligado)
     {
         _backupAutomatico = ligado;
@@ -46,7 +48,7 @@ public sealed partial class AplicacaoConta
         {
             var sessoes = _sessoes.Values.OrderBy(s => s.Inicio).ThenBy(s => s.Id, StringComparer.Ordinal).ToList();
             var arquivos = gravador.Gravar(conta, ArquivoBackup.Partes(sessoes, versao, _agora()));
-            _mensagemBackup = $"Backup gravado em Downloads\\{string.Join(", ", arquivos)}";
+            _mensagemBackup = $"Backup gravado em {gravador.Rotulo}\\{string.Join(", ", arquivos)}";
             _log.Info("Backup gravado", new Dictionary<string, object?> { ["partes"] = arquivos.Count, ["sessoes"] = sessoes.Count });
             return new ResultadoBackup(true, arquivos, null);
         }

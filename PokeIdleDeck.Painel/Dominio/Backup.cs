@@ -30,39 +30,48 @@ public static partial class Backup
     public static string NomeDaParte(int indice) =>
         indice == 0 ? "pokeidle-helper-backup.json" : $"pokeidle-helper-backup-parte-{indice + 1}.json";
 
-    public static IReadOnlyList<IReadOnlyList<SessaoJogo>> Particionar(IReadOnlyList<SessaoJogo> sessoes, int maxBytes)
+    private static readonly System.Text.Json.JsonSerializerOptions OpcoesBackup = new(JsonSessao.Opcoes)
     {
-        var partes = new List<IReadOnlyList<SessaoJogo>>();
-        var atual = new List<SessaoJogo>();
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    public static IReadOnlyList<IReadOnlyList<SessaoJogo>> Particionar(IReadOnlyList<SessaoJogo> sessoes, int maxBytes) =>
+        Agrupar(sessoes.Select(s => (Sessao: s, Texto: Texto(s))).ToList(), maxBytes)
+            .Select(g => (IReadOnlyList<SessaoJogo>)g.Select(x => x.Sessao).ToList())
+            .ToList();
+
+    public static IReadOnlyList<string> Partes(IReadOnlyList<SessaoJogo> sessoes, string versao, long agora, int maxBytes = MaxBytesPorParte)
+    {
+        var grupos = Agrupar(sessoes.Select(s => (Sessao: s, Texto: Texto(s))).ToList(), maxBytes);
+        var versaoJson = System.Text.Json.JsonSerializer.Serialize(versao, OpcoesBackup);
+        var formatoJson = System.Text.Json.JsonSerializer.Serialize(Formato, OpcoesBackup);
+        var geradoEm = agora.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return grupos.Select((grupo, i) =>
+            $"{{\"formato\":{formatoJson},\"versao\":{versaoJson},\"geradoEm\":{geradoEm},\"sessoes\":[{string.Join(",", grupo.Select(x => x.Texto))}],\"parte\":{i + 1},\"partes\":{grupos.Count}}}")
+            .ToList();
+    }
+
+    private static string Texto(SessaoJogo s) => System.Text.Json.JsonSerializer.Serialize(s, OpcoesBackup);
+
+    private static List<List<(SessaoJogo Sessao, string Texto)>> Agrupar(IReadOnlyList<(SessaoJogo Sessao, string Texto)> itens, int maxBytes)
+    {
+        var partes = new List<List<(SessaoJogo, string)>>();
+        var atual = new List<(SessaoJogo, string)>();
         long bytes = 0;
-        foreach (var s in sessoes)
+        foreach (var item in itens)
         {
-            var tamanho = JsonSessao.Serializar(s).Length + 1;
+            var tamanho = item.Texto.Length + 1;
             if (atual.Count > 0 && bytes + tamanho > maxBytes)
             {
                 partes.Add(atual);
                 atual = [];
                 bytes = 0;
             }
-            atual.Add(s);
+            atual.Add(item);
             bytes += tamanho;
         }
         partes.Add(atual);
         return partes;
-    }
-
-    public static IReadOnlyList<string> Partes(IReadOnlyList<SessaoJogo> sessoes, string versao, long agora, int maxBytes = MaxBytesPorParte)
-    {
-        var grupos = Particionar(sessoes, maxBytes);
-        return grupos.Select((grupo, i) => new JsonObject
-        {
-            ["formato"] = Formato,
-            ["versao"] = versao,
-            ["geradoEm"] = agora,
-            ["sessoes"] = new JsonArray(grupo.Select(s => JsonNode.Parse(JsonSessao.Serializar(s))).ToArray()),
-            ["parte"] = i + 1,
-            ["partes"] = grupos.Count,
-        }.ToJsonString()).ToList();
     }
 
     private static JsonArray? ListaDe(JsonNode? json) => json switch
@@ -72,20 +81,48 @@ public static partial class Backup
         _ => null,
     };
 
-    private static bool NaoNegativo(JsonNode? v) =>
-        v is JsonValue valor
-        && (valor.GetValueKind() == System.Text.Json.JsonValueKind.Number ? valor.ToJsonString() : valor.TryGetValue<string>(out var t) ? t : null) is { } texto
-        && double.TryParse(texto, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)
-        && double.IsFinite(d) && d >= 0;
+    private static readonly string[] Obrigatorios = ["inicio", "fim", "msAtivo"];
+    private static readonly string[] Contadores = ["xpTreinador", "xpPokemon", "gold", "abates", "capturas", "shiniesVistos", "shinies"];
+    private static readonly string[] Mapas = ["bolas", "pocoes", "revives", "spawns"];
 
-    private static bool Texto(JsonNode? v) => v is JsonValue valor && valor.TryGetValue<string>(out var t) && t.Length > 0;
+    private static double? NaoNegativo(JsonObject o, string chave)
+    {
+        var d = Json.CoagirCampo(o, chave);
+        return double.IsFinite(d) && d >= 0 ? d : null;
+    }
+
+    private static bool Texto(JsonNode? v) => Json.Texto(v) is { Length: > 0 };
+
+    private static bool MapaDeNumeros(JsonNode? v) =>
+        v is JsonObject o && o.All(p => Json.Tipo(p.Value) == System.Text.Json.JsonValueKind.Number);
+
+    private static bool MapaDeDrops(JsonNode? v) =>
+        v is JsonObject o && o.All(p => p.Value is JsonObject d
+            && Json.Tipo(d["qtd"]) == System.Text.Json.JsonValueKind.Number
+            && (!d.ContainsKey("nome") || Json.Tipo(d["nome"]) == System.Text.Json.JsonValueKind.String));
 
     private static SessaoJogo? LerSessao(JsonNode? bruta)
     {
-        if (bruta is not JsonObject o || !Texto(o["id"]) || !Texto(o["huntSlug"]))
+        if (bruta is not JsonObject original || !Texto(original["id"]) || !Texto(original["huntSlug"]))
             return null;
-        if (!NaoNegativo(o["inicio"]) || !NaoNegativo(o["fim"]) || !NaoNegativo(o["msAtivo"]))
-            return null;
+        var o = original.DeepClone().AsObject();
+        foreach (var chave in Obrigatorios)
+        {
+            if (NaoNegativo(o, chave) is not double d)
+                return null;
+            o[chave] = d;
+        }
+        foreach (var chave in Contadores)
+            o[chave] = NaoNegativo(o, chave) ?? 0;
+        foreach (var chave in Mapas)
+        {
+            if (!MapaDeNumeros(o[chave]))
+                o[chave] = new JsonObject();
+        }
+        if (Json.Tipo(o["huntNome"]) != System.Text.Json.JsonValueKind.String)
+            o["huntNome"] = "";
+        if (!MapaDeDrops(o["drops"]))
+            o["drops"] = new JsonObject();
         var s = JsonSessao.Desserializar(o.ToJsonString());
         if (s is null)
             return null;

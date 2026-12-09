@@ -43,7 +43,6 @@ public sealed record VistaElementos(
 
 public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao, IReadOnlyList<LinhaTimeVista> Linhas, string? SemEspecies)
 {
-    public const string TextoSemLogin = "Faça login no jogo para simular o seu time.";
     public const string TextoSemHunt = "Entre numa hunt para simular o seu time contra os selvagens dela.";
     public const string NotaGolpes = "“Golpes” é quantos ataques seu pokémon precisa por abate; “aguenta” é quanto tempo ele resiste a um selvagem sem poção.";
     public const string NotaElementos = "Um pokémon cobre um elemento quando tem golpe super efetivo (×2 ou mais) contra ele, contando o TM elemental. Procura na equipe, no depot e na coleção. A força vem do nível e do maior entre Atk e SpAtk (com IV, qualidade, potência e refino), em escala de 100 para o seu mais forte; o time sugerido soma a força do melhor contra cada elemento.";
@@ -56,6 +55,14 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
                 yield return t;
         foreach (var l in Linhas)
             yield return $"{l.Nome} nv {l.Nivel} {l.Detalhes} {l.Valor} {l.Coluna3}";
+    }
+
+    public static string ForcaRelativa(double forca, double maxima) => Formatar.Numero(Math.Max(1, Js.Round(forca / maxima * 100)));
+
+    public static double LerNivelMinimo(string? texto)
+    {
+        var n = Math.Floor(Json.Coagir(System.Text.Json.Nodes.JsonValue.Create(texto ?? "")));
+        return double.IsFinite(n) ? Math.Max(0, n) : 0;
     }
 
     public static string NomeDe(PokemonJogador p) => p.Nome ?? p.Nick ?? $"#{p.Id.Texto}";
@@ -83,8 +90,6 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
 
     public static VistaTime Montar(ModeloConta m)
     {
-        if (m.Sessao is null && m.Time is null && m.Progresso is null)
-            return new VistaTime(TextoSemLogin, null, null, [], null);
         if (m.Time is not { } t)
             return new VistaTime(TextoSemHunt, null, null, [], null);
         var melhor = t.Linhas.Count > 0 ? t.Linhas[0].XpPokemonH : 0;
@@ -100,7 +105,7 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
             a.Pokemon.Id.Texto == t.AtivoId)).ToList();
         return new VistaTime(
             null,
-            $"Seu time em {t.HuntNome}",
+            $"Seu time em {t.HuntNome} · nv {Formatar.Numero(t.HuntNivel)}",
             TextoCalibracao(t.Calibracao),
             linhas,
             linhas.Count == 0 ? "Faltam os dados de espécie dos seus pokémons para simular." : null);
@@ -131,7 +136,7 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
     private static string NomeCandidato(CandidatoTime c, double maxima, Func<int?, string> nomeEspecie)
     {
         var p = c.Pokemon;
-        var forca = maxima > 0 ? $" · força {Formatar.Numero(Math.Max(1, Math.Round(c.Forca / maxima * 100)))}" : "";
+        var forca = maxima > 0 ? $" · força {ForcaRelativa(c.Forca, maxima)}" : "";
         return $"{p.Nome ?? p.Nick ?? nomeEspecie(p.SpeciesId)} (nv {Formatar.Numero(p.Level)}{forca} · {Local(c.Local)})";
     }
 

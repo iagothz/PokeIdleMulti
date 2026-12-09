@@ -198,4 +198,16 @@ public class CapturaTests
         Assert.Null(PreferenciasAutomacao.Ler(JsonNode.Parse("""{"bolaCaidos":-1}""")).BolaCaidos);
         Assert.Null(PreferenciasAutomacao.Ler(JsonNode.Parse("""{"bolaCaidos":"x"}""")).BolaCaidos);
     }
+
+    [Fact]
+    public void Na_simulacao_nao_repete_o_pacote_para_a_mesma_especie()
+    {
+        var c = new ContextoFalso(JogadorDe()) { Simulando = true };
+        var a = new AutoBallDex(c);
+        Assert.Equal(DecisaoAutoBall.Ligou, a.AoSpawn(99));
+        c.AgoraMs = 6000;
+        Assert.Equal(DecisaoAutoBall.JaLigado, a.AoSpawn(99));
+        Assert.Equal(DecisaoAutoBall.Ligou, a.AoSpawn(98));
+        Assert.Equal(2, c.Enviados.Count);
+    }
 }

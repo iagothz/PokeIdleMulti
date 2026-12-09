@@ -26,15 +26,20 @@ public sealed class Emissor
     private readonly Func<long> _agora;
     private readonly ILogPainel _log;
     private readonly List<RegistroComando> _registros = new();
-    private int _proximoId = 1;
+    private int _proximoId;
 
-    public Emissor(Postar postar, Func<bool> ligado, Func<long> agora, ILogPainel log)
+    public Emissor(Postar postar, Func<bool> ligado, Func<long> agora, ILogPainel log, int primeiroId = 1)
     {
+        _proximoId = primeiroId;
         _postar = postar;
         _ligado = ligado;
         _agora = agora;
         _log = log;
     }
+
+    public int ProximoId => _proximoId;
+
+    public SituacaoComando? UltimaSituacao { get; private set; }
 
     public bool Enviar(Comando? comando, string origem)
     {
@@ -48,6 +53,7 @@ public sealed class Emissor
         var id = _proximoId++;
         var resumo = Resumir(comando);
         var situacao = _postar(id, comando);
+        UltimaSituacao = situacao;
         _registros.Insert(0, new RegistroComando(id, _agora(), comando.T, resumo, origem, situacao, null));
         if (_registros.Count > MaximoRegistros)
             _registros.RemoveRange(MaximoRegistros, _registros.Count - MaximoRegistros);

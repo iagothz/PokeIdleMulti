@@ -123,4 +123,31 @@ public sealed class DropsTests : IDisposable
         Assert.Contains(v.DropsHunt, d => d.Nome.Contains("Boss Token", StringComparison.Ordinal));
         Assert.Contains("Boss Token", Tudo(v));
     }
+
+    [Fact]
+    public void Multiplicador_do_tier_mostra_ate_tres_casas()
+    {
+        Assert.Equal("×1,125", VistaDrops.RotuloMult(1.125));
+        Assert.Equal("×1,1", VistaDrops.RotuloMult(1.1));
+        Assert.Equal("×2", VistaDrops.RotuloMult(2));
+    }
+
+    [Fact]
+    public void Outland_com_varias_hunts_vem_recolhida_e_abre_no_grupo()
+    {
+        var app = Criar();
+        app.Receber(Welcome(e => e["level"] = 600, w =>
+        {
+            w["hunts"]!.AsArray().Add(JsonNode.Parse("""{"slug":"outland-1","nome":"Outland","nivel":150,"area":"outland","especies":[{"pokeId":4,"pontos":1}]}"""));
+            w["hunts"]!.AsArray().Add(JsonNode.Parse("""{"slug":"outland-2","nome":"Outland B","nivel":160,"area":"outland","especies":[{"pokeId":4,"pontos":1}]}"""));
+        }), 0);
+        var m = app.Drops(null);
+        var fechada = VistaDrops.Montar(m, PreferenciasAutomacao.Padrao, m.Tier, VisaoDrops.Item, "70013", null);
+        Assert.Single(fechada.Onde, o => o.Grupo);
+        Assert.StartsWith("▸ Outland (2 hunts)", fechada.Onde.Single(o => o.Grupo).Nome);
+        Assert.DoesNotContain(fechada.Onde, o => !o.Grupo && o.Nome.StartsWith("Outland", StringComparison.Ordinal));
+        var aberta = VistaDrops.Montar(m, PreferenciasAutomacao.Padrao, m.Tier, VisaoDrops.Item, "70013", null, outlandAberta: true);
+        Assert.StartsWith("▾ Outland (2 hunts)", aberta.Onde.Single(o => o.Grupo).Nome);
+        Assert.Equal(2, aberta.Onde.Count(o => !o.Grupo && o.Nome.StartsWith("Outland", StringComparison.Ordinal)));
+    }
 }

@@ -68,7 +68,11 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         _relogio = relogio ?? TimeProvider.System;
         _aplicacao = new AplicacaoConta(_log, config ?? ConfigPainel.Padrao, AgoraMs);
         var postador = new PostadorSimulacao(c => EnviarAsync(c), a => _acoes.Writer.TryWrite(a), _log.ComModulo("automacao"));
-        postador.Resultado += (id, enviado, motivo) => _aplicacao.Automacao.AoResultado(id, enviado, motivo);
+        postador.Resultado += (id, enviado, motivo) =>
+        {
+            _aplicacao.Automacao.AoResultado(id, enviado, motivo);
+            PublicarModelo();
+        };
         postador.ResultadoPorTipo += _aplicacao.AoResultadoComandoMercado;
         _aplicacao.MercadoMudou += PublicarModelo;
         _aplicacao.DefinirPostador(postador.Postar);
@@ -90,6 +94,8 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
 
     public string? RaizBackup { get; init; }
 
+    public string? RotuloBackup { get; init; }
+
     public string Versao { get; init; } = "0.0.0";
 
     public void FazerBackup() => NoLaco(() => FazerBackupAgora());
@@ -102,12 +108,12 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
 
     public Task<bool> ImportacaoPendenteAsync() => NoLacoAsync(() => _banco is not null && !_aplicacao.Importacao.Feita);
 
-    public Task<bool> IniciarImportacaoAsync() => NoLacoAsync(() =>
+    public Task<string?> IniciarImportacaoAsync() => NoLacoAsync(() =>
     {
         if (_banco is null)
-            return false;
+            return null;
         _aplicacao.IniciarImportacao();
-        return true;
+        return (string?)_banco.Nick;
     });
 
     public Task<int> ImportarLoteAsync(string loja, JsonArray registros, int? totalDaLoja) => NoLacoAsync(() => _aplicacao.ImportarLote(loja, registros, totalDaLoja));
@@ -186,9 +192,9 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     public void AlterarPreferenciasAutomacao(Func<PreferenciasAutomacao, PreferenciasAutomacao> mudar, string? nickEsperado) =>
         NoLaco(() => _aplicacao.AlterarPreferenciasAutomacao(mudar, nickEsperado));
 
-    public void VarrerMercado() => NoLaco(() => _aplicacao.VarrerMercado());
+    public void VarrerMercado(string? nickEsperado) => NoLaco(() => _aplicacao.VarrerMercado(nickEsperado));
 
-    public void PararMercado() => NoLaco(() => _aplicacao.PararMercado());
+    public void PararMercado(string? nickEsperado) => NoLaco(() => _aplicacao.PararMercado(nickEsperado));
 
     public void AlterarPreferenciasMercado(Func<PreferenciasMercado, PreferenciasMercado> mudar, string? nickEsperado) =>
         NoLaco(() => _aplicacao.AlterarPreferenciasMercado(mudar, nickEsperado));
@@ -212,7 +218,6 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
                 }
                 catch (Exception erro)
                 {
-                    _log.Error("Falha numa consulta do painel", null, erro);
                     resposta.TrySetException(erro);
                 }
             }))
@@ -383,7 +388,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
 
     private void BackupAutomatico()
     {
-        if (_aplicacao.Backup.Automatico)
+        if (_aplicacao.BackupAutomaticoPronto)
             FazerBackupAgora();
     }
 
@@ -391,7 +396,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     {
         if (RaizBackup is null)
             return;
-        _aplicacao.FazerBackup(new GravadorBackup(RaizBackup), Versao);
+        _aplicacao.FazerBackup(new GravadorBackup(RaizBackup, RotuloBackup), Versao);
     }
 
     private void AvisarBancoAberto()

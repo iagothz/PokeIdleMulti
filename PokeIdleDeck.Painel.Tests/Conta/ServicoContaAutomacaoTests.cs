@@ -156,4 +156,23 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         await Esperar(() => s.Atual.Modelo?.PreferenciasAutomacao?.Ligada == false);
         Assert.False(s.Atual.Modelo!.Automacao!.Ligada);
     }
+
+    [Fact]
+    public async Task Confirmacao_de_leitura_publica_o_modelo_sem_esperar_o_tique()
+    {
+        var s = Novo();
+        s.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => s.Atual.Nick == "Ana");
+        s.PedirTopCatch(false);
+        await Esperar(() => !_postados.IsEmpty);
+        _postados.TryDequeue(out var frame);
+        var id = JsonNode.Parse(frame!)!["id"]!.GetValue<int>();
+        s.ReceberDaPagina("painel:" + new JsonObject
+        {
+            ["tipo"] = "resultadoComando",
+            ["recebidoEm"] = 1,
+            ["dados"] = new JsonObject { ["id"] = id, ["t"] = "topcatch.pedir", ["enviado"] = true },
+        }.ToJsonString());
+        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.FirstOrDefault()?.Situacao == SituacaoComando.Confirmado);
+    }
 }

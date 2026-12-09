@@ -63,8 +63,8 @@ internal sealed class AbaProgresso : AbaRolavel
         _treinador.AlvoAlterado += texto =>
         {
             AtualizarMetas();
-            if (!_preenchendo && _modelo?.NivelTreinador is double nivel)
-                MetaAlterada?.Invoke(VistaProgresso.AlvoValido(texto, nivel));
+            if (!_preenchendo && _modelo?.NivelTreinador is not null)
+                MetaAlterada?.Invoke(VistaProgresso.AlvoParaGuardar(texto));
         };
         _ativo.AlvoAlterado += texto =>
         {

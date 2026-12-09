@@ -62,10 +62,10 @@ public sealed record VistaOpcoes(
             yield return $"{d.Rotulo}: {d.Valor}";
     }
 
-    public static string ExplicacaoDoBackup(string? nick)
+    public static string ExplicacaoDoBackup(string? nick, string raiz = "Downloads")
     {
         var pasta = ArquivoBackup.PastaDaConta(nick) ?? "<nick da conta>";
-        var caminho = string.Join('\\', "Downloads", ArquivoBackup.PastaRaiz, pasta, ArquivoBackup.NomeDaParte(0));
+        var caminho = string.Join('\\', raiz.TrimEnd('\\'), ArquivoBackup.PastaRaiz, pasta, ArquivoBackup.NomeDaParte(0));
         return $"A cada 5 min e ao fechar cada sessão, grava todas as sessões em {caminho} (sobrescreve o anterior da mesma conta; cada conta tem a sua pasta). Desmarque para parar o backup automático; o botão continua funcionando. Importar mescla sem duplicar.";
     }
 
@@ -84,7 +84,7 @@ public sealed record VistaOpcoes(
         return e.Mensagem is null ? texto : $"{texto} {e.Mensagem}";
     }
 
-    public static VistaOpcoes Montar(string? nick, EstadoBackup? backup, EstadoImportacaoExtensao? importacao, int sessoesSalvas, DiagnosticoConta? diag, string versao, TimeZoneInfo fuso)
+    public static VistaOpcoes Montar(string? nick, EstadoBackup? backup, EstadoImportacaoExtensao? importacao, int sessoesSalvas, DiagnosticoConta? diag, string versao, TimeZoneInfo fuso, string raizBackup = "Downloads")
     {
         var diagnostico = new List<LinhaDiagnostico> { new("Versão do Deck", versao) };
         if (diag is not null)
@@ -95,7 +95,7 @@ public sealed record VistaOpcoes(
             diagnostico.Add(new("Banco da conta", diag.ArquivoBanco ?? "não aberto"));
         }
         if (backup is null || diag?.ArquivoBanco is null)
-            return new VistaOpcoes(TextoSemConta, true, ExplicacaoDoBackup(nick), null, "", diagnostico);
-        return new VistaOpcoes(null, backup.Automatico, ExplicacaoDoBackup(nick), backup.Mensagem, TextoImportacao(importacao, fuso), diagnostico);
+            return new VistaOpcoes(TextoSemConta, true, ExplicacaoDoBackup(nick, raizBackup), null, "", diagnostico);
+        return new VistaOpcoes(null, backup.Automatico, ExplicacaoDoBackup(nick, raizBackup), backup.Mensagem, TextoImportacao(importacao, fuso), diagnostico);
     }
 }

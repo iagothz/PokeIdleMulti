@@ -122,6 +122,8 @@ public sealed class RastreadorTopCatch
     private RankingTopCatch? _ranking;
     private long? _atualizadoEm;
 
+    public int Versao { get; private set; }
+
     private static string? Semana(JsonNode? no) => Json.Texto(no) is string s && TopCatch.EhSemana(s) ? s : null;
 
     private static int Contagem(JsonNode? o, string chave)
@@ -154,6 +156,7 @@ public sealed class RastreadorTopCatch
         _marcoPago = Contagem(o, "r");
         _estreia = Json.Booleano(o["ini"]) == true;
         _atualizadoEm = em;
+        Versao++;
         return true;
     }
 
@@ -169,6 +172,7 @@ public sealed class RastreadorTopCatch
         if (o.ContainsKey("ini"))
             _estreia = Json.Booleano(o["ini"]) == true;
         _atualizadoEm = em;
+        Versao++;
         return true;
     }
 
@@ -188,6 +192,7 @@ public sealed class RastreadorTopCatch
         var n = Json.CoagirCampo(o, "n");
         _n = double.IsFinite(n) ? (int)Math.Max(_n, n) : _n + (Json.Booleano(o["pontua"]) == false ? 0 : 1);
         _atualizadoEm = em;
+        Versao++;
         return true;
     }
 
@@ -199,6 +204,7 @@ public sealed class RastreadorTopCatch
         if (Velha(semana))
             return false;
         _ranking = new RankingTopCatch(semana, LerLinhas(o["linhas"]), em);
+        Versao++;
         return true;
     }
 
@@ -208,6 +214,7 @@ public sealed class RastreadorTopCatch
         if (_semana is null || string.CompareOrdinal(s, _semana) <= 0)
             return false;
         Virar(s);
+        Versao++;
         return true;
     }
 

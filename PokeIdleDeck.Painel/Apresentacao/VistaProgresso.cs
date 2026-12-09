@@ -132,14 +132,18 @@ public sealed record VistaProgresso(
             (ativo?.Refino ?? []).Select(r => new LinhaRefinoVista(r.Stat, Formatar.Numero(r.Pontos), Formatar.Numero(r.Proximo))).ToList());
     }
 
-    private static string? MontarBonus(ModeloProgresso p, long agora)
+    private static string? MontarBonus(ModeloProgresso p, long agora) =>
+        p.BonusAtivos.Count == 0 ? null : TextoBonusAtivos(p.BonusAtivos, agora);
+
+    public static string TextoBonusAtivos(IReadOnlyList<BonusAtivo> bonus, long agora)
     {
-        if (p.BonusAtivos.Count == 0)
-            return null;
-        var vencem = p.BonusAtivos.Any(b => b.Ate is double ate && ate > p.BonusAgora);
-        return $"Bônus ativos: {string.Join(" · ", p.BonusAtivos.Select(b => TextoDoBonus(b, agora)))}."
+        var vencem = bonus.Any(b => b.Ate is double ate && ate > agora);
+        return $"Bônus ativos: {string.Join(" · ", bonus.Select(b => TextoDoBonus(b, agora)))}."
             + (vencem ? " Os tempos já contam o fim de cada bônus." : "");
     }
+
+    public static string PercentualTeto(double fracao) =>
+        double.IsFinite(fracao) ? Js.Round(fracao * 100).ToString(CultureInfo.InvariantCulture) + "%" : Formatar.Vazio;
 
     private static LinhaDuplaVista LinhaXpShare(ReceptorNoProgresso r)
     {
@@ -163,15 +167,23 @@ public sealed record VistaProgresso(
         return new SecaoCurvaVista(
             $"Progressão por nível em {c.HuntNome}",
             $"Ajuste em {Formatar.Numero(a.Niveis)} níveis (nv {Formatar.Numero(a.NivelMin)}–{Formatar.Numero(a.NivelMax)}, {Formatar.Numero(a.Abates)} abates){(c.TipoSazonal is { } tipo ? $" no dia {tipo}" : "")}.",
-            $"Agora: {Formatar.Fracao(pr.Atual.GolpesPorAbate)} golpes/abate, {Formatar.Numero(pr.Atual.AbatesH)} abates/h, {Formatar.Numero(pr.Atual.XpH)} XP/h. Você está em {Js.Round(pr.FracaoTeto * 100).ToString(CultureInfo.InvariantCulture)}% do teto da hunt ({Formatar.Numero(pr.Teto.XpH)} XP/h e {Formatar.Numero(pr.Teto.GoldH)} gold/h com 1 golpe por abate).",
+            $"Agora: {Formatar.Fracao(pr.Atual.GolpesPorAbate)} golpes/abate, {Formatar.Numero(pr.Atual.AbatesH)} abates/h, {Formatar.Numero(pr.Atual.XpH)} XP/h. Você está em {PercentualTeto(pr.FracaoTeto)} do teto da hunt ({Formatar.Numero(pr.Teto.XpH)} XP/h e {Formatar.Numero(pr.Teto.GoldH)} gold/h com 1 golpe por abate).",
             pr.FracaoTeto,
             pr.Linhas.Select(l => new LinhaProjecaoVista($"nv {Formatar.Numero(l.Level)}", Formatar.Fracao(l.GolpesPorAbate), Formatar.Numero(l.XpH), Formatar.Numero(l.GoldH), Tempo(l.MsAte))).ToList(),
             limite,
             fraca ? AvisoAmostra : null);
     }
 
+    public static int? AlvoParaGuardar(string texto)
+    {
+        if (texto.Length == 0)
+            return null;
+        var n = Json.Coagir(System.Text.Json.Nodes.JsonValue.Create(texto));
+        return Json.Inteiro(n) && n > 0 && n <= NivelMaximoMeta ? (int)n : null;
+    }
+
     public static int? AlvoValido(string texto, double nivelAtual) =>
-        int.TryParse(texto.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > nivelAtual && n <= NivelMaximoMeta ? n : null;
+        AlvoParaGuardar(texto) is int n && n > nivelAtual ? n : null;
 
     public static ResultadoMeta? Meta(ModeloProgresso p, string rotulo, string texto)
     {

@@ -20,6 +20,8 @@ internal sealed partial class DeckForm
 
     private static string VersaoDeck => Application.ProductVersion.Split('+')[0];
 
+    private string RaizDoBackup() => _selfTest ? Path.Combine(_root, "downloads") : PastaDownloads.Caminho();
+
     private void AbrirPasta(string pasta)
     {
         try
@@ -77,13 +79,16 @@ internal sealed partial class DeckForm
             _logPainel.Warn(aviso);
         _importador = new ImportadorExtensao(_logArquivoPainel.ComModulo("importacao"), _selfTest ? ["https://deck.test"] : ["https://pokeidle.io"]);
         _importador.ExtensaoDesligada += _ => RefreshExtensionButtonsAsync().ContinueWith(t => _logPainel.Error("Falha ao atualizar os botões de extensão", null, t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+        var raizBackup = RaizDoBackup();
+        var rotuloBackup = GravadorBackup.RotuloDa(raizBackup, PastaDownloads.Caminho());
         for (int i = 0; i < Accounts; i++)
         {
             int indice = i;
             var pane = _panes[i];
             var servico = new ServicoConta(i, pasta, _logArquivoPainel, pane.PostarNoPainelAsync, config)
             {
-                RaizBackup = _selfTest ? Path.Combine(_root, "downloads") : PastaDownloads.Caminho(),
+                RaizBackup = raizBackup,
+                RotuloBackup = rotuloBackup,
                 Versao = VersaoDeck,
             };
             pane.PainelMensagem += (_, bruto) => servico.ReceberDaPagina(bruto);
@@ -128,6 +133,7 @@ internal sealed partial class DeckForm
         _painel.PreferenciasAutomacaoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasAutomacao(mudar, nick);
         _painel.CancelarViagem += () => _servicos[_config.PainelConta].CancelarViagem();
         AbaOpcoes.Versao = VersaoDeck;
+        AbaOpcoes.RaizBackup = GravadorBackup.RotuloDa(RaizDoBackup(), PastaDownloads.Caminho());
         var opcoes = _painel.Opcoes;
         opcoes.BackupAutomaticoAlterado += ligado => _servicos[_config.PainelConta].DefinirBackupAutomatico(ligado);
         opcoes.FazerBackupPedido += () => _servicos[_config.PainelConta].FazerBackup();
@@ -148,8 +154,8 @@ internal sealed partial class DeckForm
             AbrirPasta(pasta);
         };
         opcoes.AbrirLogsPedido += () => AbrirPasta(Path.Combine(_root, "painel", "logs"));
-        _painel.VarrerMercadoPedido += () => _servicos[_config.PainelConta].VarrerMercado();
-        _painel.PararMercadoPedido += () => _servicos[_config.PainelConta].PararMercado();
+        _painel.VarrerMercadoPedido += nick => _servicos[_config.PainelConta].VarrerMercado(nick);
+        _painel.PararMercadoPedido += nick => _servicos[_config.PainelConta].PararMercado(nick);
         _painel.PreferenciasMercadoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasMercado(mudar, nick);
         _painel.ViajarPedido += slug => _servicos[_config.PainelConta].Viajar(slug);
         _painel.DetalhesAlternados += aberto =>
@@ -507,7 +513,7 @@ internal sealed partial class DeckForm
         await eval(0, socket);
         await eval(0, "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [] }, { slug: 'oddish', nome: 'Oddish', nivel: 3, especies: [] }], " +
             "catalogoBolas: [{ id: 1, name: 'Poke Ball', priceGold: 10, catchRate: 1 }], " +
-            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout', bolas: { '1': 5 } } }); 1");
+            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout', balls: { '1': 5 } } }); 1");
         await esperar(() => _servicos[0].Atual.Nick == "teste", 3);
         var servico = _servicos[0];
         servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Ligada = true, BolaSemParar = true });
@@ -548,7 +554,7 @@ internal sealed partial class DeckForm
         var abas = new (string Chave, string Nome, Func<string, bool> Ok)[]
         {
             ("progresso", "Progresso", t => t.Length > 0 && !t.Contains(VistaProgresso.TextoSemLogin)),
-            ("time", "Time", t => t.Length > 0 && !t.Contains(VistaTime.TextoSemLogin)),
+            ("time", "Time", t => t.Contains("Seu time em Bellsprout")),
             ("economia", "Economia", t => t.Contains("Economia em Bellsprout")),
             ("drops", "Drops", t => t.Length > 0 && !t.Contains(VistaDrops.TextoSemLogin)),
             ("bestiario", "Bestiário", t => t.Length > 0 && !t.Contains(VistaBestiario.TextoSemLogin)),
@@ -584,7 +590,7 @@ internal sealed partial class DeckForm
         bool desenhou = await esperar(() => _painel.TextoDaAba("opcoes").Contains(VistaOpcoes.TituloBackup) && _painel.TextoDaAba("opcoes").Contains("Login capturado: sim"), 8);
         var arquivo = Path.Combine(_root, "downloads", Backup.PastaRaiz, "teste", Backup.NomeDaParte(0));
         _servicos[0].FazerBackup();
-        bool gravou = await esperar(() => File.Exists(arquivo) && _painel.TextoDaAba("opcoes").Contains("Backup gravado em Downloads"), 8);
+        bool gravou = await esperar(() => File.Exists(arquivo) && _painel.TextoDaAba("opcoes").Contains("Backup gravado em "), 8);
         check("painel: a aba Opções mostra o backup e o diagnóstico; Fazer backup agora grava o arquivo da conta",
             desenhou && gravou,
             $"arquivo={File.Exists(arquivo)} texto='{Resumir(_painel.TextoDaAba("opcoes"))}'");

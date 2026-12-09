@@ -378,4 +378,23 @@ public class VarreduraMercadoTests
         Assert.Equal(FaseVarredura.Anuncios, m.V.Progresso.Fase);
         Contem(m.Ultimo, new JsonObject { ["t"] = "market.listar", ["pagina"] = 0 });
     }
+
+    [Fact]
+    public void Recusa_por_limite_na_fase_de_vendas_adia_e_repete_a_mesma_especie_sem_encerrar()
+    {
+        var m = Montar(PreferenciasMercado.Padrao with { PaginasMax = 1 });
+        m.V.Iniciar();
+        m.V.AoResposta(Vitrine(0, [Anuncio(1e6, 7, "Squirtle")], 1));
+        m.Avancar(VarreduraMercado.IntervaloMinMs);
+        Contem(m.Ultimo, new JsonObject { ["t"] = "market.historicoGlobal", ["busca"] = "Squirtle" });
+        var enviados = m.Enviados.Count;
+        for (var i = 0; i < VarreduraMercado.TemposLimiteParaEncerrar + 1; i++)
+        {
+            m.V.AoRecusa("market.historicoGlobal", MotivoRecusa.Limite);
+            m.Avancar(VarreduraMercado.EsperaRecusaMs);
+        }
+        Assert.Equal(FaseVarredura.Vendas, m.V.Progresso.Fase);
+        Assert.True(m.Enviados.Count > enviados);
+        Assert.All(m.Enviados.Skip(enviados - 1), c => Contem(c.Corpo(), new JsonObject { ["t"] = "market.historicoGlobal", ["busca"] = "Squirtle" }));
+    }
 }

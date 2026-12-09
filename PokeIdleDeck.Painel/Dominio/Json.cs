@@ -6,7 +6,33 @@ namespace PokeIdleDeck.Painel.Dominio;
 
 internal static class Json
 {
+    public const double InteiroSeguroMaximo = 9007199254740991;
+
     public static JsonObject? Objeto(JsonNode? no) => no as JsonObject;
+
+    public static JsonNode? ParseUltimaChaveVence(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return DeElemento(doc.RootElement);
+    }
+
+    private static JsonNode? DeElemento(JsonElement e)
+    {
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var o = new JsonObject();
+                foreach (var p in e.EnumerateObject())
+                    o[p.Name] = DeElemento(p.Value);
+                return o;
+            case JsonValueKind.Array:
+                return new JsonArray(e.EnumerateArray().Select(DeElemento).ToArray());
+            case JsonValueKind.Null:
+                return null;
+            default:
+                return JsonValue.Create(e.Clone());
+        }
+    }
 
     public static JsonNode? Campo(JsonNode? no, string chave) => no is JsonObject o && o.TryGetPropertyValue(chave, out var v) ? v : null;
 

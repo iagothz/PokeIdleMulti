@@ -28,14 +28,21 @@ internal sealed class ImportadorExtensao(ILogPainel log, IReadOnlyCollection<str
                 servico.FalharImportacao("a página da conta não está aberta");
                 return;
             }
-            if (!await servico.IniciarImportacaoAsync())
+            if (await servico.IniciarImportacaoAsync() is not { } nick)
                 return;
-            if (ImportacaoExtensao.LerExistencia(await AvaliarAsync(core, ImportacaoExtensao.ScriptExiste), origensDoJogo))
+            var existencia = await AvaliarAsync(core, ImportacaoExtensao.ScriptExiste);
+            var existe = ImportacaoExtensao.LerExistencia(existencia, origensDoJogo);
+            var deOutraConta = existe && !ImportacaoExtensao.PodeImportar(ImportacaoExtensao.LerDono(existencia), nick);
+            if (deOutraConta)
+                log.Info("Dados da extensão já importados por outra conta deste perfil; nada a importar", new Dictionary<string, object?> { ["conta"] = conta + 1 });
+            else if (existe)
                 foreach (var loja in ImportacaoExtensao.Lojas)
                     if (!await ImportarLojaAsync(core, servico, loja))
                         return;
             if (!await servico.ConcluirImportacaoAsync())
                 return;
+            if (existe && !deOutraConta)
+                await AvaliarAsync(core, ImportacaoExtensao.ScriptMarcarDono(nick));
             log.Info("Dados da extensão importados", new Dictionary<string, object?> { ["conta"] = conta + 1 });
             await DesligarExtensaoAsync(conta, core.Profile);
         }

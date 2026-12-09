@@ -49,6 +49,10 @@ internal sealed class ContextoFalso : IContextoAutomacao
 
     public bool Aceitar { get; set; } = true;
 
+    public bool Simulando { get; set; }
+
+    public bool UltimoEnvioSimulado => Simulando;
+
     public LogMemoria Memoria { get; } = new();
 
     public List<(Comando Comando, string Origem)> Enviados { get; } = new();

@@ -157,7 +157,7 @@ public sealed record PreferenciasAutomacao(
             "item" => KindCompra.Item,
             _ => null,
         };
-        var id = Int(Json.Campo(o, "id"), 1, double.MaxValue);
+        var id = Int(Json.Campo(o, "id"), 1, Json.InteiroSeguroMaximo);
         var minimo = Int(Json.Campo(o, "minimo"), 0, MaximoQuantidadeRegra);
         var alvo = Int(Json.Campo(o, "alvo"), 0, MaximoQuantidadeRegra);
         if (kind is null || id is null || minimo is null || alvo is null || alvo <= minimo)
@@ -206,7 +206,7 @@ public sealed record PreferenciasAutomacao(
             return Padrao;
         try
         {
-            return Ler(JsonNode.Parse(json));
+            return Ler(Json.ParseUltimaChaveVence(json));
         }
         catch (JsonException)
         {

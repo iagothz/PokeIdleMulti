@@ -33,6 +33,11 @@ public sealed partial class AplicacaoConta
     private PreferenciasAutomacao _preferenciasAutomacao = PreferenciasAutomacao.Padrao;
     private Postar _postar = (_, _) => SituacaoComando.Simulado;
     private ServicoAutomacao? _automacao;
+    private int _primeiroIdComando = 1;
+    private int _versaoSessoes;
+    private readonly Memo<ModeloTopCatch?> _memoTopCatch = new();
+    private readonly Memo<ModeloShinies> _memoShinies = new();
+    private readonly Memo<IReadOnlyList<ItemCompravel>> _memoItens = new();
 
     public ServicoAutomacao Automacao => _automacao ??= CriarAutomacao();
 
@@ -128,7 +133,8 @@ public sealed partial class AplicacaoConta
         SemanaTopCatch,
         AlvosTopCatch,
         _agora,
-        _logAutomacao));
+        _logAutomacao,
+        _primeiroIdComando));
 
     private double? PrecoAutomacao(KindCompra kind, long id) => kind == KindCompra.Ball
         ? _estado.Bolas.TryGetValue(id, out var b) ? b.PriceGold : null
@@ -143,6 +149,8 @@ public sealed partial class AplicacaoConta
 
     private void ReiniciarAutomacao()
     {
+        if (_automacao is not null)
+            _primeiroIdComando = _automacao.Emissor.ProximoId;
         _automacao = null;
         _rastreadorTopCatch = new RastreadorTopCatch();
         _preferenciasAutomacao = _repositorio is null
@@ -181,6 +189,20 @@ public sealed partial class AplicacaoConta
         foreach (var ev in eventos)
             _rastreadorTopCatch.AoCapturaNova(ev, em);
         Automacao.AoEventosBatalha(eventos);
+    }
+
+    private ModeloTopCatch? MontarTopCatchMemo(Jogador? j)
+    {
+        _rastreadorTopCatch.VerificarVirada(_agora());
+        return _memoTopCatch.Obter([_rastreadorTopCatch, _rastreadorTopCatch.Versao, _estado, j, _especies], () => MontarTopCatch(j));
+    }
+
+    private ModeloShinies MontarShiniesMemo(long agora)
+    {
+        var viva = _rastreador.SessaoAoVivo(agora);
+        return _memoShinies.Obter(
+            [_versaoSessoes, viva?.Id, viva?.Fim, viva?.ShiniesVistos, viva?.Shinies, _estado.PokedexBruto, _especies],
+            () => MontarShinies(agora));
     }
 
     private ModeloTopCatch? MontarTopCatch(Jogador? j)

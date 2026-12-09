@@ -95,7 +95,7 @@ internal sealed class AbaHistorico : AbaRolavel
         try
         {
             var temDados = v is { Vazio: null };
-            Definir(_vazio, v?.Vazio);
+            Definir(_vazio, AvisoConsulta(_pedidos, _nick is not null) ?? v?.Vazio);
             _filtro.Visible = temDados;
             var textos = (v?.Hunts ?? []).Select(h => h.Texto).ToList();
             if (!_filtro.Items.Cast<string>().SequenceEqual(textos))
@@ -153,6 +153,11 @@ internal sealed class AbaHistorico : AbaRolavel
                     return;
                 Redesenhar(() => PreencherVista(v));
             },
-            erro => Log?.Error("Falha ao consultar a aba Histórico", null, erro));
+            erro =>
+            {
+                Log?.Error("Falha ao consultar a aba Histórico", null, erro);
+                if (!IsDisposed)
+                    Redesenhar(() => PreencherVista(_vista));
+            });
     }
 }

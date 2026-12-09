@@ -11,6 +11,10 @@ public sealed class ConsultaDaAba<T>
 
     public bool EmAndamento { get; private set; }
 
+    public bool Respondeu { get; private set; }
+
+    public bool Falhou { get; private set; }
+
     public IConsultaConta? Alvo => _alvo;
 
     public void Trocar(IConsultaConta? alvo)
@@ -19,6 +23,8 @@ public sealed class ConsultaDaAba<T>
             return;
         _alvo = alvo;
         _geracao++;
+        Respondeu = false;
+        Falhou = false;
     }
 
     public async Task Pedir(Func<AplicacaoConta, T> consulta, Action<T> aplicar, Action<Exception> falha)
@@ -46,7 +52,11 @@ public sealed class ConsultaDaAba<T>
                 {
                     var resultado = await alvo.Consultar(funcao);
                     if (geracao == _geracao && ReferenceEquals(alvo, _alvo))
+                    {
+                        Respondeu = true;
+                        Falhou = false;
                         aplicarAgora(resultado);
+                    }
                     else
                         _pendente = true;
                 }
@@ -55,6 +65,8 @@ public sealed class ConsultaDaAba<T>
                 }
                 catch (Exception erro) when (erro is not OutOfMemoryException)
                 {
+                    if (geracao == _geracao)
+                        Falhou = true;
                     falhaAgora(erro);
                 }
             }

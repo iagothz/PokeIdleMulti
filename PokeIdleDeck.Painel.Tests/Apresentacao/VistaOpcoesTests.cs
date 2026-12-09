@@ -25,6 +25,7 @@ public sealed class VistaOpcoesTests
         Assert.False(v.BackupAutomatico);
         Assert.Equal("Backup gravado", v.MensagemBackup);
         Assert.Contains(@"Downloads\pokeidle-helper\Ash_K\pokeidle-helper-backup.json", v.ExplicacaoBackup);
+        Assert.Contains(@"D:\Baixados\pokeidle-helper\Ash_K", VistaOpcoes.Montar("Ash.K", null, null, 0, null, "1", TimeZoneInfo.Utc, @"D:\Baixados").ExplicacaoBackup);
         Assert.StartsWith("A cada 5 min e ao fechar cada sessão", v.ExplicacaoBackup);
     }
 

@@ -25,6 +25,7 @@ internal sealed class AbaMercado : AbaRolavel
     private readonly Label _sumidos = Rotulo();
     private ModeloConta? _modelo;
     private VistaMercado? _vista;
+    private string? _nickDaEdicao;
 
     public AbaMercado()
     {
@@ -36,6 +37,7 @@ internal sealed class AbaMercado : AbaRolavel
             var (campo, rotulo) = VistaMercado.Campos[i];
             var caixa = Campo(120);
             caixa.AccessibleName = rotulo;
+            caixa.Enter += (_, _) => _nickDaEdicao = _modelo?.Nick;
             caixa.Leave += (_, _) => Confirmar(campo, caixa);
             caixa.KeyDown += (_, e) =>
             {
@@ -54,16 +56,16 @@ internal sealed class AbaMercado : AbaRolavel
         _botao.Click += (_, _) =>
         {
             if (_vista?.Varrendo == true)
-                PararPedido?.Invoke();
+                PararPedido?.Invoke(_modelo?.Nick);
             else
-                VarrerPedido?.Invoke();
+                VarrerPedido?.Invoke(_modelo?.Nick);
         };
         Redesenhar(() => PreencherVista(VistaMercado.Montar(null, TimeZoneInfo.Local)));
     }
 
-    public event Action? VarrerPedido;
+    public event Action<string?>? VarrerPedido;
 
-    public event Action? PararPedido;
+    public event Action<string?>? PararPedido;
 
     public event Action<Func<PreferenciasMercado, PreferenciasMercado>, string?>? PreferenciasAlteradas;
 
@@ -84,7 +86,7 @@ internal sealed class AbaMercado : AbaRolavel
             caixa.Text = VistaMercado.ValorCampo(atual, campo);
             return;
         }
-        PreferenciasAlteradas?.Invoke(p => VistaMercado.AplicarCampo(p, campo, texto), _modelo.Nick);
+        PreferenciasAlteradas?.Invoke(p => VistaMercado.AplicarCampo(p, campo, texto), _nickDaEdicao ?? _modelo.Nick);
         caixa.Text = VistaMercado.ValorCampo(VistaMercado.AplicarCampo(atual, campo, texto), campo);
     }
 

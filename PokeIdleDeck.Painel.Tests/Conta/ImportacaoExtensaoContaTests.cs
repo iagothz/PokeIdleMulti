@@ -254,4 +254,28 @@ public sealed class ImportacaoExtensaoContaTests : IDisposable
         Assert.Contains("banco da conta", app.Importacao.Mensagem);
         Assert.False(app.Importacao.Feita);
     }
+
+    [Fact]
+    public void Falha_da_importacao_de_outra_conta_nao_aparece_na_conta_nova()
+    {
+        var app = Criar();
+        app.IniciarImportacao();
+        using var outro = BancoConta.Abrir(Path.Combine(_pasta, "outra"), "Misty");
+        app.UsarRepositorio(new RepositorioSessoes(outro, _log));
+        app.FalharImportacao("a página não respondeu");
+        Assert.Null(app.Importacao.Mensagem);
+    }
+
+    [Fact]
+    public void Dados_da_extensao_ja_importados_por_outro_nick_do_perfil_nao_sao_importados_de_novo()
+    {
+        Assert.Contains("localStorage.getItem(\"pokeidle-deck.importadoPor\")", ImportacaoExtensao.ScriptExiste);
+        JsonNode Resposta(string? dono) => JsonValue.Create(new JsonObject { ["origem"] = "https://pokeidle.io", ["existe"] = true, ["dono"] = dono }.ToJsonString());
+        Assert.Null(ImportacaoExtensao.LerDono(Resposta(null)));
+        Assert.Equal("Ash", ImportacaoExtensao.LerDono(Resposta("Ash")));
+        Assert.True(ImportacaoExtensao.PodeImportar(null, "Ash"));
+        Assert.True(ImportacaoExtensao.PodeImportar("ash", "Ash"));
+        Assert.False(ImportacaoExtensao.PodeImportar("Misty", "Ash"));
+        Assert.Contains("localStorage.setItem(\"pokeidle-deck.importadoPor\", \"a\\u0022b\")", ImportacaoExtensao.ScriptMarcarDono("a\"b"));
+    }
 }

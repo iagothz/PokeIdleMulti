@@ -62,10 +62,12 @@ internal sealed class AbaOpcoes : AbaRolavel
             LimparHistoricoPedido?.Invoke();
         };
         _abrirLogs.Click += (_, _) => AbrirLogsPedido?.Invoke();
-        Redesenhar(() => PreencherVista(VistaOpcoes.Montar(null, null, null, 0, null, Versao, TimeZoneInfo.Local)));
+        Redesenhar(() => PreencherVista(VistaOpcoes.Montar(null, null, null, 0, null, Versao, TimeZoneInfo.Local, RaizBackup)));
     }
 
     public static string Versao { get; set; } = "";
+
+    public static string RaizBackup { get; set; } = "Downloads";
 
     public event Action<bool>? BackupAutomaticoAlterado;
 
@@ -84,7 +86,7 @@ internal sealed class AbaOpcoes : AbaRolavel
     public void Mostrar(ModeloConta? modelo)
     {
         _nick = modelo?.Nick;
-        var v = VistaOpcoes.Montar(modelo?.Nick, modelo?.Backup, modelo?.Importacao, modelo?.SessoesSalvas ?? 0, modelo?.Diagnostico, Versao, TimeZoneInfo.Local);
+        var v = VistaOpcoes.Montar(modelo?.Nick, modelo?.Backup, modelo?.Importacao, modelo?.SessoesSalvas ?? 0, modelo?.Diagnostico, Versao, TimeZoneInfo.Local, RaizBackup);
         Redesenhar(() => PreencherVista(v));
     }
 

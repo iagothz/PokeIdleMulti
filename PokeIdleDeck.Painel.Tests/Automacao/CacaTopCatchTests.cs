@@ -163,4 +163,15 @@ public class CacaTopCatchTests
         s.Caca.Tique();
         Assert.Empty(s.Caca.Status!.Pulados);
     }
+
+    [Fact]
+    public void Na_simulacao_liga_lancar_sem_parar_uma_vez_so()
+    {
+        var s = new Cenario(Jg("geodude", auto: """{"autoBallAteCapturar":true}"""));
+        s.C.Simulando = true;
+        s.Caca.Tique();
+        s.C.AgoraMs = 6000;
+        s.Caca.Tique();
+        Assert.Single(s.C.Enviados);
+    }
 }

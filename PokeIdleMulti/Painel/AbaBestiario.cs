@@ -64,7 +64,7 @@ internal sealed class AbaBestiario : AbaRolavel
         var v = VistaBestiario.Montar(_dados?.Resultado, Filtro, id => id is int n && nomes.TryGetValue(n, out var t) ? t : $"#{id}");
         TextoDaAba = string.Join("\n", v.Textos());
         var temDados = v.Vazio is null;
-        Definir(_vazio, v.Vazio);
+        Definir(_vazio, AvisoConsulta(_pedidos, _nick is not null) ?? v.Vazio);
         Definir(_explicacao, temDados ? v.Explicacao : null);
         _tituloTipos.Visible = _tituloProximos.Visible = _controles.Visible = _notaRitmo.Visible = temDados;
         Preencher(_tipos, v.Tipos.Select(t => new ListViewItem([t.Tipo, t.Bonus, t.Especies]) { ForeColor = t.ComBonus ? Theme.Accent : Theme.Text }).ToList());
@@ -94,6 +94,11 @@ internal sealed class AbaBestiario : AbaRolavel
                 _dados = r;
                 Redesenhar(PreencherVista);
             },
-            erro => Log?.Error("Falha ao consultar a aba Bestiário", null, erro));
+            erro =>
+            {
+                Log?.Error("Falha ao consultar a aba Bestiário", null, erro);
+                if (!IsDisposed)
+                    Redesenhar(PreencherVista);
+            });
     }
 }

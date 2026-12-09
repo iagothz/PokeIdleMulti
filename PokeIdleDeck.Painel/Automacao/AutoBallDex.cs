@@ -20,6 +20,7 @@ public sealed class AutoBallDex
 
     private readonly IContextoAutomacao _ctx;
     private long _ultimoEnvio = long.MinValue / 2;
+    private readonly HashSet<int> _simuladas = new();
 
     public AutoBallDex(IContextoAutomacao ctx) => _ctx = ctx;
 
@@ -43,7 +44,7 @@ public sealed class AutoBallDex
         if (!j.Vip)
             return DecisaoAutoBall.SemVip;
         var a = j.Automacao;
-        if (a.AutoBallAteCapturar || a.AutoBallSemParar || a.AutoBall)
+        if (a.AutoBallAteCapturar || a.AutoBallSemParar || a.AutoBall || _simuladas.Contains(speciesId))
             return DecisaoAutoBall.JaLigado;
         var agora = _ctx.Agora();
         if (agora - _ultimoEnvio < EsperaReenvioMs)
@@ -58,6 +59,8 @@ public sealed class AutoBallDex
         if (!_ctx.Enviar(pacote, "auto-ball-dex"))
             return null;
         _ultimoEnvio = agora;
+        if (_ctx.UltimoEnvioSimulado)
+            _simuladas.Add(speciesId);
         _ctx.Log.Info("Bola até capturar ligada para espécie fora da pokédex", Ctx.De(("speciesId", speciesId)));
         return DecisaoAutoBall.Ligou;
     }

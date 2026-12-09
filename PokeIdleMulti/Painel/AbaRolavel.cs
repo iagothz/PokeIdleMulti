@@ -20,6 +20,9 @@ internal abstract class AbaRolavel : UserControl
 
     internal ILogPainel? Log { get; set; }
 
+    protected static string? AvisoConsulta<T>(PokeIdleDeck.Painel.Conta.ConsultaDaAba<T> pedidos, bool logado) =>
+        PokeIdleDeck.Painel.Apresentacao.TextosConsulta.Aviso(logado, pedidos.Respondeu, pedidos.Falhou);
+
     protected void Redesenhar(Action preencher)
     {
         SuspendLayout();

@@ -110,7 +110,7 @@ public sealed class ServicoContaTests : IAsyncDisposable
     {
         _servico.ReceberDaPagina(Welcome("Ana"));
         await Esperar(() => _servico.Banco?.Nick == "Ana");
-        _servico.VarrerMercado();
+        _servico.VarrerMercado("Ana");
         await Esperar(() =>
         {
             _relogio.Advance(TimeSpan.FromMilliseconds(250));
@@ -121,7 +121,7 @@ public sealed class ServicoContaTests : IAsyncDisposable
             _relogio.Advance(TimeSpan.FromMilliseconds(250));
             return _servico.Atual.Modelo?.Mercado?.Progresso.Fase is not null and not PokeIdleDeck.Painel.Mercado.FaseVarredura.Parada;
         });
-        _servico.PararMercado();
+        _servico.PararMercado("Ana");
         await Esperar(() =>
         {
             _relogio.Advance(TimeSpan.FromMilliseconds(250));
@@ -140,6 +140,12 @@ public sealed class ServicoContaTests : IAsyncDisposable
         await Esperar(() => Volatile.Read(ref aberto) == 1);
         servico.ReceberDaPagina(Envelope(new JsonObject { ["t"] = "kill", ["especieId"] = 69, ["xp"] = 10, ["gold"] = 5 }));
         var arquivo = Path.Combine(raiz, "pokeidle-helper", "Ana", "pokeidle-helper-backup.json");
+        for (var i = 0; i < 20; i++)
+            _relogio.Advance(TimeSpan.FromSeconds(20));
+        await Task.Delay(300);
+        Assert.False(File.Exists(arquivo));
+        Assert.Equal("Ana", await servico.IniciarImportacaoAsync());
+        Assert.True(await servico.ConcluirImportacaoAsync());
         await Esperar(() =>
         {
             _relogio.Advance(TimeSpan.FromSeconds(20));
@@ -147,7 +153,7 @@ public sealed class ServicoContaTests : IAsyncDisposable
         }, 8000);
         Assert.Equal("9.9.9", (string)JsonNode.Parse(File.ReadAllText(arquivo))!["versao"]!);
         servico.FazerBackup();
-        await Esperar(() => servico.Atual.Modelo?.Backup?.Mensagem?.StartsWith("Backup gravado em Downloads", StringComparison.Ordinal) == true);
+        await Esperar(() => servico.Atual.Modelo?.Backup?.Mensagem?.StartsWith($"Backup gravado em {raiz}", StringComparison.Ordinal) == true);
     }
 
     [Fact]
@@ -157,7 +163,7 @@ public sealed class ServicoContaTests : IAsyncDisposable
         _servico.ReceberDaPagina(Welcome("Ana"));
         await Esperar(() => _servico.Banco?.Nick == "Ana");
         Assert.True(await _servico.ImportacaoPendenteAsync());
-        Assert.True(await _servico.IniciarImportacaoAsync());
+        Assert.Equal("Ana", await _servico.IniciarImportacaoAsync());
         Assert.Equal(1, await _servico.ImportarLoteAsync("meta", new JsonArray(new JsonObject { ["chave"] = "x", ["valor"] = 1 }), null));
         Assert.True(await _servico.ConcluirImportacaoAsync());
         Assert.False(await _servico.ImportacaoPendenteAsync());
@@ -515,5 +521,6 @@ public sealed class ServicoContaTests : IAsyncDisposable
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => _servico.Consultar<int>(_ => throw new InvalidOperationException("x")).WaitAsync(TimeSpan.FromSeconds(3)));
         Assert.Equal(1, await _servico.Consultar(_ => 1).WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.Empty(_log.Mensagens(PokeIdleDeck.Painel.Registro.NivelLog.Error));
     }
 }

@@ -108,3 +108,30 @@ de data do repositório (`vAAAA.MM.DD`).
   - Time não diz mais "cobre todos os 0 elementos" sem time sugerido.
 - Logs do painel não registram mais o nome do arquivo do banco nem caminhos com o nick.
 - Na barra, "💰 Pontos da Kick" e "💰 Pontos da Twitch" viraram "💰 Kick" e "💰 Twitch" (a dica continua completa).
+
+### Corrigido
+
+- Automação no modo simulação: a viagem tenta uma vez e encerra como "simulada", e o Auto Ball Dex e a caça do
+  Top Catch não repetem a mesma decisão simulada a cada tique.
+- Automação: preferências com chave repetida valem pela última, os ids de comando continuam crescendo depois de
+  reiniciar a automação, e a confirmação de um comando aparece na aba sem esperar o próximo tique.
+- Painel mais leve: Top Catch, Shinies, itens compráveis, curva da hunt e anúncios ativos do Mercado não são mais
+  recalculados quando nada mudou.
+- Abas com consulta ao banco mostram "Carregando…" e, se a consulta falhar, um aviso, em vez de parecerem vazias.
+- Time: sem dados mostra o mesmo texto da extensão, o título traz a hunt e o nível, e a força relativa e o nível
+  mínimo arredondam como a extensão.
+- Sessão: a meta aceita só inteiro de 1 a 1.000.000, os bônus ativos usam um único relógio e o teto inválido
+  aparece como "—".
+- Drops: multiplicadores com até 3 casas e as linhas do Outland recolhidas num grupo que abre com um clique.
+- Mercado:
+  - Varrer, Parar e as preferências só valem para a conta que estava na tela;
+  - a falha ao gravar as preferências aparece na aba;
+  - recusa por limite na fase de vendas adia e repete a mesma espécie.
+- Backup:
+  - a leitura aceita números em texto e zera contadores e mapas inválidos, como a extensão;
+  - o arquivo grava acentos sem escapar e cada sessão é serializada uma vez só;
+  - a mensagem e a explicação mostram a pasta de verdade quando Downloads foi movida;
+  - o backup automático espera a importação dos dados da extensão para não sobrescrever o backup dela.
+- Importação da extensão:
+  - uma falha que chega depois de trocar de conta não aparece na conta nova;
+  - dois nicks no mesmo perfil não importam os mesmos dados da extensão duas vezes.

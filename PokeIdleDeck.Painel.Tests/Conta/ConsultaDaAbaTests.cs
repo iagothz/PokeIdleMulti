@@ -77,4 +77,27 @@ public sealed class ConsultaDaAbaTests
         await c.Pedir(_ => "x", _ => Assert.Fail("não aplica"), _ => Assert.Fail("não falha"));
         Assert.False(c.EmAndamento);
     }
+
+    [Fact]
+    public async Task Sabe_se_ja_respondeu_e_se_a_ultima_falhou_e_zera_ao_trocar_de_conta()
+    {
+        var a = new ConsultaPresa();
+        var c = new ConsultaDaAba<string>();
+        c.Trocar(a);
+        Assert.False(c.Respondeu);
+        Assert.False(c.Falhou);
+        var p1 = c.Pedir(_ => "x", _ => { }, _ => { });
+        a.Pendentes[0].SetException(new InvalidOperationException("quebrou"));
+        await p1;
+        Assert.True(c.Falhou);
+        Assert.False(c.Respondeu);
+        var p2 = c.Pedir(_ => "x", _ => { }, _ => { });
+        a.Pendentes[1].SetResult("ok");
+        await p2;
+        Assert.False(c.Falhou);
+        Assert.True(c.Respondeu);
+        c.Trocar(new ConsultaPresa());
+        Assert.False(c.Respondeu);
+        Assert.False(c.Falhou);
+    }
 }

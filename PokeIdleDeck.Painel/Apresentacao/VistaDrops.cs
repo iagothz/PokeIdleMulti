@@ -73,7 +73,9 @@ public sealed record VistaDrops(
         _ => p,
     };
 
-    private static string Mult(TierOutland t) => "×" + t.Mult.ToString("0.##", Pt);
+    private static string Mult(TierOutland t) => RotuloMult(t.Mult);
+
+    public static string RotuloMult(double mult) => "×" + mult.ToString("0.###", Pt);
 
     public static PreferenciasAutomacao Farmar(PreferenciasAutomacao p, string item, string nome) =>
         VistaAutomacao.Alternar(p with { Farm = new PreferenciasFarm(true, item, nome) }, "farm", true);
@@ -83,7 +85,7 @@ public sealed record VistaDrops(
     public static int? TierDe(string valor) =>
         valor == Maximo ? null : int.TryParse(valor, NumberStyles.Integer, CultureInfo.InvariantCulture, out var t) ? t : null;
 
-    public static VistaDrops Montar(ModeloDrops m, PreferenciasAutomacao prefs, TierOutland? maximo, VisaoDrops visao, string? itemEscolhido, string? huntEscolhida, string? huntAtual = null, DestinoFarm? destino = null)
+    public static VistaDrops Montar(ModeloDrops m, PreferenciasAutomacao prefs, TierOutland? maximo, VisaoDrops visao, string? itemEscolhido, string? huntEscolhida, string? huntAtual = null, DestinoFarm? destino = null, bool outlandAberta = false)
     {
         if (m.Linhas.Count == 0)
             return new VistaDrops(TextoSemLogin, [], Maximo, null, [], null, null, false, null, null, [], [], null, null, []);
@@ -114,7 +116,7 @@ public sealed record VistaDrops(
                 farmandoEste || prefs.Ligada,
                 aviso,
                 prefs.Ligada ? null : "Para farmar um item, ligue as automações na aba Automação.",
-                item is null ? [] : LinhasOnde(MapaDrops.MapaPorItem(item, m.Linhas, m.Bosses)),
+                item is null ? [] : LinhasOnde(MapaDrops.MapaPorItem(item, m.Linhas, m.Bosses), outlandAberta),
                 hunts, null, null, []);
         }
         var slug = hunts.Any(h => h.Valor == huntEscolhida) ? huntEscolhida
@@ -151,7 +153,7 @@ public sealed record VistaDrops(
         _ => throw new ArgumentOutOfRangeException(nameof(o)),
     };
 
-    public static IReadOnlyList<LinhaOndeVista> LinhasOnde(IReadOnlyList<OndeCai> onde)
+    public static IReadOnlyList<LinhaOndeVista> LinhasOnde(IReadOnlyList<OndeCai> onde, bool outlandAberta = false)
     {
         var hunts = onde.OfType<OndeCaiHunt>().ToList();
         var outland = MapaDrops.OrdenarOnde(hunts.Where(h => h.Outland));
@@ -161,10 +163,11 @@ public sealed record VistaDrops(
         {
             var melhor = outland[0];
             linhas.Add(new LinhaOndeVista(
-                $"Outland ({Formatar.Numero(outland.Count)} hunts) · melhor: {melhor.Nome}{(melhor.PorHora is double p ? $" com {Formatar.Quantidade(p)}/h" : "")} · {Formatar.Chance(melhor.Chance)} por abate",
+                $"{(outlandAberta ? "▾" : "▸")} Outland ({Formatar.Numero(outland.Count)} hunts) · melhor: {melhor.Nome}{(melhor.PorHora is double p ? $" com {Formatar.Quantidade(p)}/h" : "")} · {Formatar.Chance(melhor.Chance)} por abate",
                 "", "", "", false, true));
         }
-        linhas.AddRange(outland.Select(Linha));
+        if (outland.Count <= 1 || outlandAberta)
+            linhas.AddRange(outland.Select(Linha));
         linhas.AddRange(onde.OfType<OndeCaiBoss>().Select(Linha));
         return linhas;
     }
