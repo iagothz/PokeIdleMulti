@@ -24,8 +24,7 @@ internal sealed class AbaHistorico : AbaRolavel
     private string? _aberta;
     private int _limite = VistaHistorico.Pagina;
     private long _ultimaConsulta;
-    private int _geracao;
-    private bool _consultando;
+    private readonly ConsultaDaAba<VistaHistorico> _pedidos = new();
     private bool _preenchendo;
 
     public AbaHistorico()
@@ -67,6 +66,7 @@ internal sealed class AbaHistorico : AbaRolavel
         var trocou = !ReferenceEquals(consulta, _consulta) || !string.Equals(modelo?.Nick, _nick, StringComparison.OrdinalIgnoreCase);
         _consulta = consulta;
         _nick = modelo?.Nick;
+        _pedidos.Trocar(consulta);
         if (trocou)
         {
             _filtroSlug = null;
@@ -133,36 +133,26 @@ internal sealed class AbaHistorico : AbaRolavel
         }
     }
 
-    private async void Consultar(bool agora)
+    private void Consultar(bool agora)
     {
-        if (_consulta is not { } consulta || !Visible || _consultando)
+        if (_pedidos.Alvo is null || !Visible)
             return;
         var momento = Environment.TickCount64;
         if (!agora && momento - _ultimaConsulta < IntervaloConsultaMs)
             return;
         _ultimaConsulta = momento;
-        _consultando = true;
-        var geracao = ++_geracao;
         var filtro = _filtroSlug;
         var limite = _limite;
         var aberta = _aberta;
-        try
-        {
-            var r = await consulta.Consultar(a => (a.Historico(filtro, limite), aberta is null ? null : a.DetalheSessao(aberta)));
-            if (geracao != _geracao || IsDisposed)
-                return;
-            var v = VistaHistorico.Montar(r.Item1, r.Item2, TimeZoneInfo.Local);
-            Redesenhar(() => PreencherVista(v));
-        }
-        catch (Exception erro) when (erro is not OutOfMemoryException)
-        {
-            Log?.Error("Falha ao consultar a aba Histórico", null, erro);
-        }
-        finally
-        {
-            _consultando = false;
-        }
-        if (filtro != _filtroSlug || limite != _limite || aberta != _aberta)
-            Consultar(true);
+        var fuso = TimeZoneInfo.Local;
+        _ = _pedidos.Pedir(
+            a => VistaHistorico.Montar(a.Historico(filtro, limite), aberta is null ? null : a.DetalheSessao(aberta), fuso),
+            v =>
+            {
+                if (IsDisposed)
+                    return;
+                Redesenhar(() => PreencherVista(v));
+            },
+            erro => Log?.Error("Falha ao consultar a aba Histórico", null, erro));
     }
 }

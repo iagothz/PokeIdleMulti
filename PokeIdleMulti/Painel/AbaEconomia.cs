@@ -1,3 +1,4 @@
+using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Registro;
@@ -26,8 +27,7 @@ internal sealed class AbaEconomia : AbaRolavel
     private IConsultaConta? _consulta;
     private string? _nick;
     private long _ultimaConsulta;
-    private int _geracao;
-    private bool _consultando;
+    private readonly ConsultaDaAba<EconomiaHunt?> _pedidos = new();
 
     public AbaEconomia()
     {
@@ -43,6 +43,7 @@ internal sealed class AbaEconomia : AbaRolavel
         var trocou = !ReferenceEquals(consulta, _consulta) || !string.Equals(modelo?.Nick, _nick, StringComparison.OrdinalIgnoreCase);
         _consulta = consulta;
         _nick = modelo?.Nick;
+        _pedidos.Trocar(consulta);
         if (trocou)
             Redesenhar(() => PreencherVista(null));
         Consultar(trocou);
@@ -83,31 +84,23 @@ internal sealed class AbaEconomia : AbaRolavel
         Definir(_ovo, tem ? v!.OvoShiny : null);
     }
 
-    private async void Consultar(bool agora)
+    private void Consultar(bool agora)
     {
-        if (_consulta is not { } consulta || !Visible || _consultando)
+        if (_pedidos.Alvo is null || !Visible)
             return;
         var momento = Environment.TickCount64;
         if (!agora && momento - _ultimaConsulta < IntervaloConsultaMs)
             return;
         _ultimaConsulta = momento;
-        _consultando = true;
-        var geracao = ++_geracao;
-        try
-        {
-            var economia = await consulta.Consultar(a => a.Economia());
-            if (geracao != _geracao || IsDisposed)
-                return;
-            var v = VistaEconomia.Montar(economia);
-            Redesenhar(() => PreencherVista(v));
-        }
-        catch (Exception erro) when (erro is not OutOfMemoryException)
-        {
-            Log?.Error("Falha ao consultar a aba Economia", null, erro);
-        }
-        finally
-        {
-            _consultando = false;
-        }
+        _ = _pedidos.Pedir(
+            a => a.Economia(),
+            economia =>
+            {
+                if (IsDisposed)
+                    return;
+                var v = VistaEconomia.Montar(economia);
+                Redesenhar(() => PreencherVista(v));
+            },
+            erro => Log?.Error("Falha ao consultar a aba Economia", null, erro));
     }
 }

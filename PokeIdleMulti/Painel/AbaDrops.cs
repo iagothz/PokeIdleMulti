@@ -33,8 +33,7 @@ internal sealed class AbaDrops : AbaRolavel
     private string? _huntEscolhida;
     private long _ultimaConsulta;
     private string _chaveConsulta = "";
-    private int _geracao;
-    private bool _consultando;
+    private readonly ConsultaDaAba<(ModeloDrops Drops, TierOutland? Maximo)> _pedidos = new();
     private bool _preenchendo;
 
     public AbaDrops()
@@ -82,6 +81,7 @@ internal sealed class AbaDrops : AbaRolavel
         var trocouConta = !ReferenceEquals(consulta, _consulta) || !string.Equals(modelo?.Nick, _modelo?.Nick, StringComparison.OrdinalIgnoreCase);
         _modelo = modelo;
         _consulta = consulta;
+        _pedidos.Trocar(consulta);
         if (trocouConta)
         {
             _dados = null;
@@ -162,9 +162,9 @@ internal sealed class AbaDrops : AbaRolavel
             PreferenciasAlteradas?.Invoke(p => VistaDrops.Farmar(p, item, nome), _modelo?.Nick);
     }
 
-    private async void Consultar(bool agora, int? tierForcado = null)
+    private void Consultar(bool agora, int? tierForcado = null)
     {
-        if (_consulta is not { } consulta || !Visible || _consultando)
+        if (_pedidos.Alvo is null || !Visible)
             return;
         var tier = tierForcado ?? Prefs.OutlandTier;
         var chave = $"{_modelo?.Nick}|{tier}";
@@ -173,27 +173,19 @@ internal sealed class AbaDrops : AbaRolavel
             return;
         _chaveConsulta = chave;
         _ultimaConsulta = momento;
-        _consultando = true;
-        var geracao = ++_geracao;
-        try
-        {
-            var r = await consulta.Consultar(a =>
+        _ = _pedidos.Pedir(
+            a =>
             {
                 var drops = a.Drops(tier);
                 return (drops, tier is null ? drops.Tier : a.Drops(null).Tier);
-            });
-            if (geracao != _geracao || IsDisposed)
-                return;
-            _dados = r;
-            Redesenhar(PreencherVista);
-        }
-        catch (Exception erro) when (erro is not OutOfMemoryException)
-        {
-            Log?.Error("Falha ao consultar a aba Drops", null, erro);
-        }
-        finally
-        {
-            _consultando = false;
-        }
+            },
+            r =>
+            {
+                if (IsDisposed)
+                    return;
+                _dados = r;
+                Redesenhar(PreencherVista);
+            },
+            erro => Log?.Error("Falha ao consultar a aba Drops", null, erro));
     }
 }

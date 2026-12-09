@@ -24,8 +24,7 @@ internal sealed class AbaBestiario : AbaRolavel
     private string? _nick;
     private (ResultadoBestiario? Resultado, Dictionary<int, string> Nomes)? _dados;
     private long _ultimaConsulta;
-    private int _geracao;
-    private bool _consultando;
+    private readonly ConsultaDaAba<(ResultadoBestiario? Resultado, Dictionary<int, string> Nomes)> _pedidos = new();
 
     public AbaBestiario()
     {
@@ -50,6 +49,7 @@ internal sealed class AbaBestiario : AbaRolavel
         var trocou = !ReferenceEquals(consulta, _consulta) || !string.Equals(modelo?.Nick, _nick, StringComparison.OrdinalIgnoreCase);
         _consulta = consulta;
         _nick = modelo?.Nick;
+        _pedidos.Trocar(consulta);
         if (trocou)
         {
             _dados = null;
@@ -72,36 +72,28 @@ internal sealed class AbaBestiario : AbaRolavel
         Definir(_semProximos, temDados ? v.SemProximos : null);
     }
 
-    private async void Consultar(bool agora)
+    private void Consultar(bool agora)
     {
-        if (_consulta is not { } consulta || !Visible || _consultando)
+        if (_pedidos.Alvo is null || !Visible)
             return;
         var momento = Environment.TickCount64;
         if (!agora && momento - _ultimaConsulta < IntervaloConsultaMs)
             return;
         _ultimaConsulta = momento;
-        _consultando = true;
-        var geracao = ++_geracao;
-        try
-        {
-            var r = await consulta.Consultar(a =>
+        _ = _pedidos.Pedir(
+            a =>
             {
                 var b = a.Bestiario();
                 var nomes = (b?.Especies ?? []).ToDictionary(e => e.SpeciesId, e => a.NomeEspecie(e.SpeciesId));
                 return (b, nomes);
-            });
-            if (geracao != _geracao || IsDisposed)
-                return;
-            _dados = r;
-            Redesenhar(PreencherVista);
-        }
-        catch (Exception erro) when (erro is not OutOfMemoryException)
-        {
-            Log?.Error("Falha ao consultar a aba Bestiário", null, erro);
-        }
-        finally
-        {
-            _consultando = false;
-        }
+            },
+            r =>
+            {
+                if (IsDisposed)
+                    return;
+                _dados = r;
+                Redesenhar(PreencherVista);
+            },
+            erro => Log?.Error("Falha ao consultar a aba Bestiário", null, erro));
     }
 }

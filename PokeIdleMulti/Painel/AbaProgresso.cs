@@ -6,6 +6,7 @@ namespace PokeIdleMulti;
 
 internal sealed class AbaProgresso : AbaRolavel
 {
+    private const long IntervaloMetasMs = 5_000;
     private readonly Label _vazio = Rotulo(Theme.Muted);
     private readonly Label _tituloMetas = Titulo("Metas de nível");
     private readonly Label _ritmo = Rotulo(Theme.Muted);
@@ -30,6 +31,7 @@ internal sealed class AbaProgresso : AbaRolavel
     private readonly Label _notaRefino = Rotulo(Theme.Muted);
     private readonly Dictionary<string, string> _alvoDoAtivo = new(StringComparer.OrdinalIgnoreCase);
     private ModeloConta? _modelo;
+    private readonly CacheMeta _cacheMetas = new(() => Environment.TickCount64, IntervaloMetasMs);
     private bool _preenchendo;
 
     public AbaProgresso()
@@ -131,9 +133,14 @@ internal sealed class AbaProgresso : AbaRolavel
     private void AtualizarMetas()
     {
         var p = _modelo?.Progresso;
-        _treinador.Resultado(p is null ? null : VistaProgresso.Meta(p, "Treinador", _treinador.Alvo));
-        _ativo.Resultado(p is null ? null : VistaProgresso.Meta(p, "Ativo", _ativo.Alvo));
+        _treinador.Resultado(p is null ? null : MetaEmCache(p, "Treinador", _treinador.Alvo));
+        _ativo.Resultado(p is null ? null : MetaEmCache(p, "Ativo", _ativo.Alvo));
     }
+
+    private ResultadoMeta? MetaEmCache(ModeloProgresso p, string rotulo, string alvo) =>
+        _cacheMetas.Obter(
+            string.Join('|', _modelo?.Nick, rotulo, alvo, p.NivelTreinador, p.Ativo?.Pokemon.Id.Texto, p.Ativo?.Pokemon.Level, p.CurvaNivel is null, p.Ritmo),
+            () => VistaProgresso.Meta(p, rotulo, alvo));
 
     private sealed class LinhaMeta : FlowLayoutPanel
     {

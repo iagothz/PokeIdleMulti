@@ -42,8 +42,7 @@ internal sealed class AbaTime : AbaRolavel
     private ModeloConta? _modelo;
     private long _ultimaConsulta;
     private string _chaveConsulta = "";
-    private int _geracao;
-    private bool _consultando;
+    private readonly ConsultaDaAba<(IReadOnlyList<AnaliseDeHunt>? Hunts, string Criterio, VistaElementos? Elementos)> _pedidos = new();
     private bool _preenchendo;
     private string _textoTime = "";
     private string _textoSimulacao = "";
@@ -74,6 +73,7 @@ internal sealed class AbaTime : AbaRolavel
         var trocouConta = !ReferenceEquals(consulta, _consulta) || !string.Equals(modelo?.Nick, _modelo?.Nick, StringComparison.OrdinalIgnoreCase);
         _modelo = modelo;
         _consulta = consulta;
+        _pedidos.Trocar(consulta);
         var v = VistaTime.Montar(modelo ?? Vazio);
         _textoTime = string.Join("\n", v.Textos());
         _preenchendo = true;
@@ -143,9 +143,9 @@ internal sealed class AbaTime : AbaRolavel
         _tituloElementos.Visible = _controlesElementos.Visible = _notaElementos.Visible = temDados;
     }
 
-    private async void Consultar(bool agora)
+    private void Consultar(bool agora)
     {
-        if (_consulta is not { } consulta || !Visible || _consultando)
+        if (_pedidos.Alvo is null || !Visible)
             return;
         var chave = $"{_modelo?.Nick}|{PokemonEscolhido}|{Criterio}|{NivelMinimo}";
         var momento = Environment.TickCount64;
@@ -153,39 +153,26 @@ internal sealed class AbaTime : AbaRolavel
             return;
         _chaveConsulta = chave;
         _ultimaConsulta = momento;
-        _consultando = true;
-        var geracao = ++_geracao;
         var pokemon = PokemonEscolhido;
         var criterio = Criterio;
         var minimo = NivelMinimo;
-        try
-        {
-            var r = await consulta.Consultar(a => (
-                Hunts: pokemon is null ? null : a.MelhoresHuntsPara(pokemon, criterio, 15),
-                Elementos: a.TimeElementos(minimo),
-                Nomes: (Func<int?, string>)a.NomeEspecie));
-            if (geracao != _geracao || IsDisposed)
-                return;
-            var nomes = new Dictionary<int, string>();
-            string Nome(int? id) => id is int n ? nomes.TryGetValue(n, out var t) ? t : nomes[n] = r.Nomes(id) : "?";
-            var elementos = VistaTime.Elementos(r.Elementos, Nome);
-            Redesenhar(() =>
+        _ = _pedidos.Pedir(
+            a => (
+                pokemon is null ? null : a.MelhoresHuntsPara(pokemon, criterio, 15),
+                criterio,
+                VistaTime.Elementos(a.TimeElementos(minimo), a.NomeEspecie)),
+            r =>
             {
-                MostrarSimulacao(pokemon is null ? null : r.Hunts, criterio);
-                MostrarElementos(elementos);
-            });
-            AtualizarTexto();
-        }
-        catch (Exception erro) when (erro is not OutOfMemoryException)
-        {
-            Log?.Error("Falha ao consultar a aba Time", null, erro);
-        }
-        finally
-        {
-            _consultando = false;
-        }
-        if (chave != $"{_modelo?.Nick}|{PokemonEscolhido}|{Criterio}|{NivelMinimo}")
-            Consultar(true);
+                if (IsDisposed)
+                    return;
+                Redesenhar(() =>
+                {
+                    MostrarSimulacao(r.Hunts, r.Criterio);
+                    MostrarElementos(r.Elementos);
+                });
+                AtualizarTexto();
+            },
+            erro => Log?.Error("Falha ao consultar a aba Time", null, erro));
     }
 
     private void MostrarSimulacao(IReadOnlyList<AnaliseDeHunt>? hunts, string? criterio)
