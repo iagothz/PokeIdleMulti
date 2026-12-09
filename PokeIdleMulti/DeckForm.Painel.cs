@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
+using PokeIdleDeck.Painel.Analise;
+using PokeIdleDeck.Painel.Apresentacao;
 using PokeIdleDeck.Painel.Catalogos;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
@@ -51,6 +53,17 @@ internal sealed partial class DeckForm
         _painel.Aba = _config.PainelAba;
         _painel.DetalhesSessao = _config.PainelSessaoDetalhes;
         _painel.MetaAlterada += nivel => _servicos[_config.PainelConta].DefinirMetaTreinador(nivel);
+        _painel.FiltrosHunts = FiltrosHuntsDoConfig();
+        _painel.FiltrosHuntsAlterados += f =>
+        {
+            _config.PainelHuntsCriterio = f.Criterio == Criterio.Xp ? "xp" : "lucro";
+            _config.PainelHuntsSoLiberadas = f.SoLiberadas;
+            _config.PainelHuntsComBonus = f.ComBonus;
+            _config.PainelHuntsFonte = f.Fonte;
+            _config.PainelHuntsAvancado = f.Avancado;
+            SaveConfig();
+        };
+        _painel.AvisoSazonalConfirmado += desde => _servicos[_config.PainelConta].ConfirmarAvisoSazonal(desde);
         _painel.DetalhesAlternados += aberto =>
         {
             _config.PainelSessaoDetalhes = aberto;
@@ -71,6 +84,13 @@ internal sealed partial class DeckForm
         AplicarVisibilidadePainel();
         _logPainel.Info("Painel iniciado", new Dictionary<string, object?> { ["visivel"] = _config.PainelVisivel, ["conta"] = _config.PainelConta + 1 });
     }
+
+    private FiltrosHunts FiltrosHuntsDoConfig() => new(
+        _config.PainelHuntsCriterio == "xp" ? Criterio.Xp : Criterio.Lucro,
+        _config.PainelHuntsSoLiberadas,
+        _config.PainelHuntsComBonus,
+        _config.PainelHuntsFonte,
+        _config.PainelHuntsAvancado);
 
     private void EscolherContaDoPainel(int conta)
     {
@@ -298,6 +318,83 @@ internal sealed partial class DeckForm
         check("painel: trocar de hunt grava a sessão no banco da conta",
             gravou && gravada?["abates"]?.GetValue<int>() == 25,
             $"gravada={gravada?.ToJsonString().Length ?? 0} bytes aberta={gravada?["aberta"]} abates={gravada?["abates"]}");
+
+        await SelfTestHuntsAsync(check, esperar, eval, socket, banco);
+    }
+
+    private async Task SelfTestHuntsAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval, string socket, string banco)
+    {
+        static string WelcomeHunts(string diaSazonal) =>
+            "window.__msg({ t: 'welcome', hunts: [" +
+            "{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [] }, " +
+            "{ slug: 'oddish', nome: 'Oddish', nivel: 3, especies: [] }, " +
+            "{ slug: 'geodude', nome: 'Geodude', nivel: 5, especies: [] }], " +
+            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout'" + diaSazonal + " } }); 1";
+        var filtrosAntes = _painel.FiltrosHunts;
+        var abaAntes = _painel.Aba;
+        _painel.SelecionarConta(0);
+        _painel.FiltrosHunts = filtrosAntes with { Criterio = Criterio.Lucro };
+        _painel.Aba = "hunts";
+        await eval(0, socket);
+        await eval(0, WelcomeHunts(""));
+        bool listou = await esperar(() => _painel.TextoDaAbaHunts is var t && t.Contains("Bellsprout") && t.Contains("Oddish") && t.Contains("Geodude"), 5);
+        string texto = _painel.TextoDaAbaHunts;
+        bool temCard = texto.Contains("Vá para") || texto.Contains("Você já está") || texto.Contains("empate com") || texto.Contains(VistaHunts.TextoSemRecomendacao);
+        check("painel: a aba Hunts lista as hunts do welcome, sem catálogo, com o card de recomendação",
+            listou && temCard && (texto.Contains("XP/h") || texto.Contains("Lucro/h")),
+            $"texto='{Resumir(texto)}'");
+
+        _painel.EscolherCriterioHunts(Criterio.Xp);
+        bool trocou = await esperar(() => _painel.TextoDaAbaHunts.Contains("Ordenado por XP/h"), 3);
+        string json = System.Text.Json.JsonSerializer.Serialize(_config);
+        check("painel: trocar o critério para XP/h reordena a aba e fica salvo no deck.json",
+            trocou && _config.PainelHuntsCriterio == "xp" && json.Contains("\"PainelHuntsCriterio\":\"xp\""),
+            $"trocou={trocou} config={_config.PainelHuntsCriterio}");
+
+        string imagem = Path.Combine(Path.GetTempPath(), "PokeIdleDeck-hunts.png");
+        await Task.Delay(800);
+        using (var bmp = new Bitmap(_painel.Width, _painel.Height))
+        {
+            _painel.DrawToBitmap(bmp, new Rectangle(Point.Empty, _painel.Size));
+            bmp.Save(imagem);
+        }
+
+        long agora = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long fimOntem = agora + 3_600_000;
+        long fimHoje = fimOntem + DiaSazonal.DiaMs;
+        await eval(0, WelcomeHunts($", diaSazonal: {{ tipo: 'FIRE', fim: {fimOntem} }}"));
+        await Task.Delay(500);
+        await eval(0, WelcomeHunts($", diaSazonal: {{ tipo: 'WATER', fim: {fimHoje} }}"));
+        bool apareceu = await esperar(() => _painel.TextoDoAvisoSazonal?.Contains("de FIRE para WATER") == true, 5);
+        string? aviso = _painel.TextoDoAvisoSazonal;
+        _painel.ConfirmarAvisoSazonal();
+        string esperado = (fimHoje - DiaSazonal.DiaMs).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        bool gravou = await esperar(() => LerMetaDoBanco(banco, AplicacaoConta.ChaveSazonalVisto) == esperado, 5);
+        await Task.Delay(300);
+        check("painel: o aviso do dia sazonal aparece e some com \"Entendi\"",
+            apareceu && gravou && _painel.TextoDoAvisoSazonal is null,
+            $"aviso='{aviso}' gravou={gravou} depois='{_painel.TextoDoAvisoSazonal}'");
+
+        _painel.FiltrosHunts = filtrosAntes;
+        _config.PainelHuntsCriterio = filtrosAntes.Criterio == Criterio.Xp ? "xp" : "lucro";
+        _painel.Aba = abaAntes;
+    }
+
+    private static string? LerMetaDoBanco(string banco, string chave)
+    {
+        try
+        {
+            using var conexao = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = banco, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            conexao.Open();
+            using var cmd = conexao.CreateCommand();
+            cmd.CommandText = "SELECT valor FROM meta WHERE chave = $chave;";
+            cmd.Parameters.AddWithValue("$chave", chave);
+            return cmd.ExecuteScalar() as string;
+        }
+        catch (SqliteException)
+        {
+            return null;
+        }
     }
 
     private static string Resumir(string texto) => texto.Length > 240 ? texto[..240].ReplaceLineEndings(" / ") + "…" : texto.ReplaceLineEndings(" / ");

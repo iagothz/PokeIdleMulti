@@ -255,23 +255,34 @@ página; o deck percebe quando o voto entra. A barra de baixo diz quais contas p
 ### ▤ Painel nativo (em construção)
 
 O painel da direita vai substituir a extensão pokeidle-helper: tudo o que ela faz passa a ser do próprio deck.
-Já estão prontos a base e a sessão de caça:
+Já estão prontos a base, a sessão de caça e a aba Hunts:
 
 - **Barra lateral:** a barra de botões fica à esquerda, e o **▤ Painel** mostra ou esconde o painel.
 - **Painel da direita:** uma conta por vez, escolhida no seletor do topo. Embaixo dele, a linha de status
-  ("● conectado · nick · hunt · Nv"). As outras abas (Hunts, Top Catch, Progresso, Time, Economia, Drops,
+  ("● conectado · nick · hunt · Nv"). As outras abas (Top Catch, Progresso, Time, Economia, Drops,
   Bestiário, Histórico, Automação, Mercado, Opções) ainda estão vazias e ganham conteúdo nas próximas fases.
   A largura se ajusta arrastando a divisória, e a largura, a conta e a aba ficam salvas no `deck.json`.
 - **Faixa de resumo:** logo abaixo do status, XP/h, Lucro/h, Autonomia e a Meta do treinador (nível-alvo e
-  tempo até ele). Com menos de 2 min ativos, XP/h e Lucro/h mostram "medindo…". Clicar na faixa abre a Sessão.
+  tempo até ele). Com menos de 2 min ativos, XP/h e Lucro/h mostram "medindo…", e a meta usa o ritmo simulado
+  até a sessão ter 5 min. Quando outra hunt rende pelo menos 5% a mais, aparece o 5º item, "Melhor hunt".
+  Clicar na faixa abre a Sessão.
 - **Aba Sessão:** mede a caça da conta como a extensão: hunt, tempo ativo e abates; dia sazonal, bike e XP Share;
-  alertas de tipo, de dano recebido e a dica de outro pokémon do time; o placar com Lucro/h, XP/h, Autonomia e a
+  alertas de tipo, de dano recebido e a dica de outro pokémon do time (pela simulação de combate); a dica do
+  pokémon do tipo do dia sazonal; o placar com Lucro/h, XP/h, Autonomia e a
   Meta do treinador, com o nível-alvo editável. Em "Detalhes da sessão" ficam a grade de métricas, onde vai o
   tempo, o próximo nível, os consumíveis, a autonomia e os drops. As sessões são gravadas no banco da conta,
   no mesmo formato da extensão, com checkpoint a cada 30 s, ao trocar de hunt, ao ir ao centro, ao trocar de
   conta e ao fechar o deck. Recarregar a página na mesma hunt continua a mesma sessão.
-- **Fica para a fase 3:** o "Melhor hunt" e o "caçando X" do Top Catch na faixa, a comparação com as outras
-  hunts nas notas, a dica do dia sazonal e a sugestão de pokémon pela simulação de combate.
+  As notas do placar comparam a sessão com as outras hunts e com a sua média.
+- **Aba Hunts:** o ranking das hunts para o pokémon ativo, como na extensão: simulação de combate calibrada pelo
+  seu ritmo real, projeção do histórico e a estimativa combinada das duas. Mostra o card de recomendação ("Vá
+  para…", "Você já está na melhor hunt" ou empate), XP/h ou Lucro/h, "só as liberadas" e, em "Avançado", a base
+  do ranking e os bônus de agora. Os filtros ficam salvos no `deck.json`. O botão "Ir agora" chega com a
+  Automação. A análise roda no laço da conta e é refeita no welcome, ao salvar uma sessão, ao trocar de hunt, ao
+  vencer um bônus ou, nos deltas de estado, no máximo a cada 10 s.
+- **Aviso do dia sazonal:** quando o tipo do dia muda, um aviso entre o status e a faixa explica o efeito no
+  pokémon ativo; "Entendi" esconde o aviso e grava isso no banco da conta.
+- **Ainda não:** o "caçando X" do Top Catch na faixa e o botão "Ver na aba Time" da dica do tipo do dia.
 - **Leitura do jogo:** o `painel.js` lê as mensagens que o jogo recebe, sem mudar nada no que o jogo ou as
   extensões veem, e manda para o deck só o que o painel usa, já sem token, e-mail e outros dados sensíveis.
 - **Banco por conta:** cada nick ganha um banco SQLite em `%LOCALAPPDATA%\PokeIdleMulti\painel\conta-<nick>.db`,

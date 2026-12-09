@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PokeIdleDeck.Painel.Apresentacao;
 using System.Text.Json.Serialization;
 
 namespace PokeIdleMulti;
@@ -78,6 +79,16 @@ internal sealed class DeckConfig
     public string PainelAba { get; set; } = PainelLateral.AbaPadrao;
 
     public bool PainelSessaoDetalhes { get; set; }
+
+    public string PainelHuntsCriterio { get; set; } = "lucro";
+
+    public bool PainelHuntsSoLiberadas { get; set; }
+
+    public bool PainelHuntsComBonus { get; set; }
+
+    public string PainelHuntsFonte { get; set; } = FiltrosHunts.Estimativa;
+
+    public bool PainelHuntsAvancado { get; set; }
 
     /// <summary>
     /// Contas (1 a 4) que mantêm as lives abertas. O bônus só vale para a conta do jogo vinculada
@@ -231,6 +242,8 @@ internal sealed class DeckConfig
         config.PainelLargura = Math.Clamp(config.PainelLargura, PainelLateral.LarguraMinima, PainelLateral.LarguraMaxima);
         config.PainelConta = Math.Clamp(config.PainelConta, 0, Accounts - 1);
         config.PainelAba = PainelLateral.Abas.Any(a => a.Chave == config.PainelAba) ? config.PainelAba : PainelLateral.AbaPadrao;
+        config.PainelHuntsCriterio = config.PainelHuntsCriterio == "xp" ? "xp" : "lucro";
+        config.PainelHuntsFonte = FiltrosHunts.Fontes.Contains(config.PainelHuntsFonte) ? config.PainelHuntsFonte : FiltrosHunts.Estimativa;
         config.GameFps = Math.Clamp(config.GameFps, 5, 60);
         config.SpriteMs = Math.Clamp(config.SpriteMs, 220, 10000);
         config.KickPointsHeight = Math.Clamp(config.KickPointsHeight, 300, 3000);

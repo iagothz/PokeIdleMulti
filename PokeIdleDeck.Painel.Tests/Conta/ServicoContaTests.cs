@@ -430,4 +430,16 @@ public sealed class ServicoContaTests : IAsyncDisposable
         await Tique(_servico, i => i.Modelo?.Meta?.Nivel == 20);
         Assert.True(_servico.Atual.Modelo!.Meta!.Definida);
     }
+
+    [Fact]
+    public async Task Confirmar_aviso_sazonal_grava_no_banco_da_conta_e_publica_o_modelo()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        var publicados = 0;
+        _servico.Mudou += _ => Interlocked.Increment(ref publicados);
+        _servico.ConfirmarAvisoSazonal(1795700000000);
+        await Esperar(() => _servico.Banco?.LerMeta(AplicacaoConta.ChaveSazonalVisto) == "1795700000000");
+        await Tique(_servico, _ => Volatile.Read(ref publicados) > 0);
+    }
 }

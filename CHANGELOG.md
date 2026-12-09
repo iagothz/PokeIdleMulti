@@ -31,9 +31,20 @@ de data do repositório (`vAAAA.MM.DD`).
   - porte das análises da extensão (taxas, autonomia, metas, progressão, multiplicadores, tipos e dano), com os
     testes dela e conferência contra a própria extensão;
   - 4 verificações novas no autoteste.
+- Painel nativo, fase 3a (hunts):
+  - aba **Hunts**, com o ranking por XP/h ou Lucro/h, o card de recomendação, "só as liberadas" e o bloco
+    Avançado (base do ranking e bônus de agora); os filtros ficam no `deck.json`;
+  - porte do simulador de combate, da calibração pelo ritmo real, da projeção do histórico, do ranking e da
+    recomendação da extensão, com conferência contra a própria extensão;
+  - na Sessão: "Melhor hunt" como 5º item da faixa, notas comparadas com as outras hunts, dica do pokémon do tipo
+    do dia, sugestão de pokémon pela simulação e meta do treinador pelo ritmo simulado antes de 5 min;
+  - aviso quando o dia sazonal muda, com "Entendi" gravado no banco da conta;
+  - log "Resumo da sessão" ao fechar cada sessão, como na extensão;
+  - 3 verificações novas no autoteste.
 
 ### Alterado
 
 - Painel: o reinício da página não se perde mais com a fila de mensagens cheia, e as mensagens da página antiga
   que ainda estavam na fila são descartadas.
+- Painel: as tabelas só reatribuem largura e colunas quando elas mudam, o que tira a cintilação ao atualizar.
 - Na barra, "💰 Pontos da Kick" e "💰 Pontos da Twitch" viraram "💰 Kick" e "💰 Twitch" (a dica continua completa).

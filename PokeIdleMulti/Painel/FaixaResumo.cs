@@ -5,18 +5,21 @@ namespace PokeIdleMulti;
 
 internal sealed class FaixaResumo : UserControl
 {
-    private readonly Label[] _rotulos = new Label[4];
-    private readonly Label[] _valores = new Label[4];
+    private const int MaxItens = 5;
+    private readonly Label[] _rotulos = new Label[MaxItens];
+    private readonly Label[] _valores = new Label[MaxItens];
+    private readonly TableLayoutPanel _grade = new() { Dock = DockStyle.Fill, ColumnCount = MaxItens, RowCount = 2, BackColor = Theme.Bar };
+    private int _visiveis;
 
     public FaixaResumo()
     {
         Height = 40;
         BackColor = Theme.Bar;
         Cursor = Cursors.Hand;
-        var grade = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 2, BackColor = Theme.Bar };
-        for (var i = 0; i < 4; i++)
+        var grade = _grade;
+        for (var i = 0; i < MaxItens; i++)
         {
-            grade.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+            grade.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 0));
             _rotulos[i] = new Label { Dock = DockStyle.Fill, ForeColor = Theme.Muted, Font = new Font(Font.FontFamily, 7.5f), TextAlign = ContentAlignment.BottomCenter, AutoEllipsis = true };
             _valores[i] = new Label { Dock = DockStyle.Fill, ForeColor = Theme.Text, Font = new Font(Font.FontFamily, 8.5f, FontStyle.Bold), TextAlign = ContentAlignment.TopCenter, AutoEllipsis = true };
             grade.Controls.Add(_rotulos[i], i, 0);
@@ -33,12 +36,24 @@ internal sealed class FaixaResumo : UserControl
 
     public event Action? Clicada;
 
-    internal string TextoDaFaixa => string.Join(" | ", _rotulos.Zip(_valores, (r, v) => $"{r.Text}: {v.Text}"));
+    internal string TextoDaFaixa => string.Join(" | ", _rotulos.Zip(_valores, (r, v) => $"{r.Text}: {v.Text}").Take(_visiveis));
 
     public void Mostrar(ModeloConta? modelo)
     {
         var itens = VistaSessao.Faixa(modelo);
-        for (var i = 0; i < itens.Count && i < 4; i++)
+        var visiveis = Math.Min(itens.Count, MaxItens);
+        if (visiveis != _visiveis)
+        {
+            _visiveis = visiveis;
+            _grade.SuspendLayout();
+            for (var i = 0; i < MaxItens; i++)
+            {
+                _grade.ColumnStyles[i].Width = i < visiveis ? 100f / visiveis : 0;
+                _rotulos[i].Visible = _valores[i].Visible = i < visiveis;
+            }
+            _grade.ResumeLayout(true);
+        }
+        for (var i = 0; i < visiveis; i++)
         {
             if (_rotulos[i].Text != itens[i].Rotulo)
                 _rotulos[i].Text = itens[i].Rotulo;

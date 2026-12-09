@@ -1,3 +1,5 @@
+using PokeIdleDeck.Painel.Analise;
+using PokeIdleDeck.Painel.Apresentacao;
 using PokeIdleDeck.Painel.Conta;
 
 namespace PokeIdleMulti;
@@ -29,6 +31,11 @@ internal sealed class PainelLateral : UserControl
     private readonly TabControl _abas = new() { Dock = DockStyle.Fill, Multiline = true };
     private readonly FaixaResumo _faixa = new() { Dock = DockStyle.Top };
     private readonly AbaSessao _abaSessao = new() { Dock = DockStyle.Fill };
+    private readonly AbaHunts _abaHunts = new() { Dock = DockStyle.Fill };
+    private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(6, 4, 6, 4), Visible = false };
+    private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn };
+    private readonly Button _entendi = new() { Text = "Entendi", Dock = DockStyle.Right, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text };
+    private long? _avisoDesde;
     private bool _preenchendo;
 
     public PainelLateral()
@@ -52,6 +59,18 @@ internal sealed class PainelLateral : UserControl
                 AbaEscolhida?.Invoke(aba.Name);
         };
         _abas.TabPages[AbaPadrao]!.Controls.Add(_abaSessao);
+        _abas.TabPages["hunts"]!.Controls.Add(_abaHunts);
+        _abaHunts.FiltrosAlterados += f => FiltrosHuntsAlterados?.Invoke(f);
+        _aviso.Controls.Add(_textoAviso);
+        _aviso.Controls.Add(_entendi);
+        _entendi.Click += (_, _) =>
+        {
+            if (_avisoDesde is long desde)
+            {
+                _aviso.Visible = false;
+                AvisoSazonalConfirmado?.Invoke(desde);
+            }
+        };
         _faixa.Clicada += () =>
         {
             Aba = AbaPadrao;
@@ -61,6 +80,7 @@ internal sealed class PainelLateral : UserControl
         _abaSessao.DetalhesAlternados += aberto => DetalhesAlternados?.Invoke(aberto);
         Controls.Add(_abas);
         Controls.Add(_faixa);
+        Controls.Add(_aviso);
         Controls.Add(_status);
         Controls.Add(_contas);
         Mostrar(null);
@@ -73,6 +93,24 @@ internal sealed class PainelLateral : UserControl
     public event Action<int?>? MetaAlterada;
 
     public event Action<bool>? DetalhesAlternados;
+
+    public event Action<FiltrosHunts>? FiltrosHuntsAlterados;
+
+    public event Action<long>? AvisoSazonalConfirmado;
+
+    internal string TextoDaAbaHunts => _abaHunts.TextoDaAbaHunts;
+
+    internal string? TextoDoAvisoSazonal => _aviso.Visible ? _textoAviso.Text : null;
+
+    public FiltrosHunts FiltrosHunts
+    {
+        get => _abaHunts.Filtros;
+        set => _abaHunts.Filtros = value;
+    }
+
+    internal void ConfirmarAvisoSazonal() => _entendi.PerformClick();
+
+    internal void EscolherCriterioHunts(Criterio criterio) => _abaHunts.EscolherCriterio(criterio);
 
     internal string TextoDaFaixa => _faixa.TextoDaFaixa;
 
@@ -133,7 +171,28 @@ internal sealed class PainelLateral : UserControl
     public void MostrarModelo(ModeloConta? modelo)
     {
         _faixa.Mostrar(modelo);
+        MostrarAvisoSazonal(modelo);
         _abaSessao.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _abaHunts.Mostrar(modelo);
+    }
+
+    private void MostrarAvisoSazonal(ModeloConta? modelo)
+    {
+        var m = modelo?.AvisoSazonal;
+        _avisoDesde = m?.Desde;
+        if (m is null)
+        {
+            _aviso.Visible = false;
+            return;
+        }
+        var ativo = modelo!.Sessao?.Ativo;
+        var texto = VistaSessao.TextoAvisoSazonal(m, modelo.Sazonal?.EfeitoAtivo, ativo?.Nome ?? ativo?.Nick);
+        if (_textoAviso.Text != texto)
+            _textoAviso.Text = texto;
+        var altura = TextRenderer.MeasureText(texto, _textoAviso.Font, new Size(Math.Max(100, Width - _entendi.Width - 24), 0), TextFormatFlags.WordBreak).Height + _aviso.Padding.Vertical + 4;
+        if (_aviso.Height != altura)
+            _aviso.Height = altura;
+        _aviso.Visible = true;
     }
 
     public void Mostrar(Instantaneo? i)

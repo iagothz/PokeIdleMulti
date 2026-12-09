@@ -1,5 +1,6 @@
 using PokeIdleDeck.Painel.Apresentacao;
 using PokeIdleDeck.Painel.Conta;
+using static PokeIdleMulti.ControlesPainel;
 
 namespace PokeIdleMulti;
 
@@ -10,6 +11,7 @@ internal sealed class AbaSessao : UserControl
     private readonly Label _hunt = Rotulo(negrito: true);
     private readonly Label _resumo = Rotulo(Theme.Muted);
     private readonly Label _sazonal = Rotulo(Theme.Muted);
+    private readonly Label _dicaTipo = Rotulo(Theme.Accent);
     private readonly Label _farm = Rotulo(Theme.Muted);
     private readonly Label _vazio = Rotulo(Theme.Muted);
     private readonly Label[] _alertas = Enumerable.Range(0, MaxAlertas).Select(_ => Rotulo()).ToArray();
@@ -77,6 +79,7 @@ internal sealed class AbaSessao : UserControl
         _fluxo.Empilhado(_hunt);
         _fluxo.Empilhado(_resumo);
         _fluxo.Empilhado(_sazonal);
+        _fluxo.Empilhado(_dicaTipo);
         _fluxo.Empilhado(_farm);
         _fluxo.Empilhado(_vazio);
         foreach (var a in _alertas)
@@ -124,6 +127,7 @@ internal sealed class AbaSessao : UserControl
             Definir(_hunt, v.Hunt);
             Definir(_resumo, v.Resumo);
             Definir(_sazonal, v.Sazonal);
+            Definir(_dicaTipo, v.DicaDoTipo);
             Definir(_farm, v.Farm);
             for (var i = 0; i < MaxAlertas; i++)
             {
@@ -218,48 +222,13 @@ internal sealed class AbaSessao : UserControl
             Encaixar(c, largura);
         foreach (var c in _detalhes.Ordem)
             Encaixar(c, largura);
+        var metade = largura / 2 - 6;
         foreach (Control c in _grade.Controls)
-            c.Width = largura / 2 - 6;
+            if (c.Width != metade)
+                c.Width = metade;
         foreach (var k in _kpis.Append(_meta))
-            k.Width = largura / 2 - 6;
-    }
-
-    private static void Encaixar(Control c, int largura)
-    {
-        if (c is Label l)
-            l.MaximumSize = new Size(largura, 0);
-        else if (c is ListView lv)
-        {
-            lv.Width = largura;
-            var resto = lv.ClientSize.Width - lv.Columns.Cast<ColumnHeader>().Skip(1).Sum(h => h.Width);
-            if (lv.Columns.Count > 0)
-                lv.Columns[0].Width = Math.Max(80, resto);
-        }
-        else if (c is BarraFases)
-            c.Width = largura;
-    }
-
-    private static void Definir(Label l, string? texto)
-    {
-        l.Visible = !string.IsNullOrEmpty(texto);
-        if (l.Text != (texto ?? ""))
-            l.Text = texto ?? "";
-    }
-
-    private static Label Rotulo(Color? cor = null, bool negrito = false)
-    {
-        var l = new Label { AutoSize = true, ForeColor = cor ?? Theme.Text, Margin = new Padding(2, 3, 2, 3) };
-        if (negrito)
-            l.Font = new Font(l.Font, FontStyle.Bold);
-        return l;
-    }
-
-    private static Label Titulo(string texto)
-    {
-        var l = Rotulo(negrito: true);
-        l.Text = texto;
-        l.Margin = new Padding(2, 10, 2, 3);
-        return l;
+            if (k.Width != metade)
+                k.Width = metade;
     }
 
     private static ListView Tabela(params (string Titulo, int Alinhamento)[] colunas)
@@ -324,40 +293,6 @@ internal sealed class AbaSessao : UserControl
         }
     }
 
-    private sealed class Pilha : Panel
-    {
-        private readonly List<Control> _ordem = new();
-
-        public IReadOnlyList<Control> Ordem => _ordem;
-
-        public void Empilhado(Control c)
-        {
-            _ordem.Add(c);
-            Controls.Add(c);
-        }
-
-        protected override void OnLayout(LayoutEventArgs levent)
-        {
-            base.OnLayout(levent);
-            Empilhar();
-        }
-
-        public void Empilhar()
-        {
-            var y = 0;
-            foreach (var c in _ordem)
-            {
-                if (!c.Visible)
-                    continue;
-                c.Location = new Point(c.Margin.Left, y + c.Margin.Top);
-                y += c.Margin.Top + c.Height + c.Margin.Bottom;
-            }
-            var largura = _ordem.Where(c => c.Visible).Select(c => c.Right + c.Margin.Right).DefaultIfEmpty(0).Max();
-            if (Height != y || Width != largura)
-                Size = new Size(largura, y);
-        }
-    }
-
     private sealed class CartaoKpi : Panel
     {
         private readonly Panel _borda = new() { Dock = DockStyle.Top, Height = 3, BackColor = Theme.Border };
@@ -410,8 +345,14 @@ internal sealed class AbaSessao : UserControl
         }
     }
 
-    private sealed class BarraFases : Control
+    private sealed class BarraFases : Control, IEncaixavel
     {
+        public void Encaixar(int largura)
+        {
+            if (Width != largura)
+                Width = largura;
+        }
+
         private static readonly Color[] Cores = [Theme.Accent, Theme.Warn, Theme.Muted];
         private double[] _partes = [];
 

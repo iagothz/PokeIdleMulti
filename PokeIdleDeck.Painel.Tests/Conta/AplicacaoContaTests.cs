@@ -225,13 +225,12 @@ public sealed class AplicacaoContaTests : IDisposable
     }
 
     [Fact]
-    public void Eta_da_meta_so_usa_o_ritmo_da_sessao_depois_de_5_minutos_ativos()
+    public void Eta_da_meta_usa_o_ritmo_da_sessao_depois_de_5_minutos_ativos()
     {
         var app = Criar();
         ReproduzirFixture(app);
         var cedo = app.Modelo();
         Assert.True(cedo.Sessao!.Taxas.MsAtivo < 300_000);
-        Assert.Null(cedo.Meta!.MsAte);
         while (app.Modelo().Sessao!.Taxas.MsAtivo < 300_000)
         {
             _agora += 20_000;

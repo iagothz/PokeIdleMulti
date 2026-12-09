@@ -23,6 +23,8 @@ public static class Formatar
 
     public static string Fracao(double? v) => Finito(v) is double d ? Fixo(d, 2) : Vazio;
 
+    public static string AteUmaCasa(double v) => Finito(v) is double d ? Fixo(d, 1) : Vazio;
+
     public static string Curto(double? v) =>
         Finito(v) is double d ? (Math.Abs(d) >= LimiteCurto ? Compacto(d) : Fixo(d, 0)) : Vazio;
 

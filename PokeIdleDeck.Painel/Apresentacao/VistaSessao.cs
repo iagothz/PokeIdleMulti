@@ -43,7 +43,8 @@ public sealed record VistaSessao(
     string? AutonomiaResumo,
     bool AutonomiaAviso,
     IReadOnlyList<LinhaAutonomiaVista> Autonomia,
-    IReadOnlyList<LinhaDrop> Drops)
+    IReadOnlyList<LinhaDrop> Drops,
+    string? DicaDoTipo = null)
 {
     public const string TextoVazio = "Nenhuma hunt ativa. Entre numa hunt para começar a medir.";
     public const string TextoMedindoConsumo = "Medindo o consumo: precisa de 5 min ativos e 3 usos.";
@@ -58,13 +59,41 @@ public sealed record VistaSessao(
         var r = m?.Resumo;
         string Taxa(Func<string> v) => s is null ? Formatar.Vazio : r!.Medindo ? Medindo : v();
         var meta = r?.Meta;
-        return
-        [
+        var itens = new List<ItemFaixa>
+        {
             new("XP/h", Taxa(() => Formatar.Curto(s!.Taxas.XpPokemonH))),
             new("Lucro/h", Taxa(() => Formatar.ComSinal(s!.Taxas.LucroRealH))),
             new("Autonomia", r?.AutonomiaMs is double a ? $"~{Formatar.Duracao(a)}" : Formatar.Vazio),
             new(meta is null ? "Meta" : $"nv {Formatar.Numero(meta.Nivel)}", meta?.MsAte is double ms ? $"~{Formatar.Duracao(ms)}" : Formatar.Vazio),
-        ];
+        };
+        if (r?.MelhorHunt is { Vale: true } melhor)
+            itens.Add(new("Melhor hunt", $"{melhor.Melhor.Nome} {VistaHunts.TextoGanho(melhor.Ganho)}"));
+        return itens;
+    }
+
+    public static string TextoAvisoSazonal(MudancaSazonal m, EfeitoSazonal? efeito, string? nomeAtivo)
+    {
+        var quem = nomeAtivo ?? "Seu ativo";
+        var texto = efeito switch
+        {
+            EfeitoSazonal.Perdeu => $" {quem} ({m.De}) perdeu o bônus do dia: deixa de causar dano ×2 e de receber só ¼ do dano.",
+            EfeitoSazonal.Ganhou => $" {quem} é {m.Para} e ganhou o bônus do dia: causa dano ×2 e recebe só ¼ do dano.",
+            _ => "",
+        };
+        return $"O dia sazonal mudou de {m.De} para {m.Para}.{texto} Sem o Shield do Novato, selvagens {m.Para} também ficam mais fortes. O ranking passa a usar as sessões medidas em dia {m.Para} quando houver.";
+    }
+
+    private static string? TextoDicaDoTipo(ModeloSazonal? z)
+    {
+        if (z?.DoTipo is not { } d)
+            return null;
+        var p = d.Pokemon;
+        var nome = p.Nome ?? p.Nick ?? $"Pokémon {p.Id.Texto}";
+        return $"Hoje é dia {z.Tipo}: o seu {nome}"
+            + (p.Level is double lv ? $" (nv {Formatar.Numero(lv)})" : "")
+            + $" causa dano ×2 e recebe ¼ do dano. Melhor hunt para ele: {d.HuntNome}, com {Formatar.Curto(d.XpH)} XP/h"
+            + (d.AtivoXpH is double xa ? $" (seu ativo faz {Formatar.Curto(xa)} na melhor hunt dele{(d.AtivoHuntNome is { } h ? $", {h}" : "")})" : "")
+            + ".";
     }
 
     public static VistaSessao Montar(ModeloConta? m, long agora)
@@ -73,7 +102,7 @@ public sealed record VistaSessao(
         var farm = LinhaFarm(m?.Farm);
         var s = m?.Sessao;
         if (s is null)
-            return new VistaSessao(TextoVazio, null, null, sazonal, farm, [], [], null, [], [], null, [], null, [], null, false, [], []);
+            return new VistaSessao(TextoVazio, null, null, sazonal, farm, [], [], null, [], [], null, [], null, [], null, false, [], [], TextoDicaDoTipo(m?.Sazonal));
         var limite = s.Autonomia.Limitante;
         var (tempo, golpes) = TempoDe(s);
         return new VistaSessao(
@@ -96,7 +125,8 @@ public sealed record VistaSessao(
                 : $"Dá para ficar ~{Formatar.Duracao(limite.MsRestante ?? 0)} no ritmo atual (acaba primeiro: {limite.Nome.ToLowerInvariant()}). Soma todas as poções e revives que o auto do jogo pode usar, contando por unidade.",
             limite?.MsRestante is double resta && resta < AutonomiaCurtaMs,
             s.Autonomia.Linhas.Concat(s.Autonomia.Totais).Select(LinhaAutonomiaDe).ToList(),
-            s.Drops.Select(d => new LinhaDrop(d.Nome, Formatar.Numero(d.Qtd), d.ACadaAbates is double c ? $"{Formatar.Numero(Js.Round(c))} abates" : Formatar.Vazio)).ToList());
+            s.Drops.Select(d => new LinhaDrop(d.Nome, Formatar.Numero(d.Qtd), d.ACadaAbates is double c ? $"{Formatar.Numero(Js.Round(c))} abates" : Formatar.Vazio)).ToList(),
+            TextoDicaDoTipo(m.Sazonal));
     }
 
     public string Texto()
@@ -110,6 +140,7 @@ public sealed record VistaSessao(
         Linha(Vazio);
         Linha(Hunt is null ? null : $"{Hunt} {Resumo}");
         Linha(Sazonal);
+        Linha(DicaDoTipo);
         Linha(Farm);
         foreach (var a in Alertas)
             Linha(a.Texto);
@@ -180,11 +211,11 @@ public sealed record VistaSessao(
 
     private static bool Comparavel(ModeloSessao s) => s.Taxas.MsAtivo >= ModeloConta.AmostraFaixaMs;
 
-    private static NotaDinamica Dinamico(ModeloSessao s, double valor, Func<ValoresHunt, double> chave)
+    private static NotaDinamica Dinamico(ModeloSessao s, double valor, Func<OutrasHunts, IReadOnlyList<double>> outras, Func<ValoresHunt, double> chave)
     {
         if (!Comparavel(s))
             return new NotaDinamica(valor < 0 ? 0 : 0.5, null, null);
-        return Tons.NotaDinamica(valor, [], s.Referencia.Historico is { } h ? chave(h) : null);
+        return Tons.NotaDinamica(valor, outras(s.Referencia.Outras), s.Referencia.Historico is { } h ? chave(h) : null);
     }
 
     public static string Explicar(NotaDinamica d)
@@ -211,8 +242,8 @@ public sealed record VistaSessao(
     private static IReadOnlyList<Kpi> KpisDe(ModeloSessao s)
     {
         var t = s.Taxas;
-        var lucro = Dinamico(s, t.LucroLiquidoH, h => h.Lucro);
-        var xp = Dinamico(s, t.XpPokemonH, h => h.Xp);
+        var lucro = Dinamico(s, t.LucroLiquidoH, o => o.Lucro, h => h.Lucro);
+        var xp = Dinamico(s, t.XpPokemonH, o => o.Xp, h => h.Xp);
         var limite = s.Autonomia.Limitante;
         return
         [
@@ -230,8 +261,8 @@ public sealed record VistaSessao(
     private static IReadOnlyList<Metrica> GradeDe(ModeloSessao s)
     {
         var t = s.Taxas;
-        var gold = Dinamico(s, t.GoldH, h => h.Gold);
-        var abates = Dinamico(s, t.AbatesH, h => h.Abates);
+        var gold = Dinamico(s, t.GoldH, o => o.Gold, h => h.Gold);
+        var abates = Dinamico(s, t.AbatesH, o => o.Abates, h => h.Abates);
         var tentativas = s.Capturas + s.Fugas;
         var grade = new List<Metrica>
         {

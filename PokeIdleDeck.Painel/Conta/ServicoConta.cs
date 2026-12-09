@@ -110,6 +110,13 @@ public sealed class ServicoConta : IAsyncDisposable
             PublicarModelo();
         });
 
+    public void ConfirmarAvisoSazonal(long desde) =>
+        _acoes.Writer.TryWrite(() =>
+        {
+            _aplicacao.ConfirmarAvisoSazonal(desde);
+            PublicarModelo();
+        });
+
     public async Task<ResultadoComando> EnviarAsync(Comando? comando, CancellationToken ct = default)
     {
         if (comando is null)

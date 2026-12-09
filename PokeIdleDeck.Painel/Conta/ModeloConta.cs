@@ -10,7 +10,12 @@ public sealed record ItemDrop(string Nome, long Qtd, double? ACadaAbates);
 
 public sealed record ValoresHunt(double Xp, double Lucro, double Gold, double Abates);
 
-public sealed record ReferenciaHunt(ValoresHunt? Historico);
+public sealed record OutrasHunts(IReadOnlyList<double> Xp, IReadOnlyList<double> Lucro, IReadOnlyList<double> Gold, IReadOnlyList<double> Abates)
+{
+    public static OutrasHunts Vazias { get; } = new([], [], [], []);
+}
+
+public sealed record ReferenciaHunt(OutrasHunts Outras, ValoresHunt? Historico);
 
 public sealed record MetasSessao(PrevisaoNivel? Treinador, PrevisaoNivel? Pokemon);
 
@@ -36,13 +41,15 @@ public sealed record ModeloSessao(
     PokemonJogador? Sugestao,
     PokemonJogador? Ativo);
 
-public sealed record ModeloSazonal(string Tipo, long? Fim, bool AtivoDoTipo);
+public sealed record DoTipoDoDia(PokemonJogador Pokemon, string HuntSlug, string HuntNome, double XpH, double? AtivoXpH, string? AtivoHuntNome);
+
+public sealed record ModeloSazonal(string Tipo, long? Fim, bool AtivoDoTipo, MudancaSazonal? Mudanca = null, EfeitoSazonal? EfeitoAtivo = null, DoTipoDoDia? DoTipo = null);
 
 public sealed record ModeloFarm(Raridade? Bicicleta, double FatorBike, int Postos, int ComItem, double PctXpShare);
 
 public sealed record MetaResumo(int Nivel, double? MsAte, bool Definida);
 
-public sealed record ResumoFaixa(bool Medindo, double? XpPokemonH, double? LucroRealH, double? AutonomiaMs, MetaResumo? Meta);
+public sealed record ResumoFaixa(bool Medindo, double? XpPokemonH, double? LucroRealH, double? AutonomiaMs, MetaResumo? Meta, RecomendacaoHunt? MelhorHunt = null);
 
 public sealed record ModeloConta(
     ModeloSessao? Sessao,
@@ -52,7 +59,13 @@ public sealed record ModeloConta(
     ResumoFaixa Resumo,
     int SessoesSalvas,
     int EventosInvalidos,
-    IReadOnlyList<string> Avisos)
+    IReadOnlyList<string> Avisos,
+    ResultadoRanking? Ranking = null,
+    double? NivelTreinador = null,
+    RecomendacaoHunt? Recomendacao = null,
+    MudancaSazonal? AvisoSazonal = null,
+    string? HuntAtual = null,
+    bool TemAtivo = false)
 {
     public const long AmostraFaixaMs = 120_000;
 
