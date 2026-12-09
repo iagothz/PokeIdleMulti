@@ -1,3 +1,4 @@
+using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
 using PokeIdleDeck.Painel.Automacao;
@@ -42,6 +43,7 @@ internal sealed class PainelLateral : UserControl
     private readonly AbaBestiario _abaBestiario = new() { Dock = DockStyle.Fill };
     private readonly AbaHistorico _abaHistorico = new() { Dock = DockStyle.Fill };
     private readonly AbaEconomia _abaEconomia = new() { Dock = DockStyle.Fill };
+    private readonly AbaMercado _abaMercado = new() { Dock = DockStyle.Fill };
     private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(6, 4, 6, 4), Visible = false };
     private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn };
     private readonly Button _entendi = new() { Text = "Entendi", Dock = DockStyle.Right, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text };
@@ -55,7 +57,7 @@ internal sealed class PainelLateral : UserControl
         get => _abaTime.Log;
         set
         {
-            foreach (var aba in new AbaRolavel[] { _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia })
+            foreach (var aba in new AbaRolavel[] { _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado })
                 aba.Log = value;
         }
     }
@@ -95,6 +97,10 @@ internal sealed class PainelLateral : UserControl
         _abas.TabPages["bestiario"]!.Controls.Add(_abaBestiario);
         _abas.TabPages["historico"]!.Controls.Add(_abaHistorico);
         _abas.TabPages["economia"]!.Controls.Add(_abaEconomia);
+        _abas.TabPages["mercado"]!.Controls.Add(_abaMercado);
+        _abaMercado.VarrerPedido += () => VarrerMercadoPedido?.Invoke();
+        _abaMercado.PararPedido += () => PararMercadoPedido?.Invoke();
+        _abaMercado.PreferenciasAlteradas += (mudar, nick) => PreferenciasMercadoAlteradas?.Invoke(mudar, nick);
         _abaDrops.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abaProgresso.MetaAlterada += nivel => MetaAlterada?.Invoke(nivel);
         _abaAutomacao.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
@@ -140,6 +146,12 @@ internal sealed class PainelLateral : UserControl
 
     public event Action? TopCatchPedido;
 
+    public event Action? VarrerMercadoPedido;
+
+    public event Action? PararMercadoPedido;
+
+    public event Action<Func<PreferenciasMercado, PreferenciasMercado>, string?>? PreferenciasMercadoAlteradas;
+
     public event Action<string>? PularHuntTopCatch;
 
     public event Action<Func<PreferenciasAutomacao, PreferenciasAutomacao>, string?>? PreferenciasAutomacaoAlteradas;
@@ -156,6 +168,7 @@ internal sealed class PainelLateral : UserControl
         "bestiario" => _abaBestiario.TextoDaAba,
         "historico" => _abaHistorico.TextoDaAba,
         "economia" => _abaEconomia.TextoDaAba,
+        "mercado" => _abaMercado.TextoDaAba,
         _ => "",
     };
 
@@ -267,6 +280,9 @@ internal sealed class PainelLateral : UserControl
                 break;
             case "economia":
                 _abaEconomia.Mostrar(_ultimoModelo, Consulta);
+                break;
+            case "mercado":
+                _abaMercado.Mostrar(_ultimoModelo);
                 break;
         }
     }

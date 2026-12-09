@@ -18,6 +18,8 @@ public sealed class PostadorSimulacao
 
     public event Action<int, bool, string?>? Resultado;
 
+    public event Action<string, bool, MotivoRecusa?>? ResultadoPorTipo;
+
     public SituacaoComando Postar(int id, Comando comando)
     {
         if (!Comandos.DeLeitura.Contains(comando.T))
@@ -26,19 +28,26 @@ public sealed class PostadorSimulacao
         {
             bool enviado;
             string? motivo;
+            MotivoRecusa? recusa;
             try
             {
                 var r = await _enviarLeitura(comando).ConfigureAwait(false);
                 enviado = r.Enviado;
+                recusa = r.Motivo;
                 motivo = r.Motivo?.ToString().ToLowerInvariant();
             }
             catch (Exception erro)
             {
                 _log.Error("Falha ao enviar comando de leitura", Ctx.De(("id", id), ("t", comando.T)), erro);
                 enviado = false;
+                recusa = MotivoRecusa.Erro;
                 motivo = "erro";
             }
-            _noLaco(() => Resultado?.Invoke(id, enviado, motivo));
+            _noLaco(() =>
+            {
+                Resultado?.Invoke(id, enviado, motivo);
+                ResultadoPorTipo?.Invoke(comando.T, enviado, recusa);
+            });
         });
         return SituacaoComando.Enviado;
     }

@@ -94,6 +94,7 @@ public sealed partial class AplicacaoConta
         if (repositorio is not null)
             CarregarHistorico(repositorio);
         ReiniciarAutomacao();
+        ReiniciarMercado();
     }
 
     public ResultadoAplicacao Receber(JsonNode? dados, long recebidoEm)
@@ -113,7 +114,10 @@ public sealed partial class AplicacaoConta
             ReceberBatalhaAutomacao(eventos, recebidoEm);
         }
         if (resultado == ResultadoAplicacao.Ignorada)
+        {
             ReceberTopCatch(dados, recebidoEm);
+            ReceberMercado(dados);
+        }
         return resultado;
     }
 
@@ -297,6 +301,7 @@ public sealed partial class AplicacaoConta
             Nick = jogador?.Nick,
             Progresso = _estado.RecebeuWelcome ? MontarProgresso(atual, precos) : null,
             Time = _estado.RecebeuWelcome ? _cacheTime : null,
+            Mercado = Mercado,
         };
     }
 

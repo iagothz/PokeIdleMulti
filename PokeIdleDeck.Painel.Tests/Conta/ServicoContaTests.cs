@@ -106,6 +106,30 @@ public sealed class ServicoContaTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Varrer_mercado_posta_o_pedido_de_leitura_e_publica_o_modelo()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        _servico.VarrerMercado();
+        await Esperar(() =>
+        {
+            _relogio.Advance(TimeSpan.FromMilliseconds(250));
+            return _postados.Any(p => p.Contains("\"market.", StringComparison.Ordinal));
+        });
+        await Esperar(() =>
+        {
+            _relogio.Advance(TimeSpan.FromMilliseconds(250));
+            return _servico.Atual.Modelo?.Mercado?.Progresso.Fase is not null and not PokeIdleDeck.Painel.Mercado.FaseVarredura.Parada;
+        });
+        _servico.PararMercado();
+        await Esperar(() =>
+        {
+            _relogio.Advance(TimeSpan.FromMilliseconds(250));
+            return _servico.Atual.Modelo?.Mercado?.Progresso.Fase == PokeIdleDeck.Painel.Mercado.FaseVarredura.Parada;
+        });
+    }
+
+    [Fact]
     public async Task Sem_nick_nao_abre_banco()
     {
         _servico.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"welcome","estado":{"cheio":true,"level":3}}""")!));

@@ -72,6 +72,9 @@ internal sealed partial class DeckForm
         _painel.PularHuntTopCatch += slug => _servicos[_config.PainelConta].PularHuntTopCatch(slug);
         _painel.PreferenciasAutomacaoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasAutomacao(mudar, nick);
         _painel.CancelarViagem += () => _servicos[_config.PainelConta].CancelarViagem();
+        _painel.VarrerMercadoPedido += () => _servicos[_config.PainelConta].VarrerMercado();
+        _painel.PararMercadoPedido += () => _servicos[_config.PainelConta].PararMercado();
+        _painel.PreferenciasMercadoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasMercado(mudar, nick);
         _painel.ViajarPedido += slug => _servicos[_config.PainelConta].Viajar(slug);
         _painel.DetalhesAlternados += aberto =>
         {
@@ -485,6 +488,16 @@ internal sealed partial class DeckForm
                 desenhou,
                 $"texto='{Resumir(_painel.TextoDaAba(chave))}'");
         }
+        _painel.Aba = "mercado";
+        bool instrucao = await esperar(() => _painel.TextoDaAba("mercado").Contains("Clique em Varrer"), 5);
+        await eval(0, "window.__msg({ t: 'market', aba: 'vitrine', pagina: 0, total: 1, porPagina: 24, ordem: 'baratos', linhas: [" +
+            "{ id: 777, tipo: 'pokemon', moeda: 'gold', preco: 1500000, qtd: 1, vendedor: 'outro', ficha: { speciesId: 69, nome: 'Bellsprout', level: 120, nota: 3.2, ivTotal: 100, quality: 1.5, shiny: false, refinoTotal: 0 } }] }); 1");
+        bool gravou = await esperar(() => _painel.TextoDaAba("mercado").Contains("1 anúncios ativos"), 8);
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-mercado.png");
+        check("painel: a aba Mercado grava a vitrine recebida no banco da conta e mostra os totais",
+            instrucao && gravou,
+            $"texto='{Resumir(_painel.TextoDaAba("mercado"))}'");
         _painel.Aba = abaAntes;
     }
 

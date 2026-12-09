@@ -23,6 +23,7 @@ public sealed class BancoConta : IDisposable
 
     private readonly SqliteConnection _conexao;
     private readonly object _trava = new();
+    private SqliteTransaction? _transacao;
 
     private BancoConta(SqliteConnection conexao, string nick, string caminho)
     {
@@ -88,22 +89,35 @@ public sealed class BancoConta : IDisposable
     {
         lock (_trava)
         {
-            using var cmd = _conexao.CreateCommand();
-            cmd.CommandText = "SELECT valor FROM meta WHERE chave = $chave;";
-            cmd.Parameters.AddWithValue("$chave", chave);
+            using var cmd = Comando("SELECT valor FROM meta WHERE chave = $chave;", [("$chave", chave)]);
             return cmd.ExecuteScalar() as string;
         }
     }
 
-    public void GravarMeta(string chave, string json)
+    public void GravarMeta(string chave, string json) =>
+        Executar(
+            "INSERT INTO meta (chave, valor) VALUES ($chave, $valor) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor;",
+            ("$chave", chave),
+            ("$valor", json));
+
+    internal T EmTransacao<T>(Func<T> corpo)
     {
         lock (_trava)
         {
-            using var cmd = _conexao.CreateCommand();
-            cmd.CommandText = "INSERT INTO meta (chave, valor) VALUES ($chave, $valor) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor;";
-            cmd.Parameters.AddWithValue("$chave", chave);
-            cmd.Parameters.AddWithValue("$valor", json);
-            cmd.ExecuteNonQuery();
+            if (_transacao is not null)
+                return corpo();
+            using var tx = _conexao.BeginTransaction();
+            _transacao = tx;
+            try
+            {
+                var resultado = corpo();
+                tx.Commit();
+                return resultado;
+            }
+            finally
+            {
+                _transacao = null;
+            }
         }
     }
 
@@ -132,6 +146,7 @@ public sealed class BancoConta : IDisposable
     private SqliteCommand Comando(string sql, (string Nome, object? Valor)[] parametros)
     {
         var cmd = _conexao.CreateCommand();
+        cmd.Transaction = _transacao;
         cmd.CommandText = sql;
         foreach (var (nome, valor) in parametros)
             cmd.Parameters.AddWithValue(nome, valor ?? DBNull.Value);

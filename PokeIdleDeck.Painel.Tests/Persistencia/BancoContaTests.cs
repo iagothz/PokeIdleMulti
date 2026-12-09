@@ -74,4 +74,23 @@ public sealed class BancoContaTests : IDisposable
         Assert.Equal("1", reaberto.LerMeta("k"));
         Assert.Equal("Ash", reaberto.Nick);
     }
+
+    [Fact]
+    public void Transacao_confirma_tudo_ou_desfaz_tudo()
+    {
+        using var banco = BancoConta.Abrir(_pasta, "Ash");
+        Assert.Equal(1, banco.EmTransacao(() =>
+        {
+            banco.GravarMeta("a", "1");
+            return banco.Executar("INSERT INTO meta (chave, valor) VALUES ($c, $v);", ("$c", "b"), ("$v", "2"));
+        }));
+        Assert.Throws<InvalidOperationException>(() => banco.EmTransacao<int>(() =>
+        {
+            banco.GravarMeta("c", "3");
+            throw new InvalidOperationException("falha");
+        }));
+        Assert.Equal("1", banco.LerMeta("a"));
+        Assert.Equal("2", banco.LerMeta("b"));
+        Assert.Null(banco.LerMeta("c"));
+    }
 }

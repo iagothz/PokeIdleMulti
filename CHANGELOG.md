@@ -67,6 +67,16 @@ de data do repositório (`vAAAA.MM.DD`).
     da sessão;
   - as análises pesadas rodam no laço da própria conta e só para a aba visível;
   - 6 verificações novas no autoteste.
+- Painel nativo, fase 4b (Mercado):
+  - aba **Mercado**, com Varrer/Parar, o progresso da varredura, as preferências (margem mínima, dias de anúncio,
+    faixa de preço, amostras, dias de vendas e páginas), as oportunidades por preço justo e os anúncios sumidos;
+  - porte da leitura do Mercado, do preço justo, das oportunidades, da varredura e do serviço da extensão, com
+    os testes dela;
+  - anúncios e vendas gravados no banco da conta no formato do IndexedDB da extensão, e as preferências na
+    tabela `meta`;
+  - a varredura só manda pedidos de leitura (`market.listar` e `market.historicoGlobal`), liberados também no
+    modo simulação, e pausa na Torre ou com o jogo sem responder;
+  - 1 verificação nova no autoteste.
 
 ### Alterado
 

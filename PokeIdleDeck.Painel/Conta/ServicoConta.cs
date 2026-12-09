@@ -20,6 +20,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     private static readonly TimeSpan IntervaloEvento = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan IntervaloAvisoDescarte = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan IntervaloTique = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan IntervaloTiqueMercado = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan IntervaloCheckpoint = TimeSpan.FromSeconds(30);
 
     private readonly string _pastaBancos;
@@ -35,6 +36,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     private readonly object _travaEvento = new();
     private readonly Task _laco;
     private readonly Task _relogioTique;
+    private readonly Task _relogioMercado;
 
     private volatile Instantaneo _base;
     private volatile BancoConta? _banco;
@@ -65,6 +67,8 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         _aplicacao = new AplicacaoConta(_log, config ?? ConfigPainel.Padrao, AgoraMs);
         var postador = new PostadorSimulacao(c => EnviarAsync(c), a => _acoes.Writer.TryWrite(a), _log.ComModulo("automacao"));
         postador.Resultado += (id, enviado, motivo) => _aplicacao.Automacao.AoResultado(id, enviado, motivo);
+        postador.ResultadoPorTipo += _aplicacao.AoResultadoComandoMercado;
+        _aplicacao.MercadoMudou += PublicarModelo;
         _aplicacao.DefinirPostador(postador.Postar);
         _base = new Instantaneo(conta, false, null, null, null, null, null, null, 0, 0);
         _ultimoCheckpoint = _relogio.GetUtcNow();
@@ -73,6 +77,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
             _ => Interlocked.Increment(ref _descartadas));
         _laco = Task.Run(() => ProcessarAsync(_cancelamento.Token));
         _relogioTique = Task.Run(() => TiquesAsync(_cancelamento.Token));
+        _relogioMercado = Task.Run(() => TiquesMercadoAsync(_cancelamento.Token));
     }
 
     public event Action<Instantaneo>? Mudou;
@@ -126,6 +131,13 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
 
     public void AlterarPreferenciasAutomacao(Func<PreferenciasAutomacao, PreferenciasAutomacao> mudar, string? nickEsperado) =>
         NoLaco(() => _aplicacao.AlterarPreferenciasAutomacao(mudar, nickEsperado));
+
+    public void VarrerMercado() => NoLaco(() => _aplicacao.VarrerMercado());
+
+    public void PararMercado() => NoLaco(() => _aplicacao.PararMercado());
+
+    public void AlterarPreferenciasMercado(Func<PreferenciasMercado, PreferenciasMercado> mudar, string? nickEsperado) =>
+        NoLaco(() => _aplicacao.AlterarPreferenciasMercado(mudar, nickEsperado));
 
     public void Viajar(string slug) => NoLaco(() => _aplicacao.Automacao.Viajar(slug));
 
@@ -240,7 +252,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
             _cancelamento.Cancel();
             try
             {
-                await _relogioTique.ConfigureAwait(false);
+                await Task.WhenAll(_relogioTique, _relogioMercado).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -275,6 +287,19 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         {
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
                 _acoes.Writer.TryWrite(Tique);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task TiquesMercadoAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(IntervaloTiqueMercado, _relogio);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+                _acoes.Writer.TryWrite(_aplicacao.TiqueMercado);
         }
         catch (OperationCanceledException)
         {

@@ -87,6 +87,8 @@ public sealed record ModeloConta(
 
     public AnaliseTime? Time { get; init; }
 
+    public Mercado.ModeloMercado? Mercado { get; init; }
+
     public const long AmostraFaixaMs = 120_000;
 
     public const long AmostraRitmoMs = 300_000;
