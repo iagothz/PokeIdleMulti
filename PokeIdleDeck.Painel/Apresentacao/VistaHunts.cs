@@ -1,5 +1,6 @@
 using System.Text;
 using PokeIdleDeck.Painel.Analise;
+using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Conta;
 
 namespace PokeIdleDeck.Painel.Apresentacao;
@@ -46,11 +47,18 @@ public sealed record VistaHunts(
     IReadOnlyList<LinhaHuntVista> Linhas,
     string? Rodape)
 {
+    public bool PodeViajar { get; init; }
+
+    public string? TextoViagem { get; init; }
+
+    public string? DestinoRecomendado { get; init; }
+
+    public static Criterio CriterioDaRotacao(PreferenciasAutomacao p) => p.CriterioRecomendacao;
+
     public const string TextoVazio = "O ranking aparece depois do login no jogo.";
     public const string TextoSemRecomendacao = "Ainda sem dados para recomendar. Entre numa hunt e cace alguns minutos.";
     public const string TextoAvisoNivel = "O nível do treinador ainda não foi identificado; mostrando todas as hunts.";
     public const string TextoRodape = "* gold bruto: sem dados de consumo para descontar ainda.";
-    public const double MargemRecomendacao = 0.05;
     private const int MaxLinhas = 60;
 
     public static readonly IReadOnlyDictionary<string, string> RotuloFonte = new Dictionary<string, string>
@@ -139,6 +147,9 @@ public sealed record VistaHunts(
             r.Vale);
     }
 
+    public static bool PodeViajarCom(ModeloConta? m) =>
+        m?.PreferenciasAutomacao is { Ligada: true, Viagem: true } && m.Automacao?.NaTorre != true;
+
     public static VistaHunts Montar(ModeloConta? m, FiltrosHunts f)
     {
         var ranking = m?.Ranking;
@@ -161,7 +172,7 @@ public sealed record VistaHunts(
         double? valorAtual = atual is null ? null : ValorDe(atual);
         var recomendacao = nivel is null || !m.TemAtivo
             ? null
-            : Recomendacoes.Recomendar(ranking.Linhas, huntAtual, f.Criterio, nivel, MargemRecomendacao, f.ComBonus);
+            : Recomendacoes.Recomendar(ranking.Linhas, huntAtual, f.Criterio, nivel, (m.PreferenciasAutomacao ?? PreferenciasAutomacao.Padrao).MargemRecomendacao, f.ComBonus);
         var valores = linhas.Select(ValorDe).ToList();
         var maior = Math.Max(1, valores.DefaultIfEmpty(0).Max());
         var vistas = linhas.Select((l, i) => LinhaDe(l, valores[i], valores, maior, valorAtual, huntAtual, f)).ToList();
@@ -175,7 +186,12 @@ public sealed record VistaHunts(
             TextosAvancadoDe(m, ranking, f),
             f.SoLiberadas && nivel is null ? TextoAvisoNivel : null,
             vistas,
-            rodape);
+            rodape)
+        {
+            PodeViajar = PodeViajarCom(m),
+            DestinoRecomendado = recomendacao is { Vale: true } r ? r.Melhor.Slug : null,
+            TextoViagem = m.Automacao?.Viagem is { } viagem ? $"Indo para {viagem.Alvo} · tentativa {Formatar.Numero(viagem.Tentativas)}" : null,
+        };
     }
 
     private static LinhaHuntVista LinhaDe(LinhaRanking l, double v, IReadOnlyList<double> todos, double maior, double? valorAtual, string? huntAtual, FiltrosHunts f)

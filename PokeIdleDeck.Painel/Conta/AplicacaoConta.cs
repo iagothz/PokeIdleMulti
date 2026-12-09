@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PokeIdleDeck.Painel.Analise;
+using Automacao_ = PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Dominio.Sessao;
@@ -10,18 +11,18 @@ using PokeIdleDeck.Painel.Registro;
 
 namespace PokeIdleDeck.Painel.Conta;
 
-public sealed class AplicacaoConta
+public sealed partial class AplicacaoConta
 {
     public const string ChaveMetas = "painel.metas";
     public const string ChaveSazonalVisto = "painel.sazonalVisto";
     private const long DiaMs = 86_400_000;
     private const double MsHora = 3_600_000;
     private const long ValidadeDeltaMs = 10_000;
-    private const double MargemRecomendacao = 0.05;
     private const double FolgaNivelPokemon = 5;
     private const int MaxCandidatosDoDia = 3;
 
     private readonly ILogPainel _log;
+    private readonly ILogPainel _logBase;
     private readonly ILogPainel _logEstado;
     private readonly Func<long> _agora;
     private readonly RastreadorSessao _rastreador;
@@ -52,6 +53,7 @@ public sealed class AplicacaoConta
 
     public AplicacaoConta(ILogPainel log, ConfigPainel config, Func<long> agora)
     {
+        _logBase = log;
         _log = log.ComModulo("aplicacao");
         _logEstado = log.ComModulo("estado");
         _agora = agora;
@@ -92,6 +94,7 @@ public sealed class AplicacaoConta
         Invalidar();
         if (repositorio is not null)
             CarregarHistorico(repositorio);
+        ReiniciarAutomacao();
     }
 
     public ResultadoAplicacao Receber(JsonNode? dados, long recebidoEm)
@@ -105,9 +108,13 @@ public sealed class AplicacaoConta
         var resultado = _estado.AplicarMensagem(dados);
         if (resultado == ResultadoAplicacao.Batalha && dados?["ev"] is JsonArray ev)
         {
-            _rastreador.ProcessarEventos(ev.ToList(), recebidoEm);
+            var eventos = ev.ToList();
+            _rastreador.ProcessarEventos(eventos, recebidoEm);
             RegistrarPokemonAtivo();
+            ReceberBatalhaAutomacao(eventos, recebidoEm);
         }
+        if (resultado == ResultadoAplicacao.Ignorada)
+            ReceberTopCatch(dados, recebidoEm);
         return resultado;
     }
 
@@ -226,7 +233,14 @@ public sealed class AplicacaoConta
             recomendacao,
             sazonal?.Mudanca is { } mudanca && mudanca.Desde != _sazonalVisto ? mudanca : null,
             HuntDasAnalises(atual, jogador),
-            ativo is not null);
+            ativo is not null)
+        {
+            Automacao = Automacao.Modelo(),
+            TopCatch = MontarTopCatch(jogador),
+            Shinies = _estado.RecebeuWelcome ? MontarShinies(agora) : null,
+            PreferenciasAutomacao = _preferenciasAutomacao,
+            ItensCompraveis = _estado.RecebeuWelcome ? Automacao_.ItensCompraveis.De(_estado, _itens) : null,
+        };
     }
 
     private void AtualizarAnalises(long agora, Precos precos, Jogador? jogador)
@@ -343,7 +357,7 @@ public sealed class AplicacaoConta
     {
         if (_cacheRanking is null || jogador?.Level is not double nivel || ativo is null)
             return null;
-        return Recomendacoes.Recomendar(_cacheRanking.Linhas, atual?.HuntSlug ?? jogador.HuntSlug, Criterio.Lucro, nivel, MargemRecomendacao);
+        return Recomendacoes.Recomendar(_cacheRanking.Linhas, atual?.HuntSlug ?? jogador.HuntSlug, _preferenciasAutomacao.CriterioRecomendacao, nivel, _preferenciasAutomacao.MargemRecomendacao);
     }
 
     private EstadoJogo NovoEstado()
@@ -395,6 +409,7 @@ public sealed class AplicacaoConta
     {
         _deltaPendente = true;
         CarimbarDiaSazonal();
+        _rastreadorTopCatch.AoEstado(_estado.TopCatchBruto, _ultimaMensagemEm ?? _agora());
         var j = _estado.Jogador();
         if (j is null || _aguardandoEstadoCheio)
             return;

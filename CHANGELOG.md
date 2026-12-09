@@ -41,6 +41,19 @@ de data do repositório (`vAAAA.MM.DD`).
   - aviso quando o dia sazonal muda, com "Entendi" gravado no banco da conta;
   - log "Resumo da sessão" ao fechar cada sessão, como na extensão;
   - 3 verificações novas no autoteste.
+- Painel nativo, fase 3b (Top Catch e automação, em modo simulação):
+  - aba **Top Catch**, com o placar da semana, o próximo marco e o prêmio, a posição no ranking, a caça de
+    espécies novas, "onde pegar" e os shinies vistos e nunca capturados;
+  - aba **Automação**, com viagem, captura nos caídos (também no modo economia), troca do ativo, rotação de hunts,
+    reposição na loja, tier da Outland e as últimas ações;
+  - motor de automação completo, portado da extensão com os testes dela: viagem, auto-ball da pokédex, captura
+    nos caídos, reposição, melhor ativo, rotação, farm de item e caça do Top Catch, com preferências por nick no
+    banco da conta;
+  - **modo simulação**: as ações são decididas e registradas como "simulado", mas nada é enviado ao jogo; só os
+    pedidos de leitura (Top Catch e ranking) vão de verdade;
+  - aba Hunts: "Ir agora" e duplo clique viajam pela automação; a margem de empate e o critério da faixa vêm das
+    preferências da rotação; "caçando X" na faixa durante a caça do Top Catch;
+  - 3 verificações novas no autoteste.
 
 ### Alterado
 

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
+using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Tests.Dominio;
@@ -174,4 +175,61 @@ public class VistaHuntsTests
 
     [Fact]
     public void Ganho_nulo_vira_vazio() => Assert.Equal("", VistaHunts.TextoGanho(null));
+
+    private static ModeloConta ComPrefs(ModeloConta m, PreferenciasAutomacao p, bool naTorre = false, StatusViagem? viagem = null) =>
+        m with
+        {
+            PreferenciasAutomacao = p,
+            Automacao = new ModeloAutomacao(p.Ligada, false, viagem, null, [], null, null, naTorre),
+        };
+
+    [Fact]
+    public void Margem_vem_das_preferencias()
+    {
+        var linhas = new[] { Linha("a", 1, 1000), Linha("b", 1, 800) };
+        var m = Modelo(linhas, huntAtual: "b");
+        Assert.True(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao), Xp).CardRecomendacao!.Vale);
+        var largo = PreferenciasAutomacao.Padrao with { Rotacao = PreferenciasAutomacao.Padrao.Rotacao with { MargemPct = 50 } };
+        var card = VistaHunts.Montar(ComPrefs(m, largo), Xp).CardRecomendacao!;
+        Assert.False(card.Vale);
+        Assert.StartsWith("✓ Você está numa das melhores hunts", card.Titulo);
+    }
+
+    [Fact]
+    public void Criterio_da_faixa_vem_das_preferencias()
+    {
+        var app = App();
+        app.Receber(Fixture.Json("welcome.json"), T0);
+        var p = PreferenciasAutomacao.Padrao with { Rotacao = new PreferenciasRotacao(false, CriterioRotacao.Xp, 15, 50) };
+        app.SalvarPreferenciasAutomacao(p);
+        var m = app.Modelo();
+        var esperado = Recomendacoes.Recomendar(m.Ranking!.Linhas, m.HuntAtual, Criterio.Xp, m.NivelTreinador, 0.5);
+        Assert.NotNull(m.Recomendacao);
+        Assert.Equal(esperado!.Melhor.Slug, m.Recomendacao!.Melhor.Slug);
+        Assert.Equal(esperado.Ganho, m.Recomendacao.Ganho);
+        Assert.Equal(esperado.Vale, m.Recomendacao.Vale);
+        Assert.Equal(Criterio.Xp, VistaHunts.CriterioDaRotacao(p));
+        Assert.Equal(Criterio.Xp, VistaHunts.CriterioDaRotacao(p with { Rotacao = p.Rotacao with { Criterio = CriterioRotacao.Nivel } }));
+        Assert.Equal(Criterio.Lucro, VistaHunts.CriterioDaRotacao(PreferenciasAutomacao.Padrao));
+    }
+
+    [Fact]
+    public void Ir_agora_desabilitado_sem_automacao_ligada()
+    {
+        var m = Modelo(new[] { Linha("a", 1, 1000), Linha("b", 1, 800) }, huntAtual: "b");
+        Assert.False(VistaHunts.Montar(m, Xp).PodeViajar);
+        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao), Xp).PodeViajar);
+        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true, Viagem = false }), Xp).PodeViajar);
+        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true }, naTorre: true), Xp).PodeViajar);
+    }
+
+    [Fact]
+    public void Ir_agora_habilitado_com_automacao_e_viagem()
+    {
+        var m = Modelo(new[] { Linha("a", 1, 1000), Linha("b", 1, 800) }, huntAtual: "b");
+        var v = VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true }, viagem: new StatusViagem("a", T0, 3)), Xp);
+        Assert.True(v.PodeViajar);
+        Assert.Equal("Indo para a · tentativa 3", v.TextoViagem);
+        Assert.Null(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true }), Xp).TextoViagem);
+    }
 }

@@ -9,9 +9,12 @@ internal sealed class AbaHunts : UserControl
 {
     private const int AlturaLinha = 36;
     private const int MaxTextosAvancado = 4;
-    private const string DicaIrAgora = "A viagem automática chega com a aba Automação.";
+    private const string DicaIrAgora = "Ligue a automação e a viagem na aba Automação";
+    private const string DicaLinha = "Duplo clique para viajar para esta hunt";
     private readonly Pilha _fluxo = new() { Location = new Point(0, 0) };
     private readonly Label _vazio = Rotulo(Theme.Muted);
+    private readonly Label _viagem = Rotulo(Theme.Accent);
+    private VistaHunts? _vista;
     private readonly CardRecomendacao _card = new();
     private readonly FlowLayoutPanel _controles = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(2, 6, 2, 2) };
     private readonly RadioButton _xp = Segmento("XP/h");
@@ -50,6 +53,7 @@ internal sealed class AbaHunts : UserControl
             _avancado.Empilhado(t);
         _fluxo.Empilhado(_vazio);
         _fluxo.Empilhado(_card);
+        _fluxo.Empilhado(_viagem);
         _fluxo.Empilhado(_controles);
         _fluxo.Empilhado(_botaoAvancado);
         _fluxo.Empilhado(_avancado);
@@ -67,11 +71,23 @@ internal sealed class AbaHunts : UserControl
                 Alterar(_filtros with { Fonte = FiltrosHunts.Fontes[_base.SelectedIndex] });
         };
         _dicas.SetToolTip(_card.IrAgora, DicaIrAgora);
+        _card.IrAgora.Click += (_, _) =>
+        {
+            if (_vista is { PodeViajar: true, DestinoRecomendado: { } slug })
+                ViajarPedido?.Invoke(slug);
+        };
+        _tabela.DoubleClick += (_, _) =>
+        {
+            if (_vista is { PodeViajar: true } && _tabela.SelectedItems.Count == 1 && _tabela.SelectedItems[0].Tag is LinhaHuntVista l)
+                ViajarPedido?.Invoke(l.Slug);
+        };
         Resize += (_, _) => AjustarLargura();
         Mostrar(null);
     }
 
     public event Action<FiltrosHunts>? FiltrosAlterados;
+
+    public event Action<string>? ViajarPedido;
 
     internal string TextoDaAbaHunts => _texto;
 
@@ -100,6 +116,7 @@ internal sealed class AbaHunts : UserControl
     {
         _modelo = modelo;
         var v = VistaHunts.Montar(modelo, _filtros);
+        _vista = v;
         _texto = v.Texto();
         SuspendLayout();
         _preenchendo = true;
@@ -113,10 +130,15 @@ internal sealed class AbaHunts : UserControl
             if (!temRanking)
             {
                 Definir(_avisoNivel, null);
+                Definir(_viagem, null);
                 Definir(_rodape, null);
                 return;
             }
             _card.Mostrar(v.CardRecomendacao);
+            _card.IrAgora.Enabled = v.PodeViajar && v.DestinoRecomendado is not null;
+            _dicas.SetToolTip(_card.IrAgora, v.PodeViajar ? null : DicaIrAgora);
+            _dicas.SetToolTip(_tabela, v.PodeViajar ? DicaLinha : null);
+            Definir(_viagem, v.TextoViagem);
             for (var i = 0; i < MaxTextosAvancado; i++)
                 Definir(_textosAvancado[i], i < v.TextosAvancado.Count ? v.TextosAvancado[i] : null);
             Definir(_avisoNivel, v.AvisoNivel);

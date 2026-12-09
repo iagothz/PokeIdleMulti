@@ -1,0 +1,202 @@
+using System.Text.Json.Nodes;
+using PokeIdleDeck.Painel.Analise;
+using PokeIdleDeck.Painel.Automacao;
+using PokeIdleDeck.Painel.Dominio;
+using PokeIdleDeck.Painel.Registro;
+
+namespace PokeIdleDeck.Painel.Conta;
+
+public sealed record ProximoMarcoTopCatch(int Marco, int Faltam, IReadOnlyList<PremioMarco> Premios);
+
+public sealed record AlvoComNomes(AlvoTopCatch Alvo, IReadOnlyList<string> Nomes);
+
+public sealed record ModeloTopCatch(
+    string Semana,
+    int N,
+    bool Estreia,
+    long FimMs,
+    ProximoMarcoTopCatch? Proximo,
+    PosicaoTopCatch? Posicao,
+    long? RankingEm,
+    bool ListaConhecida,
+    IReadOnlyList<AlvoComNomes> Alvos,
+    int Alcancaveis,
+    double? NivelTreinador);
+
+public sealed record ShinyNuncaCapturado(int SpeciesId, string Nome, int Vistos);
+
+public sealed record ModeloShinies(IReadOnlyList<ShinyDaSessao> Sessoes, IReadOnlyList<ShinyNuncaCapturado> NuncaCapturados);
+
+public sealed partial class AplicacaoConta
+{
+    private readonly RastreadorTopCatch _rastreadorTopCatch = new();
+    private PreferenciasAutomacao _preferenciasAutomacao = PreferenciasAutomacao.Padrao;
+    private Postar _postar = (_, _) => SituacaoComando.Simulado;
+    private ServicoAutomacao? _automacao;
+
+    public ServicoAutomacao Automacao => _automacao ??= CriarAutomacao();
+
+    public PreferenciasAutomacao PreferenciasAutomacao => _preferenciasAutomacao;
+
+    public void DefinirPostador(Postar postar) => _postar = postar;
+
+    public void SalvarPreferenciasAutomacao(PreferenciasAutomacao p)
+    {
+        _preferenciasAutomacao = p;
+        _logAutomacao.Info("Preferências de automação alteradas", new Dictionary<string, object?> { ["ligada"] = p.Ligada });
+        if (_repositorio is null)
+            return;
+        try
+        {
+            _repositorio.Banco.GravarMeta(PreferenciasAutomacao.ChaveMeta, p.ParaJson().ToJsonString());
+        }
+        catch (Exception erro)
+        {
+            _log.Error("Falha ao gravar as preferências de automação", null, erro);
+        }
+    }
+
+    public void TiqueAutomacao()
+    {
+        _rastreadorTopCatch.VerificarVirada(_agora());
+        Automacao.Tique();
+    }
+
+    public string? SemanaTopCatch() => _rastreadorTopCatch.Situacao()?.Semana;
+
+    public IReadOnlyList<AlvoTopCatch>? AlvosTopCatch(IReadOnlySet<string> pulados)
+    {
+        var s = _rastreadorTopCatch.Situacao();
+        if (s?.Especies is null)
+            return null;
+        return Analise.AlvosTopCatch.Calcular(_estado.Hunts, _estado.Jogador()?.Level, s.Especies, pulados);
+    }
+
+    public DestinoFarm? DestinoFarm(string item, int? tier)
+    {
+        var nivel = _estado.Jogador()?.Level;
+        var efetivo = MapaDrops.TierEfetivo(_estado.Drops.Tiers, tier, nivel);
+        var abates = (RankingAtual()?.Linhas ?? []).GroupBy(l => l.Slug).ToDictionary(g => g.Key, g => g.First().AbatesH);
+        var linhas = MapaDrops.MapaPorHunt(_estado.Hunts, abates, nivel,
+            new ContextoDrops(_especies, ItemPorNome, _estado.Drops, efetivo));
+        if (MapaDrops.MelhorHuntParaItem(item, linhas) is not { } melhor)
+            return null;
+        return new DestinoFarm(melhor.Linha.Slug, melhor.Linha.Outland ? efetivo?.Tier : null);
+    }
+
+    private ILogPainel _logAutomacao => _logBase.ComModulo("automacao");
+
+    private Item? ItemPorNome(string nome) =>
+        _itens.PorNome(nome) ?? _estado.ItensJogo.Values.FirstOrDefault(i => string.Equals(i.Name, nome.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private ResultadoRanking? RankingAtual()
+    {
+        if (!_estado.RecebeuWelcome)
+            return null;
+        AtualizarAnalises(_agora(), Precos(), _estado.Jogador());
+        return _cacheRanking;
+    }
+
+    private ServicoAutomacao CriarAutomacao() => new(new DependenciasAutomacao(
+        () => _preferenciasAutomacao,
+        () => _estado.Jogador(),
+        (id, c) => _postar(id, c),
+        PrecoAutomacao,
+        slug => RankingAtual()?.Linhas.FirstOrDefault(l => l.Slug == slug)?.MelhorPokemon?.Id.Texto,
+        CandidatasRotacao,
+        nome => _especies.IdPorNome(nome),
+        item => DestinoFarm(item, _preferenciasAutomacao.OutlandTier),
+        SemanaTopCatch,
+        AlvosTopCatch,
+        _agora,
+        _logAutomacao));
+
+    private double? PrecoAutomacao(KindCompra kind, long id) => kind == KindCompra.Ball
+        ? _estado.Bolas.TryGetValue(id, out var b) ? b.PriceGold : null
+        : (_estado.ItensJogo.TryGetValue(id, out var i) ? i.NpcPrice : null) ?? _itens.Obter(id)?.NpcPrice;
+
+    private IReadOnlyList<CandidataRotacao> CandidatasRotacao() =>
+        (RankingAtual()?.Linhas ?? []).Select(l =>
+        {
+            var e = Recomendacoes.Estimar(l);
+            return new CandidataRotacao(l.Slug, l.Nivel, e.Valores.LucroH, e.Valores.XpH, e.Valores.GoldH, e.Confianca);
+        }).ToList();
+
+    private void ReiniciarAutomacao()
+    {
+        _automacao = null;
+        _preferenciasAutomacao = _repositorio is null
+            ? PreferenciasAutomacao.Padrao
+            : LerPreferenciasGravadas(_repositorio);
+    }
+
+    private PreferenciasAutomacao LerPreferenciasGravadas(Persistencia.RepositorioSessoes repositorio)
+    {
+        try
+        {
+            return PreferenciasAutomacao.LerTexto(repositorio.Banco.LerMeta(PreferenciasAutomacao.ChaveMeta));
+        }
+        catch (Exception erro)
+        {
+            _log.Error("Falha ao ler as preferências de automação; usando o padrão", null, erro);
+            return PreferenciasAutomacao.Padrao;
+        }
+    }
+
+    private void ReceberTopCatch(JsonNode? dados, long em)
+    {
+        switch (Json.Texto(Json.Campo(dados, "t")))
+        {
+            case "topCatch":
+                _rastreadorTopCatch.AoResposta(dados, em);
+                break;
+            case "ranking":
+                _rastreadorTopCatch.AoRanking(dados, em);
+                break;
+        }
+    }
+
+    private void ReceberBatalhaAutomacao(IReadOnlyList<JsonNode?> eventos, long em)
+    {
+        foreach (var ev in eventos)
+            _rastreadorTopCatch.AoCapturaNova(ev, em);
+        Automacao.AoEventosBatalha(eventos);
+    }
+
+    private ModeloTopCatch? MontarTopCatch(Jogador? j)
+    {
+        _rastreadorTopCatch.VerificarVirada(_agora());
+        var s = _rastreadorTopCatch.Situacao();
+        if (s is null)
+            return null;
+        var nivel = j?.Level;
+        var marco = TopCatch.ProximoMarco(s.N);
+        var ranking = s.Ranking?.Semana == s.Semana ? s.Ranking : null;
+        return new ModeloTopCatch(
+            s.Semana,
+            s.N,
+            s.Estreia,
+            TopCatch.FimDaSemana(s.Semana),
+            marco is null ? null : new ProximoMarcoTopCatch(marco.Marco, marco.Marco - s.N, marco.Premios),
+            ranking is not null && s.N > 0 ? TopCatch.PosicaoNoRanking(s.N, ranking.Linhas, j?.Nick, nivel ?? 0) : null,
+            ranking?.Em,
+            s.Especies is not null,
+            Analise.AlvosTopCatch.Calcular(_estado.Hunts, nivel, s.Especies ?? new HashSet<string>())
+                .Select(a => new AlvoComNomes(a, a.Faltam.Select(id => _especies.Obter(id)?.Nome ?? $"#{id}").ToList()))
+                .ToList(),
+            Analise.AlvosTopCatch.Alcancaveis(_estado.Hunts, nivel),
+            nivel);
+    }
+
+    private ModeloShinies MontarShinies(long agora)
+    {
+        var todas = new Dictionary<string, Dominio.Sessao.Sessao>(_sessoes);
+        if (_rastreador.SessaoAoVivo(agora) is { } viva)
+            todas[viva.Id] = viva;
+        return new ModeloShinies(
+            Shinies.DasSessoes(todas.Values.Select(s => new SessaoShiny(s.Id, s.Inicio, s.Fim, s.HuntSlug, s.HuntNome, s.ShiniesVistos, s.Shinies))),
+            Shinies.NuncaCapturados(Shinies.LerShinyDex(_estado.PokedexBruto))
+                .Select(d => new ShinyNuncaCapturado(d.SpeciesId, _especies.Obter(d.SpeciesId)?.Nome ?? $"#{d.SpeciesId}", d.Vistos))
+                .ToList());
+    }
+}

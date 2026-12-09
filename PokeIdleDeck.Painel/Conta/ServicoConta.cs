@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Persistencia;
@@ -62,6 +63,9 @@ public sealed class ServicoConta : IAsyncDisposable
         _postarNaPagina = postarNaPagina;
         _relogio = relogio ?? TimeProvider.System;
         _aplicacao = new AplicacaoConta(_log, config ?? ConfigPainel.Padrao, AgoraMs);
+        var postador = new PostadorSimulacao(c => EnviarAsync(c), a => _acoes.Writer.TryWrite(a), _log.ComModulo("automacao"));
+        postador.Resultado += (id, enviado, motivo) => _aplicacao.Automacao.AoResultado(id, enviado, motivo);
+        _aplicacao.DefinirPostador(postador.Postar);
         _base = new Instantaneo(conta, false, null, null, null, null, null, null, 0, 0);
         _ultimoCheckpoint = _relogio.GetUtcNow();
         _fila = Channel.CreateBounded<(string, int)>(
@@ -114,6 +118,24 @@ public sealed class ServicoConta : IAsyncDisposable
         _acoes.Writer.TryWrite(() =>
         {
             _aplicacao.ConfirmarAvisoSazonal(desde);
+            PublicarModelo();
+        });
+
+    public void SalvarPreferenciasAutomacao(PreferenciasAutomacao preferencias) =>
+        NoLaco(() => _aplicacao.SalvarPreferenciasAutomacao(preferencias));
+
+    public void Viajar(string slug) => NoLaco(() => _aplicacao.Automacao.Viajar(slug));
+
+    public void CancelarViagem() => NoLaco(() => _aplicacao.Automacao.CancelarViagem());
+
+    public void PedirTopCatch(bool ranking) => NoLaco(() => _aplicacao.Automacao.PedirTopCatch(ranking));
+
+    public void PularHuntTopCatch(string slug) => NoLaco(() => _aplicacao.Automacao.PularHuntTopCatch(slug));
+
+    private void NoLaco(Action acao) =>
+        _acoes.Writer.TryWrite(() =>
+        {
+            acao();
             PublicarModelo();
         });
 
@@ -245,6 +267,7 @@ public sealed class ServicoConta : IAsyncDisposable
             _ultimoCheckpoint = agora;
             _aplicacao.Checkpoint();
         }
+        _aplicacao.TiqueAutomacao();
         PublicarModelo();
     }
 

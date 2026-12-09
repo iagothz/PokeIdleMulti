@@ -67,6 +67,16 @@ public sealed record ModeloConta(
     string? HuntAtual = null,
     bool TemAtivo = false)
 {
+    public Automacao.ModeloAutomacao? Automacao { get; init; }
+
+    public ModeloTopCatch? TopCatch { get; init; }
+
+    public ModeloShinies? Shinies { get; init; }
+
+    public Automacao.PreferenciasAutomacao? PreferenciasAutomacao { get; init; }
+
+    public IReadOnlyList<Automacao.ItemCompravel>? ItensCompraveis { get; init; }
+
     public const long AmostraFaixaMs = 120_000;
 
     public const long AmostraRitmoMs = 300_000;

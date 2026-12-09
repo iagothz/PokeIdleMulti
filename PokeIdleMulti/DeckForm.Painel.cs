@@ -2,9 +2,11 @@ using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
+using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Catalogos;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
+using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Persistencia;
 using PokeIdleDeck.Painel.Protocolo;
 using PokeIdleDeck.Painel.Registro;
@@ -64,6 +66,11 @@ internal sealed partial class DeckForm
             SaveConfig();
         };
         _painel.AvisoSazonalConfirmado += desde => _servicos[_config.PainelConta].ConfirmarAvisoSazonal(desde);
+        _painel.TopCatchPedido += () => _servicos[_config.PainelConta].PedirTopCatch(true);
+        _painel.PularHuntTopCatch += slug => _servicos[_config.PainelConta].PularHuntTopCatch(slug);
+        _painel.PreferenciasAutomacaoAlteradas += p => _servicos[_config.PainelConta].SalvarPreferenciasAutomacao(p);
+        _painel.CancelarViagem += () => _servicos[_config.PainelConta].CancelarViagem();
+        _painel.ViajarPedido += slug => _servicos[_config.PainelConta].Viajar(slug);
         _painel.DetalhesAlternados += aberto =>
         {
             _config.PainelSessaoDetalhes = aberto;
@@ -377,6 +384,71 @@ internal sealed partial class DeckForm
 
         _painel.FiltrosHunts = filtrosAntes;
         _config.PainelHuntsCriterio = filtrosAntes.Criterio == Criterio.Xp ? "xp" : "lucro";
+        _painel.Aba = abaAntes;
+        await SelfTestTopCatchAsync(check, esperar, eval, socket);
+        await SelfTestAutomacaoAsync(check, esperar, eval, socket);
+    }
+
+    private static readonly string[] ComandosDeAcao = ["hunt.select", "auto.set", "shop.buy", "ball.throw", "team.active", "outland.tier"];
+
+    private void SalvarAba(string arquivo)
+    {
+        using var bmp = new Bitmap(_painel.Width, _painel.Height);
+        _painel.DrawToBitmap(bmp, new Rectangle(Point.Empty, _painel.Size));
+        bmp.Save(Path.Combine(Path.GetTempPath(), arquivo));
+    }
+
+    private async Task SelfTestTopCatchAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval, string socket)
+    {
+        string semana = TopCatch.SemanaDe(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var abaAntes = _painel.Aba;
+        _painel.SelecionarConta(0);
+        _painel.Aba = "topcatch";
+        await eval(0, socket);
+        await eval(0, "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [{ pokeId: 69, pontos: 1 }] }], " +
+            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout', topCatch: { s: '" + semana + "', n: 3, r: 0 } } }); 1");
+        await eval(0, "window.__msg({ t: 'topCatch', s: '" + semana + "', n: 3, e: [['1', 1], ['4', 1], ['7', 1]] }); 1");
+        bool desenhou = await esperar(() => _painel.TextoDaAbaTopCatch.Contains("3 espécies na semana") && _painel.TextoDaAbaTopCatch.Contains("Bellsprout"), 5);
+        await Task.Delay(500);
+        SalvarAba("PokeIdleDeck-topcatch.png");
+        check("painel: a aba Top Catch desenha o placar da semana e onde pegar",
+            desenhou && _painel.TextoDaAbaTopCatch.Contains("Próximo marco"),
+            $"texto='{Resumir(_painel.TextoDaAbaTopCatch)}'");
+        _painel.Aba = abaAntes;
+    }
+
+    private async Task SelfTestAutomacaoAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval, string socket)
+    {
+        var abaAntes = _painel.Aba;
+        _painel.SelecionarConta(0);
+        _painel.Aba = "automacao";
+        await eval(0, socket);
+        await eval(0, "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [] }, { slug: 'oddish', nome: 'Oddish', nivel: 3, especies: [] }], " +
+            "catalogoBolas: [{ id: 1, name: 'Poke Ball', priceGold: 10, catchRate: 1 }], " +
+            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout', bolas: { '1': 5 } } }); 1");
+        await esperar(() => _servicos[0].Atual.Nick == "teste", 3);
+        var servico = _servicos[0];
+        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Ligada = true, BolaSemParar = true });
+        servico.Viajar("oddish");
+        await eval(0, "window.__msg({ t: 'batalha', ev: [{ k: 'morte', quem: 'selvagem', slot: 3, nome: 'Bellsprout' }] }); 1");
+        bool simulou = await esperar(() => servico.Atual.Modelo?.Automacao?.Comandos.Count(c => c.Situacao == SituacaoComando.Simulado) >= 2, 6);
+        bool aviso = await esperar(() => _painel.TextoDaAbaAutomacao.Contains(VistaAutomacao.TextoSimulacao), 3);
+        await Task.Delay(500);
+        SalvarAba("PokeIdleDeck-automacao.png");
+        check("painel: a aba Automação mostra o aviso de simulação e registra as decisões como simuladas",
+            simulou && aviso && _painel.TextoDaAbaAutomacao.Contains("simulado"),
+            $"comandos={servico.Atual.Modelo?.Automacao?.Comandos.Count} texto='{Resumir(_painel.TextoDaAbaAutomacao)}'");
+        var acoes = new List<string>();
+        for (int i = 0; i < Accounts; i++)
+        {
+            string bruto = await eval(i, "JSON.stringify((window.__enviados || []).map(m => m && m.t))");
+            var lista = JsonNode.Parse(System.Text.Json.JsonSerializer.Deserialize<string>(bruto) ?? "[]")?.AsArray() ?? [];
+            acoes.AddRange(lista.Select(n => n?.GetValue<string>() ?? "").Where(t => ComandosDeAcao.Contains(t)).Select(t => $"conta{i + 1}:{t}"));
+        }
+        check("painel: em modo simulação nenhum comando de ação chega ao jogo em nenhuma conta",
+            acoes.Count == 0,
+            $"acoes=[{string.Join(", ", acoes)}]");
+        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao);
         _painel.Aba = abaAntes;
     }
 

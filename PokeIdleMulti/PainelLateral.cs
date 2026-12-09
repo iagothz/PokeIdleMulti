@@ -1,5 +1,6 @@
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
+using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Conta;
 
 namespace PokeIdleMulti;
@@ -32,6 +33,8 @@ internal sealed class PainelLateral : UserControl
     private readonly FaixaResumo _faixa = new() { Dock = DockStyle.Top };
     private readonly AbaSessao _abaSessao = new() { Dock = DockStyle.Fill };
     private readonly AbaHunts _abaHunts = new() { Dock = DockStyle.Fill };
+    private readonly AbaTopCatch _abaTopCatch = new() { Dock = DockStyle.Fill };
+    private readonly AbaAutomacao _abaAutomacao = new() { Dock = DockStyle.Fill };
     private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(6, 4, 6, 4), Visible = false };
     private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn };
     private readonly Button _entendi = new() { Text = "Entendi", Dock = DockStyle.Right, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text };
@@ -60,7 +63,15 @@ internal sealed class PainelLateral : UserControl
         };
         _abas.TabPages[AbaPadrao]!.Controls.Add(_abaSessao);
         _abas.TabPages["hunts"]!.Controls.Add(_abaHunts);
+        _abas.TabPages["topcatch"]!.Controls.Add(_abaTopCatch);
+        _abaTopCatch.AtualizarPedido += () => TopCatchPedido?.Invoke();
+        _abaTopCatch.PularHunt += slug => PularHuntTopCatch?.Invoke(slug);
+        _abaTopCatch.PreferenciasAlteradas += p => PreferenciasAutomacaoAlteradas?.Invoke(p);
+        _abas.TabPages["automacao"]!.Controls.Add(_abaAutomacao);
+        _abaAutomacao.PreferenciasAlteradas += p => PreferenciasAutomacaoAlteradas?.Invoke(p);
+        _abaAutomacao.CancelarViagem += () => CancelarViagem?.Invoke();
         _abaHunts.FiltrosAlterados += f => FiltrosHuntsAlterados?.Invoke(f);
+        _abaHunts.ViajarPedido += slug => ViajarPedido?.Invoke(slug);
         _aviso.Controls.Add(_textoAviso);
         _aviso.Controls.Add(_entendi);
         _entendi.Click += (_, _) =>
@@ -97,6 +108,20 @@ internal sealed class PainelLateral : UserControl
     public event Action<FiltrosHunts>? FiltrosHuntsAlterados;
 
     public event Action<long>? AvisoSazonalConfirmado;
+
+    public event Action? TopCatchPedido;
+
+    public event Action<string>? PularHuntTopCatch;
+
+    public event Action<PreferenciasAutomacao>? PreferenciasAutomacaoAlteradas;
+
+    internal string TextoDaAbaTopCatch => _abaTopCatch.TextoDaAba;
+
+    internal string TextoDaAbaAutomacao => _abaAutomacao.TextoDaAba;
+
+    public event Action? CancelarViagem;
+
+    public event Action<string>? ViajarPedido;
 
     internal string TextoDaAbaHunts => _abaHunts.TextoDaAbaHunts;
 
@@ -174,6 +199,8 @@ internal sealed class PainelLateral : UserControl
         MostrarAvisoSazonal(modelo);
         _abaSessao.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _abaHunts.Mostrar(modelo);
+        _abaTopCatch.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _abaAutomacao.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
     private void MostrarAvisoSazonal(ModeloConta? modelo)
