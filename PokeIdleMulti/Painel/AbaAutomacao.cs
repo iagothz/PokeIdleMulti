@@ -41,6 +41,9 @@ internal sealed class AbaAutomacao : UserControl
     private IReadOnlyList<OpcaoBola> _opcoesBola = [];
     private string _chaveRegras = "";
     private ModeloConta? _modelo;
+    private readonly List<Label> _estoques = new();
+    private bool _emEdicao;
+    private string? _nickDaEdicao;
     private bool _preenchendo;
 
     public AbaAutomacao()
@@ -108,7 +111,7 @@ internal sealed class AbaAutomacao : UserControl
         Mostrar(null, 0);
     }
 
-    public event Action<PreferenciasAutomacao>? PreferenciasAlteradas;
+    public event Action<Func<PreferenciasAutomacao, PreferenciasAutomacao>, string?>? PreferenciasAlteradas;
 
     public event Action? CancelarViagem;
 
@@ -122,7 +125,7 @@ internal sealed class AbaAutomacao : UserControl
             return;
         var novo = mudar(Atuais);
         if (novo.ParaJson().ToJsonString() != Atuais.ParaJson().ToJsonString())
-            PreferenciasAlteradas?.Invoke(novo);
+            PreferenciasAlteradas?.Invoke(mudar, _emEdicao ? _nickDaEdicao : _modelo?.Nick);
     }
 
     public void Mostrar(ModeloConta? modelo, long agora)
@@ -204,10 +207,15 @@ internal sealed class AbaAutomacao : UserControl
 
     private void MostrarRegras(IReadOnlyList<LinhaReposicaoVista> linhas, bool ligada)
     {
-        var chave = string.Join("|", linhas.Select(l => $"{l.Kind}:{l.Id}:{l.Ligada}:{l.Minimo}:{l.Alvo}:{l.Estoque}:{ligada}"));
+        var chave = VistaAutomacao.AssinaturaRegras(linhas, ligada);
         _regras.Visible = linhas.Count > 0;
         if (chave == _chaveRegras)
+        {
+            for (var r = 0; r < linhas.Count && r < _estoques.Count; r++)
+                if (_estoques[r].Text != linhas[r].Estoque)
+                    _estoques[r].Text = linhas[r].Estoque;
             return;
+        }
         _chaveRegras = chave;
         _regras.SuspendLayout();
         try
@@ -215,6 +223,7 @@ internal sealed class AbaAutomacao : UserControl
             foreach (Control c in _regras.Controls.Cast<Control>().ToList())
                 c.Dispose();
             _regras.Controls.Clear();
+            _estoques.Clear();
             _regras.RowStyles.Clear();
             _regras.RowCount = linhas.Count + 1;
             string[] cabecalho = ["Item", "Preço", "Tem", "Mínimo", "Alvo"];
@@ -235,7 +244,9 @@ internal sealed class AbaAutomacao : UserControl
         caixa.CheckedChanged += (_, _) => Salvar(p => VistaAutomacao.AlternarRegra(p, l.Kind, l.Id, caixa.Checked));
         _regras.Controls.Add(caixa, 0, linha);
         _regras.Controls.Add(new Label { Text = l.Preco, AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 6, 4, 2) }, 1, linha);
-        _regras.Controls.Add(new Label { Text = l.Estoque, AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(4, 6, 4, 2) }, 2, linha);
+        var estoque = new Label { Text = l.Estoque, AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(4, 6, 4, 2) };
+        _estoques.Add(estoque);
+        _regras.Controls.Add(estoque, 2, linha);
         if (!l.Ligada)
         {
             _regras.Controls.Add(new Label { Text = "—", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 6, 4, 2) }, 3, linha);
@@ -267,7 +278,7 @@ internal sealed class AbaAutomacao : UserControl
             alvo.Text = atual.Alvo.ToString(CultureInfo.InvariantCulture);
             return;
         }
-        Salvar(_ => novo);
+        Salvar(p => VistaAutomacao.DefinirRegra(p, l.Kind, l.Id, min, alv));
     }
 
     private void MostrarComandos(IReadOnlyList<LinhaComando> comandos)
@@ -321,9 +332,18 @@ internal sealed class AbaAutomacao : UserControl
             t.Text = texto;
     }
 
-    private static void AoConfirmar(TextBox t, Action<string> acao)
+    private void AoConfirmar(TextBox t, Action<string> acao)
     {
-        t.Leave += (_, _) => acao(t.Text);
+        t.Enter += (_, _) =>
+        {
+            _emEdicao = true;
+            _nickDaEdicao = _modelo?.Nick;
+        };
+        t.Leave += (_, _) =>
+        {
+            acao(t.Text);
+            _emEdicao = false;
+        };
         t.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)

@@ -23,6 +23,8 @@ public class ServicoAutomacaoTests
 
         public ServicoAutomacao S { get; }
 
+        public Jogador? Jogador { get; set; }
+
         public Cenario(
             PreferenciasAutomacao prefs,
             Jogador? j = null,
@@ -31,10 +33,10 @@ public class ServicoAutomacaoTests
             Func<IReadOnlyList<CandidataRotacao>>? candidatas = null,
             Func<string, int?>? especiePorNome = null)
         {
-            var jogador = j ?? JogadorDe();
+            Jogador = j ?? JogadorDe();
             S = new ServicoAutomacao(new DependenciasAutomacao(
                 () => prefs,
-                () => jogador,
+                () => Jogador,
                 (_, c) => { Postados.Add(c); return SituacaoComando.Enviado; },
                 preco ?? ((_, _) => 100),
                 melhorDaHunt ?? (_ => null),
@@ -133,5 +135,19 @@ public class ServicoAutomacaoTests
         Assert.Contains(s.Postados, c => c.T == "shop.buy");
         Assert.Contains(s.Log.Linhas, l => l.Nivel == NivelLog.Error && l.Ctx != null && Equals(l.Ctx["modulo"], "rotacao"));
         s.S.Tique();
+    }
+
+    [Fact]
+    public void Sem_jogador_cancela_a_viagem_e_recusa_viajar()
+    {
+        var s = new Cenario(P0 with { Ligada = true });
+        Assert.True(s.S.Viajar("b"));
+        s.S.Tique();
+        s.Jogador = null;
+        s.Postados.Clear();
+        s.S.Tique();
+        Assert.Empty(s.Postados);
+        Assert.Null(s.S.Modelo().Viagem);
+        Assert.False(s.S.Viajar("b"));
     }
 }

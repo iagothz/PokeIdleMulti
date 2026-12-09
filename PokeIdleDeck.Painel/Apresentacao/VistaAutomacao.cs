@@ -145,12 +145,20 @@ public sealed record VistaAutomacao(
     {
         if (p.Reposicao.Regras.FirstOrDefault(x => x.Kind == kind && x.Id == id) is not { } atual)
             return p;
-        var nova = atual with { Minimo = minimo ?? atual.Minimo, Alvo = alvo ?? atual.Alvo };
+        var maximo = PreferenciasAutomacao.MaximoQuantidadeRegra;
+        var nova = atual with
+        {
+            Minimo = Math.Min(minimo ?? atual.Minimo, maximo - 1),
+            Alvo = Math.Min(alvo ?? atual.Alvo, maximo),
+        };
         if (nova.Alvo <= nova.Minimo)
             return p;
         var regras = p.Reposicao.Regras.Select(x => x == atual ? nova : x).ToList();
         return p with { Reposicao = p.Reposicao with { Regras = regras } };
     }
+
+    public static string AssinaturaRegras(IReadOnlyList<LinhaReposicaoVista> linhas, bool ligada) =>
+        string.Join("|", linhas.Select(l => $"{l.Kind}:{l.Id}:{l.Ligada}:{l.Minimo}:{l.Alvo}:{ligada}"));
 
     public static PreferenciasAutomacao DefinirTier(PreferenciasAutomacao p, string texto) =>
         p with

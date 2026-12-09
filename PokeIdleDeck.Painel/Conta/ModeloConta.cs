@@ -77,6 +77,8 @@ public sealed record ModeloConta(
 
     public IReadOnlyList<Automacao.ItemCompravel>? ItensCompraveis { get; init; }
 
+    public string? Nick { get; init; }
+
     public const long AmostraFaixaMs = 120_000;
 
     public const long AmostraRitmoMs = 300_000;

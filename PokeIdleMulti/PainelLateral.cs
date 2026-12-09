@@ -66,9 +66,9 @@ internal sealed class PainelLateral : UserControl
         _abas.TabPages["topcatch"]!.Controls.Add(_abaTopCatch);
         _abaTopCatch.AtualizarPedido += () => TopCatchPedido?.Invoke();
         _abaTopCatch.PularHunt += slug => PularHuntTopCatch?.Invoke(slug);
-        _abaTopCatch.PreferenciasAlteradas += p => PreferenciasAutomacaoAlteradas?.Invoke(p);
+        _abaTopCatch.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abas.TabPages["automacao"]!.Controls.Add(_abaAutomacao);
-        _abaAutomacao.PreferenciasAlteradas += p => PreferenciasAutomacaoAlteradas?.Invoke(p);
+        _abaAutomacao.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abaAutomacao.CancelarViagem += () => CancelarViagem?.Invoke();
         _abaHunts.FiltrosAlterados += f => FiltrosHuntsAlterados?.Invoke(f);
         _abaHunts.ViajarPedido += slug => ViajarPedido?.Invoke(slug);
@@ -113,7 +113,7 @@ internal sealed class PainelLateral : UserControl
 
     public event Action<string>? PularHuntTopCatch;
 
-    public event Action<PreferenciasAutomacao>? PreferenciasAutomacaoAlteradas;
+    public event Action<Func<PreferenciasAutomacao, PreferenciasAutomacao>, string?>? PreferenciasAutomacaoAlteradas;
 
     internal string TextoDaAbaTopCatch => _abaTopCatch.TextoDaAba;
 

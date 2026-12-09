@@ -9,6 +9,7 @@ public sealed record Compra(KindCompra Kind, long Id, long Qty, double Custo);
 public sealed class Reposicao
 {
     public const long EsperaEntreComprasMs = 30_000;
+    public const long MaximoPorCompra = 10_000;
 
     private readonly IContextoAutomacao _ctx;
     private readonly Func<IReadOnlyList<RegraReposicao>> _regras;
@@ -54,7 +55,7 @@ public sealed class Reposicao
                 continue;
             }
             var disponivel = gold - _reservaGold();
-            var qty = (long)Math.Min(r.Alvo - estoque, Math.Floor(disponivel / p));
+            var qty = (long)Math.Min(Math.Min(r.Alvo - estoque, Math.Floor(disponivel / p)), MaximoPorCompra);
             if (qty < 1)
             {
                 AvisarUmaVez(chave, "Gold insuficiente para repor", r);

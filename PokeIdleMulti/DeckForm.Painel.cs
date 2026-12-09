@@ -68,7 +68,7 @@ internal sealed partial class DeckForm
         _painel.AvisoSazonalConfirmado += desde => _servicos[_config.PainelConta].ConfirmarAvisoSazonal(desde);
         _painel.TopCatchPedido += () => _servicos[_config.PainelConta].PedirTopCatch(true);
         _painel.PularHuntTopCatch += slug => _servicos[_config.PainelConta].PularHuntTopCatch(slug);
-        _painel.PreferenciasAutomacaoAlteradas += p => _servicos[_config.PainelConta].SalvarPreferenciasAutomacao(p);
+        _painel.PreferenciasAutomacaoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasAutomacao(mudar, nick);
         _painel.CancelarViagem += () => _servicos[_config.PainelConta].CancelarViagem();
         _painel.ViajarPedido += slug => _servicos[_config.PainelConta].Viajar(slug);
         _painel.DetalhesAlternados += aberto =>

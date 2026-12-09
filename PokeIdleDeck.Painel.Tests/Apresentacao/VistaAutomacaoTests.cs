@@ -143,4 +143,21 @@ public class VistaAutomacaoTests
     [InlineData("500", 200)]
     public void Tier_da_outland_vazio_e_maximo_e_numero_fica_na_faixa(string texto, int? esperado) =>
         Assert.Equal(esperado, VistaAutomacao.DefinirTier(PreferenciasAutomacao.Padrao with { OutlandTier = 120 }, texto).OutlandTier);
+
+    [Fact]
+    public void Regra_nao_passa_do_limite_que_o_banco_aceita()
+    {
+        var com = VistaAutomacao.AlternarRegra(P0, KindCompra.Ball, 1, true);
+        var r = VistaAutomacao.DefinirRegra(com, KindCompra.Ball, 1, 2_000_000, 5_000_000).Reposicao.Regras[0];
+        Assert.Equal(PreferenciasAutomacao.MaximoQuantidadeRegra, r.Alvo);
+        Assert.True(r.Minimo < r.Alvo);
+    }
+
+    [Fact]
+    public void Assinatura_das_regras_ignora_o_estoque()
+    {
+        var a = new LinhaReposicaoVista(KindCompra.Ball, 1, "Poke Ball", "50", "150", true, "100", "300");
+        Assert.Equal(VistaAutomacao.AssinaturaRegras([a], true), VistaAutomacao.AssinaturaRegras([a with { Estoque = "149" }], true));
+        Assert.NotEqual(VistaAutomacao.AssinaturaRegras([a], true), VistaAutomacao.AssinaturaRegras([a with { Alvo = "400" }], true));
+    }
 }

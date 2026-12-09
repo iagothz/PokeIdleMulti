@@ -45,6 +45,7 @@ public sealed record PreferenciasAutomacao(
     public const long MinimoPadrao = 200;
     public const long AlvoPadrao = 1000;
     public const int MaximoRegras = 40;
+    public const long MaximoQuantidadeRegra = 1_000_000;
     public const int ReavaliarMinPadrao = 15;
     public const double MargemPctPadrao = 5;
     public const int LimiteTopCatchMinPadrao = 20;
@@ -157,8 +158,8 @@ public sealed record PreferenciasAutomacao(
             _ => null,
         };
         var id = Int(Json.Campo(o, "id"), 1, double.MaxValue);
-        var minimo = Int(Json.Campo(o, "minimo"), 0, 1_000_000);
-        var alvo = Int(Json.Campo(o, "alvo"), 0, 1_000_000);
+        var minimo = Int(Json.Campo(o, "minimo"), 0, MaximoQuantidadeRegra);
+        var alvo = Int(Json.Campo(o, "alvo"), 0, MaximoQuantidadeRegra);
         if (kind is null || id is null || minimo is null || alvo is null || alvo <= minimo)
             return null;
         return new RegraReposicao(kind.Value, id.Value, minimo.Value, alvo.Value);

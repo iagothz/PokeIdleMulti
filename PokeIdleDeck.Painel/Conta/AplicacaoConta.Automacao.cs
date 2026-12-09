@@ -29,7 +29,7 @@ public sealed record ModeloShinies(IReadOnlyList<ShinyDaSessao> Sessoes, IReadOn
 
 public sealed partial class AplicacaoConta
 {
-    private readonly RastreadorTopCatch _rastreadorTopCatch = new();
+    private RastreadorTopCatch _rastreadorTopCatch = new();
     private PreferenciasAutomacao _preferenciasAutomacao = PreferenciasAutomacao.Padrao;
     private Postar _postar = (_, _) => SituacaoComando.Simulado;
     private ServicoAutomacao? _automacao;
@@ -42,6 +42,7 @@ public sealed partial class AplicacaoConta
 
     public void SalvarPreferenciasAutomacao(PreferenciasAutomacao p)
     {
+        p = PreferenciasAutomacao.Ler(p.ParaJson());
         _preferenciasAutomacao = p;
         _logAutomacao.Info("Preferências de automação alteradas", new Dictionary<string, object?> { ["ligada"] = p.Ligada });
         if (_repositorio is null)
@@ -54,6 +55,17 @@ public sealed partial class AplicacaoConta
         {
             _log.Error("Falha ao gravar as preferências de automação", null, erro);
         }
+    }
+
+    public bool AlterarPreferenciasAutomacao(Func<PreferenciasAutomacao, PreferenciasAutomacao> mudar, string? nickEsperado)
+    {
+        if (!string.Equals(nickEsperado, _estado.Jogador()?.Nick, StringComparison.OrdinalIgnoreCase))
+        {
+            _logAutomacao.Warn("Alteração das preferências descartada: a tela mostrava outra conta");
+            return false;
+        }
+        SalvarPreferenciasAutomacao(mudar(_preferenciasAutomacao));
+        return true;
     }
 
     public void TiqueAutomacao()
@@ -125,6 +137,7 @@ public sealed partial class AplicacaoConta
     private void ReiniciarAutomacao()
     {
         _automacao = null;
+        _rastreadorTopCatch = new RastreadorTopCatch();
         _preferenciasAutomacao = _repositorio is null
             ? PreferenciasAutomacao.Padrao
             : LerPreferenciasGravadas(_repositorio);

@@ -30,6 +30,7 @@ internal sealed class AbaTopCatch : UserControl
     private readonly Label _tituloNunca = Titulo("Shiny visto e nunca capturado");
     private readonly Label _nunca = Rotulo();
     private ModeloConta? _modelo;
+    private string? _nickDaEdicao;
     private string? _alvo;
     private bool _preenchendo;
 
@@ -76,8 +77,9 @@ internal sealed class AbaTopCatch : UserControl
         _ligar.CheckedChanged += (_, _) =>
         {
             if (!_preenchendo)
-                Salvar(p => VistaTopCatch.LigarCaca(p, _ligar.Checked));
+                Salvar(p => VistaTopCatch.LigarCaca(p, _ligar.Checked), _modelo?.Nick);
         };
+        _limite.Enter += (_, _) => _nickDaEdicao = _modelo?.Nick;
         _limite.Leave += (_, _) => AplicarLimite();
         _limite.KeyDown += (_, e) =>
         {
@@ -92,20 +94,20 @@ internal sealed class AbaTopCatch : UserControl
 
     public event Action<string>? PularHunt;
 
-    public event Action<PreferenciasAutomacao>? PreferenciasAlteradas;
+    public event Action<Func<PreferenciasAutomacao, PreferenciasAutomacao>, string?>? PreferenciasAlteradas;
 
     internal string TextoDaAba { get; private set; } = "";
 
     private PreferenciasAutomacao Atuais => _modelo?.PreferenciasAutomacao ?? PreferenciasAutomacao.Padrao;
 
-    private void Salvar(Func<PreferenciasAutomacao, PreferenciasAutomacao> mudar) => PreferenciasAlteradas?.Invoke(mudar(Atuais));
+    private void Salvar(Func<PreferenciasAutomacao, PreferenciasAutomacao> mudar, string? nick) => PreferenciasAlteradas?.Invoke(mudar, nick);
 
     private void AplicarLimite()
     {
         if (int.TryParse(_limite.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 0 && n <= VistaTopCatch.LimiteMaximoMin)
         {
             if (n != Atuais.TopCatch.LimiteMin)
-                Salvar(p => VistaTopCatch.DefinirLimite(p, n));
+                Salvar(p => VistaTopCatch.DefinirLimite(p, n), _nickDaEdicao);
             return;
         }
         _limite.Text = Atuais.TopCatch.LimiteMin.ToString(CultureInfo.InvariantCulture);

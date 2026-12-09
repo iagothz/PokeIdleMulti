@@ -94,4 +94,14 @@ public class ReposicaoAtivoTests
         Assert.Equal(new[] { "Ball:1:50:0", "Ball:2:300:7", "Item:11:20:3", "Item:12:500:0" },
             lista.Select(i => $"{i.Kind}:{i.Id}:{i.Preco}:{i.Estoque}"));
     }
+
+    [Fact]
+    public void Alvo_alto_compra_no_maximo_o_que_o_jogo_aceita_por_vez()
+    {
+        var c = new ContextoFalso(JogadorDe(gold: 1e12, bolas: Q(("1", 0))));
+        var regra = PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 1) with { Minimo = 100, Alvo = 1_000_000 };
+        var r = new Reposicao(c, () => new[] { regra }, () => 0, (_, _) => 100);
+        Assert.Equal(Reposicao.MaximoPorCompra, r.Tique()?.Qty);
+        Assert.Equal(new[] { """{"t":"shop.buy","kind":"ball","id":1,"qty":10000}""" }, c.Json());
+    }
 }

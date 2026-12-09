@@ -124,6 +124,9 @@ public sealed class ServicoConta : IAsyncDisposable
     public void SalvarPreferenciasAutomacao(PreferenciasAutomacao preferencias) =>
         NoLaco(() => _aplicacao.SalvarPreferenciasAutomacao(preferencias));
 
+    public void AlterarPreferenciasAutomacao(Func<PreferenciasAutomacao, PreferenciasAutomacao> mudar, string? nickEsperado) =>
+        NoLaco(() => _aplicacao.AlterarPreferenciasAutomacao(mudar, nickEsperado));
+
     public void Viajar(string slug) => NoLaco(() => _aplicacao.Automacao.Viajar(slug));
 
     public void CancelarViagem() => NoLaco(() => _aplicacao.Automacao.CancelarViagem());

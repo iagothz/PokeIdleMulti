@@ -128,6 +128,7 @@ public sealed partial class AplicacaoConta
         _estado = NovoEstado();
         _ultimaMensagemEm = null;
         _aguardandoEstadoCheio = true;
+        _rastreadorTopCatch = new RastreadorTopCatch();
         Invalidar();
     }
 
@@ -240,6 +241,7 @@ public sealed partial class AplicacaoConta
             Shinies = _estado.RecebeuWelcome ? MontarShinies(agora) : null,
             PreferenciasAutomacao = _preferenciasAutomacao,
             ItensCompraveis = _estado.RecebeuWelcome ? Automacao_.ItensCompraveis.De(_estado, _itens) : null,
+            Nick = jogador?.Nick,
         };
     }
 

@@ -5,6 +5,7 @@ using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Persistencia;
 using PokeIdleDeck.Painel.Protocolo;
+using PokeIdleDeck.Painel.Registro;
 using PokeIdleDeck.Painel.Tests.Dominio;
 
 namespace PokeIdleDeck.Painel.Tests.Conta;
@@ -153,5 +154,65 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
         _agora += 61_000;
         app.TiqueAutomacao();
         Assert.Contains(postados, c => c.T == "hunt.select" && c.ParaJson().Contains("geodude"));
+    }
+
+    [Fact]
+    public void Troca_de_nick_na_mesma_semana_nao_herda_a_lista_do_top_catch()
+    {
+        var app = Criar();
+        Action<JsonObject> semana = e =>
+        {
+            e["level"] = 50;
+            e["topCatch"] = JsonNode.Parse("""{"s":"2026-11-29","n":2,"r":0}""");
+        };
+        app.Receber(Welcome(semana), _agora);
+        app.Receber(JsonNode.Parse("""{"t":"topCatch","s":"2026-11-29","n":2,"e":[["69",5],["1",9]]}"""), _agora);
+        Assert.True(app.Modelo().TopCatch!.ListaConhecida);
+        using var outro = BancoConta.Abrir(_pasta, "Misty");
+        app.UsarRepositorio(new RepositorioSessoes(outro, _log));
+        app.Receber(Welcome(semana), _agora);
+        Assert.False(app.Modelo().TopCatch!.ListaConhecida);
+        Assert.Null(app.AlvosTopCatch(new HashSet<string>()));
+    }
+
+    [Fact]
+    public void Recarregar_a_pagina_esquece_a_lista_do_top_catch()
+    {
+        var app = Criar();
+        app.Receber(Welcome(e => e["topCatch"] = JsonNode.Parse("""{"s":"2026-11-29","n":2,"r":0}""")), _agora);
+        app.Receber(JsonNode.Parse("""{"t":"topCatch","s":"2026-11-29","n":2,"e":[["69",5]]}"""), _agora);
+        app.ReiniciarPagina();
+        Assert.Null(app.SemanaTopCatch());
+    }
+
+    [Fact]
+    public void Alterar_preferencias_com_outro_nick_e_descartado()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), _agora);
+        Assert.False(app.AlterarPreferenciasAutomacao(p => p with { Ligada = true }, "Misty"));
+        Assert.False(app.PreferenciasAutomacao.Ligada);
+        Assert.Null(_banco.LerMeta(PreferenciasAutomacao.ChaveMeta));
+        Assert.Contains(_log.Linhas, l => l.Nivel == NivelLog.Warn && l.Msg.Contains("outra conta"));
+    }
+
+    [Fact]
+    public void Alteracoes_seguidas_se_somam_sobre_as_preferencias_atuais()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), _agora);
+        Assert.True(app.AlterarPreferenciasAutomacao(p => p with { Ligada = true }, "iagoths"));
+        Assert.True(app.AlterarPreferenciasAutomacao(p => p with { Rotacao = p.Rotacao with { MargemPct = 12 } }, "Iagoths"));
+        Assert.True(app.PreferenciasAutomacao.Ligada);
+        Assert.Equal(12, app.PreferenciasAutomacao.Rotacao.MargemPct);
+    }
+
+    [Fact]
+    public void Preferencias_salvas_ficam_iguais_as_que_voltam_do_banco()
+    {
+        var app = Criar();
+        var regra = PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 1) with { Alvo = 5_000_000 };
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Reposicao = PreferenciasAutomacao.Padrao.Reposicao with { Regras = [regra] } });
+        Assert.Equal(Criar().PreferenciasAutomacao.ParaJson().ToJsonString(), app.PreferenciasAutomacao.ParaJson().ToJsonString());
     }
 }

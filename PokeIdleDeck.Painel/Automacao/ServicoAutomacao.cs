@@ -91,7 +91,7 @@ public sealed class ServicoAutomacao
     public bool Viajar(string slug)
     {
         var p = _d.Preferencias();
-        if (!p.Ligada || !p.Viagem || NaTorre())
+        if (!p.Ligada || !p.Viagem || NaTorre() || _d.Jogador() is null)
             return false;
         _viagem.Iniciar(slug);
         return true;
@@ -114,7 +114,7 @@ public sealed class ServicoAutomacao
     public void Tique()
     {
         var p = _d.Preferencias();
-        if (!p.Ligada)
+        if (!p.Ligada || _d.Jogador() is null)
         {
             Proteger("pausa", Pausar);
             return;
