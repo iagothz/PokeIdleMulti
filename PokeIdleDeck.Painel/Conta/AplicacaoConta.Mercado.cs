@@ -84,7 +84,7 @@ public sealed partial class AplicacaoConta
             c => Automacao.Emissor.Enviar(c, "mercado"),
             _agora,
             () => _preferenciasMercado,
-            () => _agora() - _ultimaMensagemEm > SilencioPausaMercadoMs || (_estado.Jogador()?.NaTorre ?? false),
+            () => _ultimaMensagemEm is not long ultima || _agora() - ultima > SilencioPausaMercadoMs || (_estado.Jogador()?.NaTorre ?? false),
             log));
         _mercado = new ServicoMercado(new DepsServicoMercado(
             new RepositorioMercado(banco, log),

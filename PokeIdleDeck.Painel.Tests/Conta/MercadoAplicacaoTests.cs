@@ -125,4 +125,15 @@ public sealed class MercadoAplicacaoTests : IDisposable
         Assert.True(app.AlterarPreferenciasMercado(p => p with { MargemMinimaPct = 40 }, app.Estado.Jogador()!.Nick));
         Assert.Equal(40, app.Mercado.Prefs.MargemMinimaPct);
     }
+
+    [Fact]
+    public void Varredura_pausa_quando_a_pagina_recarrega_e_ainda_nao_falou()
+    {
+        var app = ComPostador();
+        app.Receber(Welcome(), Agora);
+        Assert.True(app.VarrerMercado());
+        app.ReiniciarPagina();
+        app.TiqueMercado();
+        Assert.True(app.Mercado!.Progresso.Pausada);
+    }
 }
