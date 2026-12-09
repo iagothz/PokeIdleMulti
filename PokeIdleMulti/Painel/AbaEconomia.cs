@@ -16,7 +16,7 @@ internal sealed class AbaEconomia : AbaRolavel
     private readonly ListView _autocatch = Tabela(("Item", 130, HorizontalAlignment.Left), ("Valor", 200, HorizontalAlignment.Left));
     private readonly Label _pendencias = Rotulo(Theme.Muted);
     private readonly Label _tituloChances = Titulo(VistaEconomia.TituloChances);
-    private readonly ListView _chances = Tabela(("Bola", 80, HorizontalAlignment.Left), ("Fórmula", 55, HorizontalAlignment.Right), ("Medida", 95, HorizontalAlignment.Right), ("Usada", 55, HorizontalAlignment.Right), ("Bolas/cap.", 60, HorizontalAlignment.Right));
+    private readonly ListView _chances = Tabela(("Bola", 72, HorizontalAlignment.Left), ("Fórmula", 60, HorizontalAlignment.Right), ("Medida", 78, HorizontalAlignment.Right), ("Usada", 50, HorizontalAlignment.Right), ("Bolas/cap.", 70, HorizontalAlignment.Right));
     private readonly Label _notaChances = Rotulo(Theme.Muted);
     private readonly Label _tituloCaptura = Titulo(VistaEconomia.TituloCaptura);
     private readonly ListView _capturas = Tabela(("Espécie / bola", 160, HorizontalAlignment.Left), ("Chance", 60, HorizontalAlignment.Right), ("Bolas", 50, HorizontalAlignment.Right), ("Gold/cap.", 70, HorizontalAlignment.Right));

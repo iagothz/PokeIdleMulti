@@ -110,7 +110,7 @@ public sealed record VistaSessao(
         return new VistaSessao(
             null,
             s.HuntNome,
-            $"· {Formatar.Duracao(s.Taxas.MsAtivo)} ativo · {Formatar.Numero(s.Abates)} abates",
+            $"{Formatar.Duracao(s.Taxas.MsAtivo)} ativo · {Formatar.Numero(s.Abates)} abates",
             sazonal,
             farm,
             AlertasDe(s),

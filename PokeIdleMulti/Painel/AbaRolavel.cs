@@ -30,6 +30,7 @@ internal abstract class AbaRolavel : UserControl
         finally
         {
             ResumeLayout(true);
+            LegivelQuandoDesligado(this);
             AjustarLargura();
             Fluxo.Empilhar();
         }
@@ -46,7 +47,7 @@ internal abstract class AbaRolavel : UserControl
 
     protected static TextBox Campo(int largura = 60) => new() { Width = largura, BackColor = Theme.Bar, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
 
-    protected static ComboBox Combo(int largura) => new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = largura, BackColor = Theme.Bar, ForeColor = Theme.Text };
+    protected static ComboBox Combo(int largura) => new UiSelect { Width = largura, Margin = new Padding(2, 2, 2, 2) };
 
     protected static FlowLayoutPanel Linha() => new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(2, 2, 2, 2) };
 
@@ -61,10 +62,23 @@ internal abstract class AbaRolavel : UserControl
             ForeColor = Theme.Text,
             BorderStyle = BorderStyle.None,
             Scrollable = false,
+            OwnerDraw = true,
             Margin = new Padding(2, 6, 2, 4),
         };
         foreach (var (titulo, largura, alinhamento) in colunas)
             lv.Columns.Add(titulo, largura, alinhamento);
+        lv.DrawColumnHeader += (_, e) =>
+        {
+            using var fundo = new SolidBrush(Theme.Back);
+            e.Graphics.FillRectangle(fundo, e.Bounds);
+            using var linha = new Pen(Theme.Border);
+            e.Graphics.DrawLine(linha, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | (e.Header!.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
+            var area = new Rectangle(e.Bounds.X + 4, e.Bounds.Y, e.Bounds.Width - 8, e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, lv.Font, area, Theme.Muted, flags);
+        };
+        lv.DrawItem += (_, e) => e.DrawDefault = true;
+        lv.DrawSubItem += (_, e) => e.DrawDefault = true;
         return lv;
     }
 

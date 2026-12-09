@@ -15,6 +15,8 @@ internal sealed class AbaMercado : AbaRolavel
     private readonly Label _aviso = Rotulo(Theme.Warn);
     private readonly TableLayoutPanel _campos = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, Margin = new Padding(2, 6, 2, 4) };
     private readonly Dictionary<CampoMercado, TextBox> _caixas = new();
+    private readonly Label _tituloPreferencias = Titulo("Preferências da varredura");
+    private readonly Label _tituloOportunidades = Titulo("Oportunidades");
     private readonly Label _instrucao = Rotulo(Theme.Muted);
     private readonly Label _totais = Rotulo(Theme.Muted);
     private readonly ListView _oportunidades = Tabela(("Espécie", 130, HorizontalAlignment.Left), ("Preço", 55, HorizontalAlignment.Right), ("Justo", 55, HorizontalAlignment.Right), ("Margem", 60, HorizontalAlignment.Right), ("%", 45, HorizontalAlignment.Right));
@@ -46,7 +48,7 @@ internal sealed class AbaMercado : AbaRolavel
             _campos.Controls.Add(new Label { Text = rotulo, AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 6, 12, 0) }, 0, i);
             _campos.Controls.Add(caixa, 1, i);
         }
-        foreach (var c in new Control[] { _vazio, _controles, _avisoRmt, _aviso, _campos, _instrucao, _totais, _oportunidades, _semOportunidades, _tituloSumidos, _sumidos })
+        foreach (var c in new Control[] { _vazio, _controles, _avisoRmt, _aviso, _tituloPreferencias, _campos, _tituloOportunidades, _instrucao, _totais, _oportunidades, _semOportunidades, _tituloSumidos, _sumidos })
             Fluxo.Empilhado(c);
         _oportunidades.ShowItemToolTips = true;
         _botao.Click += (_, _) =>
@@ -98,7 +100,7 @@ internal sealed class AbaMercado : AbaRolavel
         Definir(_progresso, v.Progresso);
         Definir(_avisoRmt, v.AvisoRmt);
         Definir(_aviso, v.Aviso);
-        _campos.Visible = tem;
+        _campos.Visible = _tituloPreferencias.Visible = _tituloOportunidades.Visible = tem;
         if (_modelo?.Mercado?.Prefs is { } p)
             foreach (var (campo, caixa) in _caixas)
                 if (!caixa.Focused && caixa.Text != VistaMercado.ValorCampo(p, campo))

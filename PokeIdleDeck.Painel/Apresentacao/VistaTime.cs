@@ -147,7 +147,7 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
             r.Sugerido.Select(c => new LinhaSugeridoVista(NomeCandidato(c, r.ForcaMaxima, nome), string.Join(" ", c.Cobre))).ToList(),
             r.Sugerido.Count == 0 ? "Nenhum pokémon seu tem golpe super efetivo contra algum elemento." : null,
             r.DescobertosNoSugerido.Count > 0 ? $"Fica sem cobertura: {string.Join(" ", r.DescobertosNoSugerido)}" : null,
-            r.DescobertosNoSugerido.Count == 0 ? $"Esse time cobre todos os {Formatar.Numero(r.Tipos.Count)} elementos." : null,
+            r.DescobertosNoSugerido.Count == 0 && r.Sugerido.Count > 0 && r.Tipos.Count > 0 ? $"Esse time cobre todos os {Formatar.Numero(r.Tipos.Count)} elementos." : null,
             r.Cobertura.Select(c => new LinhaCoberturaVista(
                 c.Tipo,
                 c.Melhor is null ? "sem cobertura" : NomeCandidato(c.Melhor, r.ForcaMaxima, nome),

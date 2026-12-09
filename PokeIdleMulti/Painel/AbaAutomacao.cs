@@ -356,7 +356,7 @@ internal sealed class AbaAutomacao : UserControl
 
     private static TextBox Campo(int largura = 60) => new() { Width = largura, BackColor = Theme.Bar, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
 
-    private static ComboBox Combo(int largura) => new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = largura, BackColor = Theme.Bar, ForeColor = Theme.Text };
+    private static ComboBox Combo(int largura) => new UiSelect { Width = largura, Margin = new Padding(2, 2, 2, 2) };
 
     private static Button Botao(string texto) => new() { Text = texto, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text, Margin = new Padding(2, 4, 2, 2) };
 

@@ -107,6 +107,15 @@ public sealed class TimeTests : IDisposable
     }
 
     [Fact]
+    public void Sem_tipos_nem_sugerido_nao_diz_que_cobre_todos()
+    {
+        var vazio = new PokeIdleDeck.Painel.Analise.ResultadoTimeElementos([], 0, [], [], [], [], new Dictionary<string, IReadOnlyList<PokeIdleDeck.Painel.Analise.CapturaSugerida>>());
+        var v = VistaTime.Elementos(vazio, id => $"#{id}")!;
+        Assert.Null(v.TodosCobertos);
+        Assert.NotNull(v.NenhumSugerido);
+    }
+
+    [Fact]
     public void Time_por_elementos_mostra_sugerido_cobertura_e_capturas()
     {
         var app = Criar();

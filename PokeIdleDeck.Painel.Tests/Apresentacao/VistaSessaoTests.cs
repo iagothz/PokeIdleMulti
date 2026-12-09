@@ -52,7 +52,7 @@ public class VistaSessaoTests
         var v = VistaSessao.Montar(m, agora);
         Assert.Null(v.Vazio);
         Assert.Equal("Bellsprout", v.Hunt);
-        Assert.Equal("· 1min 38s ativo · 3 abates", v.Resumo);
+        Assert.Equal("1min 38s ativo · 3 abates", v.Resumo);
         Assert.Equal("A pé", v.Farm);
         Assert.Equal(("Lucro/h", "-48,7 mil", "medindo…"), (v.Kpis[0].Rotulo, v.Kpis[0].Valor, v.Kpis[0].Detalhe));
         Assert.Equal(("XP/h", "882"), (v.Kpis[1].Rotulo, v.Kpis[1].Valor));

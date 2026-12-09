@@ -2,6 +2,52 @@ namespace PokeIdleMulti;
 
 internal static class ControlesPainel
 {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> Legiveis = new();
+
+    public static void LegivelQuandoDesligado(Control raiz)
+    {
+        foreach (Control c in raiz.Controls)
+        {
+            if (c is Button or CheckBox && !Legiveis.TryGetValue(c, out _))
+            {
+                Legiveis.Add(c, new object());
+                c.Paint += PintarDesligado;
+                c.EnabledChanged += (_, _) => c.Invalidate();
+            }
+            if (c.HasChildren)
+                LegivelQuandoDesligado(c);
+        }
+    }
+
+    private static void PintarDesligado(object? origem, PaintEventArgs e)
+    {
+        if (origem is not Control c || c.Enabled)
+            return;
+        var fundo = c is Button b && b.BackColor != Color.Transparent ? b.BackColor : Fundo(c);
+        if (c is CheckBox caixa)
+        {
+            var glifo = CheckBoxRenderer.GetGlyphSize(e.Graphics, System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedDisabled).Width + 3;
+            var area = new Rectangle(glifo, 0, c.Width - glifo, c.Height);
+            using var pincel = new SolidBrush(fundo);
+            e.Graphics.FillRectangle(pincel, area);
+            TextRenderer.DrawText(e.Graphics, caixa.Text, caixa.Font, area, Theme.Muted, fundo, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+            return;
+        }
+        using (var pincel = new SolidBrush(fundo))
+            e.Graphics.FillRectangle(pincel, c.ClientRectangle);
+        using (var borda = new Pen(Theme.Border))
+            e.Graphics.DrawRectangle(borda, 0, 0, c.Width - 1, c.Height - 1);
+        TextRenderer.DrawText(e.Graphics, c.Text, c.Font, c.ClientRectangle, Theme.Muted, fundo, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    }
+
+    private static Color Fundo(Control c)
+    {
+        for (var p = c.Parent; p is not null; p = p.Parent)
+            if (p.BackColor != Color.Transparent)
+                return p.BackColor;
+        return Theme.Back;
+    }
+
     public static Label Rotulo(Color? cor = null, bool negrito = false)
     {
         var l = new Label { AutoSize = true, ForeColor = cor ?? Theme.Text, Margin = new Padding(2, 3, 2, 3) };

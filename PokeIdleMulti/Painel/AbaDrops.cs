@@ -12,12 +12,13 @@ internal sealed class AbaDrops : AbaRolavel
     private const long IntervaloConsultaMs = 5_000;
     private readonly Label _vazio = Rotulo(Theme.Muted);
     private readonly FlowLayoutPanel _controles = Linha();
+    private readonly FlowLayoutPanel _linhaTier = Linha();
     private readonly RadioButton _porItem = new() { Text = "Por item", AutoSize = true, Checked = true, ForeColor = Theme.Text, Margin = new Padding(2, 4, 2, 0) };
     private readonly RadioButton _porHunt = new() { Text = "Por hunt", AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(2, 4, 8, 0) };
-    private readonly ComboBox _tier = Combo(230);
+    private readonly ComboBox _tier = Combo(225);
     private readonly Label _dica = Rotulo(Theme.Muted);
     private readonly FlowLayoutPanel _controlesItem = Linha();
-    private readonly ComboBox _item = Combo(220);
+    private readonly ComboBox _item = Combo(200);
     private readonly Button _farmar = Botao(VistaDrops.TextoFarmar);
     private readonly Label _avisoFarm = Rotulo(Theme.Warn);
     private readonly Label _avisoDesligada = Rotulo(Theme.Muted);
@@ -38,13 +39,14 @@ internal sealed class AbaDrops : AbaRolavel
 
     public AbaDrops()
     {
-        foreach (var c in new Control[] { _vazio, _controles, _dica, _controlesItem, _avisoFarm, _avisoDesligada, _onde, _hunt, _resumoHunt, _dropsHunt })
+        foreach (var c in new Control[] { _vazio, _controles, _linhaTier, _dica, _controlesItem, _avisoFarm, _avisoDesligada, _onde, _hunt, _resumoHunt, _dropsHunt })
             Fluxo.Empilhado(c);
         _tier.AccessibleName = "Tier da Outland";
         _item.AccessibleName = "Item";
         _hunt.AccessibleName = "Hunt";
         _hunt.Margin = new Padding(2, 4, 2, 2);
-        _controles.Controls.AddRange([_porItem, _porHunt, new Label { Text = "Tier da Outland", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 6, 4, 0) }, _tier]);
+        _controles.Controls.AddRange([_porItem, _porHunt]);
+        _linhaTier.Controls.AddRange([new Label { Text = "Tier da Outland", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(2, 8, 6, 0) }, _tier]);
         _controlesItem.Controls.AddRange([_item, _farmar]);
         _porItem.CheckedChanged += (_, _) =>
         {
@@ -104,7 +106,7 @@ internal sealed class AbaDrops : AbaRolavel
         {
             var temDados = v.Vazio is null;
             Definir(_vazio, v.Vazio);
-            _controles.Visible = temDados;
+            _controles.Visible = _linhaTier.Visible = temDados;
             Opcoes(_tier, v.Tiers, v.TierEscolhido);
             Definir(_dica, v.DicaTier);
             var porItem = temDados && visao == VisaoDrops.Item;

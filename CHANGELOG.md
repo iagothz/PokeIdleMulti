@@ -89,7 +89,10 @@ de data do repositório (`vAAAA.MM.DD`).
   - importação, uma vez por conta, do IndexedDB da extensão PokeIdle Helper:
     - entram as sessões, os logs, o `meta` e o Mercado;
     - o que já é nativo não é sobrescrito;
-    - a conta só é marcada quando toda chave lida está no banco;
+    - a conta só é marcada quando toda chave lida está no banco e o total de cada loja (menos os logs) foi lido;
+    - sessões da extensão sobrepostas a uma sessão do Deck na mesma hunt são ignoradas, para não contar em dobro;
+    - só a página do jogo pode dizer que a extensão não tinha dados; qualquer outra resposta tenta de novo depois;
+    - erro do banco durante a importação vira mensagem na aba, sem travar em "Importando…";
   - depois de importar, a extensão PokeIdle Helper é desligada naquela conta; ela pode ser religada em Extensões;
   - 2 verificações novas no autoteste.
 
@@ -98,4 +101,10 @@ de data do repositório (`vAAAA.MM.DD`).
 - Painel: o reinício da página não se perde mais com a fila de mensagens cheia, e as mensagens da página antiga
   que ainda estavam na fila são descartadas.
 - Painel: as tabelas só reatribuem largura e colunas quando elas mudam, o que tira a cintilação ao atualizar.
+- Painel, revisão visual:
+  - cabeçalhos das tabelas e menus de escolha escuros em todas as abas;
+  - botões e caixas desligados com texto legível;
+  - Drops com o tier numa linha própria, Economia sem colunas cortadas e Mercado com títulos de seção;
+  - Time não diz mais "cobre todos os 0 elementos" sem time sugerido.
+- Logs do painel não registram mais o nome do arquivo do banco nem caminhos com o nick.
 - Na barra, "💰 Pontos da Kick" e "💰 Pontos da Twitch" viraram "💰 Kick" e "💰 Twitch" (a dica continua completa).
