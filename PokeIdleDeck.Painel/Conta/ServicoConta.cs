@@ -110,7 +110,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         return true;
     });
 
-    public Task<int> ImportarLoteAsync(string loja, JsonArray registros) => NoLacoAsync(() => _aplicacao.ImportarLote(loja, registros));
+    public Task<int> ImportarLoteAsync(string loja, JsonArray registros, int? totalDaLoja) => NoLacoAsync(() => _aplicacao.ImportarLote(loja, registros, totalDaLoja));
 
     public Task<bool> ConcluirImportacaoAsync() => NoLacoAsync(_aplicacao.ConcluirImportacao);
 
@@ -568,7 +568,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
             _banco = banco;
             _nickComFalha = null;
             _aplicacao.UsarRepositorio(new RepositorioSessoes(banco, _log.ComModulo("sessoes")));
-            _log.Info("Banco da conta aberto", new Dictionary<string, object?> { ["arquivo"] = Path.GetFileName(banco.Caminho), ["versao"] = banco.VersaoEsquema });
+            _log.Info("Banco da conta aberto", new Dictionary<string, object?> { ["versao"] = banco.VersaoEsquema });
             AvisarBancoAberto();
         }
         catch (Exception erro)
@@ -587,7 +587,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         try
         {
             antigo.Dispose();
-            _log.Info("Banco da conta fechado", new Dictionary<string, object?> { ["arquivo"] = Path.GetFileName(antigo.Caminho) });
+            _log.Info("Banco da conta fechado");
         }
         catch (Exception erro)
         {

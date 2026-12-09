@@ -75,7 +75,9 @@ public sealed class BackupContaTests : IDisposable
         var r = app.FazerBackup(new GravadorBackup(bloqueio), "1");
         Assert.False(r.Ok);
         Assert.StartsWith("Não foi possível gravar o backup: ", app.Backup.Mensagem);
-        Assert.Contains(_log.Linhas, e => e.Nivel == NivelLog.Error && e.Msg.Contains("backup", StringComparison.OrdinalIgnoreCase));
+        var linha = Assert.Single(_log.Linhas, e => e.Nivel == NivelLog.Error && e.Msg.Contains("backup", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("IOException", linha.Ctx?["tipo"]);
+        Assert.DoesNotContain("Ash", string.Join(" ", linha.Ctx!.Values));
     }
 
     [Fact]

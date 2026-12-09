@@ -158,7 +158,7 @@ public sealed class ServicoContaTests : IAsyncDisposable
         await Esperar(() => _servico.Banco?.Nick == "Ana");
         Assert.True(await _servico.ImportacaoPendenteAsync());
         Assert.True(await _servico.IniciarImportacaoAsync());
-        Assert.Equal(1, await _servico.ImportarLoteAsync("meta", new JsonArray(new JsonObject { ["chave"] = "x", ["valor"] = 1 })));
+        Assert.Equal(1, await _servico.ImportarLoteAsync("meta", new JsonArray(new JsonObject { ["chave"] = "x", ["valor"] = 1 }), null));
         Assert.True(await _servico.ConcluirImportacaoAsync());
         Assert.False(await _servico.ImportacaoPendenteAsync());
         await Esperar(() => _servico.Atual.Modelo?.Importacao?.Feita == true);

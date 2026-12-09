@@ -29,8 +29,21 @@ internal sealed partial class DeckForm
         }
         catch (Exception erro) when (erro is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            _logPainel.Error("Falha ao abrir a pasta", null, erro);
+            _logPainel.Error("Falha ao abrir a pasta", new Dictionary<string, object?> { ["tipo"] = erro.GetType().Name, ["hresult"] = erro.HResult });
             DeckBox.Show(this, $"Não foi possível abrir a pasta:{Environment.NewLine}{erro.Message}", Text);
+        }
+    }
+
+    private async Task ImportarComSegurancaAsync(int conta, bool forcar)
+    {
+        try
+        {
+            await _importador.ImportarAsync(conta, _panes[conta].Core, _servicos[conta], forcar);
+        }
+        catch (Exception erro)
+        {
+            _logPainel.Error("Falha inesperada na importação da extensão", new Dictionary<string, object?> { ["conta"] = conta + 1, ["tipo"] = erro.GetType().Name });
+            _servicos[conta].FalharImportacao("erro inesperado");
         }
     }
 
@@ -42,7 +55,7 @@ internal sealed partial class DeckForm
         {
             await Task.Delay(espera);
             if (!IsDisposed)
-                await _importador.ImportarAsync(conta, _panes[conta].Core, _servicos[conta], false);
+                await ImportarComSegurancaAsync(conta, false);
         });
     }
 
@@ -62,7 +75,7 @@ internal sealed partial class DeckForm
         _logPainel = _logArquivoPainel.ComModulo("deck");
         foreach (var aviso in avisos)
             _logPainel.Warn(aviso);
-        _importador = new ImportadorExtensao(_logArquivoPainel.ComModulo("importacao"));
+        _importador = new ImportadorExtensao(_logArquivoPainel.ComModulo("importacao"), _selfTest ? ["https://deck.test"] : ["https://pokeidle.io"]);
         _importador.ExtensaoDesligada += _ => RefreshExtensionButtonsAsync().ContinueWith(t => _logPainel.Error("Falha ao atualizar os botões de extensão", null, t.Exception), TaskContinuationOptions.OnlyOnFaulted);
         for (int i = 0; i < Accounts; i++)
         {
@@ -123,7 +136,7 @@ internal sealed partial class DeckForm
         opcoes.ReimportarPedido += () =>
         {
             var conta = _config.PainelConta;
-            _ = _importador.ImportarAsync(conta, _panes[conta].Core, _servicos[conta], true);
+            _ = ImportarComSegurancaAsync(conta, true);
         };
         opcoes.AbrirPastaBackupPedido += nick =>
         {
@@ -583,6 +596,7 @@ internal sealed partial class DeckForm
         sessao.Abates = 42;
         sessao.Aberta = false;
         var criar = "window.__idb = ''; (async () => {" +
+            "await new Promise(ok => { const d = indexedDB.deleteDatabase('pokeidle-helper'); d.onsuccess = d.onerror = d.onblocked = () => ok(); });" +
             "const db = await new Promise((ok, falha) => { const r = indexedDB.open('pokeidle-helper', 2);" +
             "r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('sessoes', { keyPath: 'id' }); d.createObjectStore('logs', { keyPath: 'id', autoIncrement: true });" +
             "d.createObjectStore('meta'); d.createObjectStore('anunciosMercado', { keyPath: 'id' }); d.createObjectStore('vendasMercado', { keyPath: 'chave' }); };" +
@@ -636,7 +650,7 @@ internal sealed partial class DeckForm
             using var conexao = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = banco, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
             conexao.Open();
             using var cmd = conexao.CreateCommand();
-            cmd.CommandText = "SELECT json FROM sessoes WHERE huntSlug = $hunt ORDER BY inicio DESC LIMIT 1;";
+            cmd.CommandText = "SELECT json FROM sessoes WHERE huntSlug = $hunt AND id <> 'importada-da-extensao' ORDER BY inicio DESC LIMIT 1;";
             cmd.Parameters.AddWithValue("$hunt", hunt);
             return cmd.ExecuteScalar() is string json ? JsonNode.Parse(json) : null;
         }

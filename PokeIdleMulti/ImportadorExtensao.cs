@@ -8,7 +8,7 @@ using PokeIdleDeck.Painel.Registro;
 
 namespace PokeIdleMulti;
 
-internal sealed class ImportadorExtensao(ILogPainel log)
+internal sealed class ImportadorExtensao(ILogPainel log, IReadOnlyCollection<string> origensDoJogo)
 {
     private static readonly TimeSpan TempoLimite = TimeSpan.FromSeconds(30);
     private readonly HashSet<int> _emAndamento = new();
@@ -30,17 +30,18 @@ internal sealed class ImportadorExtensao(ILogPainel log)
             }
             if (!await servico.IniciarImportacaoAsync())
                 return;
-            if (await AvaliarAsync(core, ImportacaoExtensao.ScriptExiste) is JsonValue existe && existe.GetValueKind() == JsonValueKind.True)
+            if (ImportacaoExtensao.LerExistencia(await AvaliarAsync(core, ImportacaoExtensao.ScriptExiste), origensDoJogo))
                 foreach (var loja in ImportacaoExtensao.Lojas)
-                    await ImportarLojaAsync(core, servico, loja);
+                    if (!await ImportarLojaAsync(core, servico, loja))
+                        return;
             if (!await servico.ConcluirImportacaoAsync())
                 return;
             log.Info("Dados da extensão importados", new Dictionary<string, object?> { ["conta"] = conta + 1 });
             await DesligarExtensaoAsync(conta, core.Profile);
         }
-        catch (Exception erro) when (erro is InvalidOperationException or JsonException or COMException or TimeoutException or TaskCanceledException)
+        catch (Exception erro) when (erro is InvalidOperationException or JsonException or COMException or TimeoutException or TaskCanceledException or Microsoft.Data.Sqlite.SqliteException)
         {
-            log.Error("Falha ao importar os dados da extensão", new Dictionary<string, object?> { ["conta"] = conta + 1 }, erro);
+            log.Error("Falha ao importar os dados da extensão", new Dictionary<string, object?> { ["conta"] = conta + 1, ["tipo"] = erro.GetType().Name, ["motivo"] = erro is InvalidOperationException ? erro.Message : null });
             servico.FalharImportacao(erro is TimeoutException ? "a página não respondeu" : "a página recarregou ou recusou a leitura");
         }
         finally
@@ -49,7 +50,7 @@ internal sealed class ImportadorExtensao(ILogPainel log)
         }
     }
 
-    private static async Task ImportarLojaAsync(CoreWebView2 core, ServicoConta servico, string loja)
+    private static async Task<bool> ImportarLojaAsync(CoreWebView2 core, ServicoConta servico, string loja)
     {
         JsonNode? depoisDe = null;
         var limite = ImportacaoExtensao.TamanhoPagina(loja);
@@ -59,14 +60,18 @@ internal sealed class ImportadorExtensao(ILogPainel log)
                 ?? throw new InvalidOperationException("página sem resposta");
             if (JsonNode.Parse(texto) is not JsonObject pagina || pagina["registros"] is not JsonArray registros)
                 throw new InvalidOperationException("resposta fora do formato");
-            if (registros.Count > 0)
+            var total = pagina["total"] is JsonValue t && t.GetValueKind() == JsonValueKind.Number ? (int?)t.GetValue<double>() : null;
+            if (registros.Count > 0 || total is not null)
             {
-                depoisDe = registros[^1]?["chave"]?.DeepClone();
-                if (await servico.ImportarLoteAsync(loja, registros) < 0)
+                depoisDe = registros.Count > 0 ? registros[^1]?["chave"]?.DeepClone() : depoisDe;
+                var resultado = await servico.ImportarLoteAsync(loja, registros, total);
+                if (resultado == -2)
+                    return false;
+                if (resultado < 0)
                     throw new InvalidOperationException("a conta trocou durante a importação");
             }
             if (pagina["fim"]?.GetValueKind() == JsonValueKind.True || registros.Count == 0)
-                return;
+                return true;
         }
     }
 

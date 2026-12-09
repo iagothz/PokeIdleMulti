@@ -9,15 +9,39 @@ public static class ImportacaoExtensao
 
     public static readonly IReadOnlyList<string> Lojas = ["sessoes", "logs", "meta", "anunciosMercado", "vendasMercado"];
 
-    public static int TamanhoPagina(string loja) => loja == "sessoes" ? 50 : 500;
+    public const int MaxBytesPorPagina = 4_000_000;
+
+    public static int TamanhoPagina(string loja) => loja == "sessoes" ? 20 : 500;
 
     public const string ScriptExiste = """
         (async () => {
-          if (!indexedDB.databases) return false;
-          const bancos = await indexedDB.databases();
-          return bancos.some(b => b.name === "pokeidle-helper");
+          const existe = indexedDB.databases ? (await indexedDB.databases()).some(b => b.name === "pokeidle-helper") : false;
+          return JSON.stringify({ origem: location.origin, existe });
         })()
         """;
+
+    public static bool LerExistencia(JsonNode? resposta, IReadOnlyCollection<string> origensDoJogo)
+    {
+        if (resposta is not JsonValue texto || texto.GetValueKind() != System.Text.Json.JsonValueKind.String)
+            throw new InvalidOperationException("resposta fora do formato");
+        JsonNode? lido;
+        try
+        {
+            lido = JsonNode.Parse(texto.GetValue<string>());
+        }
+        catch (System.Text.Json.JsonException erro)
+        {
+            throw new InvalidOperationException("resposta fora do formato", erro);
+        }
+        if (lido is not JsonObject o || o["origem"] is not JsonValue origem || !origem.TryGetValue<string>(out var nome) || !origensDoJogo.Contains(nome))
+            throw new InvalidOperationException("a página aberta não é a do jogo");
+        return o["existe"]?.GetValueKind() switch
+        {
+            System.Text.Json.JsonValueKind.True => true,
+            System.Text.Json.JsonValueKind.False => false,
+            _ => throw new InvalidOperationException("resposta fora do formato"),
+        };
+    }
 
     public static string ScriptPagina(string loja, JsonNode? depoisDe, int limite)
     {
@@ -36,12 +60,20 @@ public static class ImportacaoExtensao
               });
               try {
                 const loja = {{lojaJs}};
-                if (!db.objectStoreNames.contains(loja)) return JSON.stringify({ registros: [], fim: true });
+                if (!db.objectStoreNames.contains(loja)) return JSON.stringify({ registros: [], fim: true, total: 0 });
                 const st = db.transaction(loja, "readonly").objectStore(loja);
                 const faixa = {{faixa}};
                 const pedir = r => new Promise((ok, falha) => { r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });
-                const [chaves, valores] = await Promise.all([pedir(st.getAllKeys(faixa, {{limite}})), pedir(st.getAll(faixa, {{limite}}))]);
-                return JSON.stringify({ registros: chaves.map((c, i) => ({ chave: c, valor: valores[i] === undefined ? null : valores[i] })), fim: chaves.length < {{limite}} });
+                const [chaves, valores, total] = await Promise.all([pedir(st.getAllKeys(faixa, {{limite}})), pedir(st.getAll(faixa, {{limite}})), pedir(st.count())]);
+                const registros = [];
+                let bytes = 0;
+                for (let i = 0; i < chaves.length; i++) {
+                  const r = { chave: chaves[i], valor: valores[i] === undefined ? null : valores[i] };
+                  bytes += JSON.stringify(r).length;
+                  if (registros.length > 0 && bytes > {{MaxBytesPorPagina}}) break;
+                  registros.push(r);
+                }
+                return JSON.stringify({ registros, fim: registros.length === chaves.length && chaves.length < {{limite}}, total });
               } finally {
                 db.close();
               }

@@ -53,7 +53,7 @@ public sealed partial class AplicacaoConta
         catch (Exception erro) when (erro is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
         {
             _mensagemBackup = $"Não foi possível gravar o backup: {erro.Message}";
-            _log.Error("Falha ao gravar o backup", null, erro);
+            _log.Error("Falha ao gravar o backup", new Dictionary<string, object?> { ["tipo"] = erro.GetType().Name, ["hresult"] = erro.HResult });
             return new ResultadoBackup(false, [], erro.Message);
         }
     }

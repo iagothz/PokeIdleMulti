@@ -6,6 +6,7 @@ using PokeIdleDeck.Painel.Importacao;
 using PokeIdleDeck.Painel.Persistencia;
 using PokeIdleDeck.Painel.Registro;
 using ArquivoBackup = PokeIdleDeck.Painel.Dominio.Backup;
+using SessaoJogo = PokeIdleDeck.Painel.Dominio.Sessao.Sessao;
 
 namespace PokeIdleDeck.Painel.Conta;
 
@@ -15,7 +16,10 @@ public sealed partial class AplicacaoConta
 {
     public const string ChaveImportacao = "painel.importacaoExtensao";
     private readonly Dictionary<string, HashSet<string>> _chavesImportadas = new();
+    private readonly Dictionary<string, int> _lidosImportacao = new();
+    private readonly Dictionary<string, int> _totaisImportacao = new();
     private int _invalidosImportacao;
+    private int _sobrepostasImportacao;
     private string? _mensagemImportacao;
     private string? _nickImportacao;
     private EstadoImportacaoExtensao? _importacaoGravada;
@@ -36,34 +40,66 @@ public sealed partial class AplicacaoConta
         _chavesImportadas.Clear();
         foreach (var loja in ImportacaoExtensao.Lojas)
             _chavesImportadas[loja] = new HashSet<string>(StringComparer.Ordinal);
+        _lidosImportacao.Clear();
+        _totaisImportacao.Clear();
         _invalidosImportacao = 0;
+        _sobrepostasImportacao = 0;
         _nickImportacao = _repositorio?.Banco.Nick;
         _mensagemImportacao = "Importando os dados da extensão…";
         _log.Info("Importação da extensão iniciada");
     }
 
-    public int ImportarLote(string loja, JsonArray registros)
+    public int ImportarLote(string loja, JsonArray registros, int? totalDaLoja = null)
     {
         if (_repositorio is null || _repositorio.Banco.Nick != _nickImportacao || !_chavesImportadas.TryGetValue(loja, out var chaves))
             return -1;
+        if (totalDaLoja is int total)
+            _totaisImportacao[loja] = Math.Max(total, _totaisImportacao.GetValueOrDefault(loja));
         var banco = _repositorio.Banco;
         var validos = 0;
-        banco.EmTransacao(() =>
+        var invalidos = 0;
+        var sobrepostas = 0;
+        var novas = new List<string>();
+        try
         {
-            foreach (var r in registros)
+            banco.EmTransacao(() =>
             {
-                if (ChaveDe(r?["chave"]) is not { } chave || !ImportarRegistro(banco, loja, chave, r!["valor"]))
+                foreach (var r in registros)
                 {
-                    _invalidosImportacao++;
-                    continue;
+                    var resultado = ChaveDe(r?["chave"]) is { } chave ? ImportarRegistro(banco, loja, chave, r!["valor"], chaves) : ResultadoRegistro.Invalido;
+                    if (resultado == ResultadoRegistro.Invalido)
+                        invalidos++;
+                    else if (resultado == ResultadoRegistro.Sobreposto)
+                        sobrepostas++;
+                    else
+                    {
+                        novas.Add(ChaveDe(r!["chave"])!);
+                        validos++;
+                    }
                 }
-                chaves.Add(chave);
-                validos++;
-            }
-            return validos;
-        });
+                return validos;
+            });
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException erro)
+        {
+            _log.Error("O banco da conta recusou um lote da importação", new Dictionary<string, object?> { ["loja"] = loja, ["tipo"] = erro.GetType().Name, ["codigo"] = erro.SqliteErrorCode });
+            FalharImportacao("o banco da conta recusou a gravação");
+            Invalidar();
+            return -2;
+        }
+        chaves.UnionWith(novas);
+        _invalidosImportacao += invalidos;
+        _sobrepostasImportacao += sobrepostas;
+        _lidosImportacao[loja] = _lidosImportacao.GetValueOrDefault(loja) + registros.Count;
         Invalidar();
         return validos;
+    }
+
+    private enum ResultadoRegistro
+    {
+        Importado,
+        Sobreposto,
+        Invalido,
     }
 
     public bool ConcluirImportacao()
@@ -71,6 +107,15 @@ public sealed partial class AplicacaoConta
         if (_repositorio is null || _repositorio.Banco.Nick != _nickImportacao)
             return false;
         var banco = _repositorio.Banco;
+        foreach (var (loja, total) in _totaisImportacao)
+        {
+            var lidos = _lidosImportacao.GetValueOrDefault(loja);
+            if (loja == "logs" || lidos >= total)
+                continue;
+            _mensagemImportacao = $"A importação não conferiu: foram lidos {Apresentacao.Formatar.Numero(lidos)} de {Apresentacao.Formatar.Numero(total)} registros de {loja}. Ela será tentada de novo.";
+            _log.Error("Importação da extensão leu menos registros que a extensão tinha", new Dictionary<string, object?> { ["loja"] = loja, ["lidos"] = lidos, ["total"] = total });
+            return false;
+        }
         var faltando = _chavesImportadas.Sum(par => par.Value.Count(c => !Existe(banco, par.Key, c)));
         if (faltando > 0)
         {
@@ -84,6 +129,7 @@ public sealed partial class AplicacaoConta
             ["em"] = _agora(),
             ["contagens"] = new JsonObject(contagens.Select(c => KeyValuePair.Create(c.Key, (JsonNode?)c.Value))),
             ["invalidos"] = _invalidosImportacao,
+            ["sobrepostas"] = _sobrepostasImportacao,
         };
         try
         {
@@ -115,17 +161,31 @@ public sealed partial class AplicacaoConta
         _ => null,
     };
 
-    private bool ImportarRegistro(BancoConta banco, string loja, string chave, JsonNode? valor)
+    private ResultadoRegistro ImportarRegistro(BancoConta banco, string loja, string chave, JsonNode? valor, HashSet<string> importadas) =>
+        loja == "sessoes" ? ImportarSessao(chave, valor, importadas)
+        : ImportarLinha(banco, loja, chave, valor) ? ResultadoRegistro.Importado : ResultadoRegistro.Invalido;
+
+    private ResultadoRegistro ImportarSessao(string chave, JsonNode? valor, HashSet<string> importadas)
+    {
+        var leitura = ArquivoBackup.Ler(new JsonArray(valor?.DeepClone()));
+        if (leitura.Sessoes is not [var s] || s.Id != chave)
+            return ResultadoRegistro.Invalido;
+        if (!_sessoes.ContainsKey(s.Id) && _sessoes.Values.Any(n => !importadas.Contains(n.Id) && Sobrepoe(n, s)))
+            return ResultadoRegistro.Sobreposto;
+        ArquivoBackup.Mesclar(_sessoes, [s]);
+        _repositorio!.Salvar(_sessoes[s.Id]);
+        return ResultadoRegistro.Importado;
+    }
+
+    private static bool Sobrepoe(SessaoJogo a, SessaoJogo b) =>
+        a.HuntSlug == b.HuntSlug && a.Inicio < FimDe(b) && b.Inicio < FimDe(a);
+
+    private static long FimDe(SessaoJogo s) => s.Fim > s.Inicio ? s.Fim : s.Inicio + Math.Max(1, s.MsAtivo);
+
+    private static bool ImportarLinha(BancoConta banco, string loja, string chave, JsonNode? valor)
     {
         switch (loja)
         {
-            case "sessoes":
-                var leitura = ArquivoBackup.Ler(new JsonArray(valor?.DeepClone()));
-                if (leitura.Sessoes is not [var s] || s.Id != chave)
-                    return false;
-                ArquivoBackup.Mesclar(_sessoes, [s]);
-                _repositorio!.Salvar(_sessoes[s.Id]);
-                return true;
             case "logs":
                 if (valor is not JsonObject log || !long.TryParse(chave, out var id))
                     return false;
@@ -205,7 +265,13 @@ public sealed partial class AplicacaoConta
                 return null;
             var contagens = (o["contagens"] as JsonObject)?.ToDictionary(c => c.Key, c => (int)(Numero(c.Value) ?? 0)) ?? new Dictionary<string, int>();
             var invalidos = (int)(Numero(o["invalidos"]) ?? 0);
-            var mensagem = invalidos > 0 ? $"{Apresentacao.Formatar.Numero(invalidos)} registros ilegíveis ignorados." : null;
+            var sobrepostas = (int)(Numero(o["sobrepostas"]) ?? 0);
+            var partes = new List<string>();
+            if (invalidos > 0)
+                partes.Add($"{Apresentacao.Formatar.Numero(invalidos)} registros ilegíveis ignorados.");
+            if (sobrepostas > 0)
+                partes.Add($"{Apresentacao.Formatar.Numero(sobrepostas)} sessões da extensão sobrepostas às do Deck ignoradas.");
+            var mensagem = partes.Count > 0 ? string.Join(" ", partes) : null;
             return new EstadoImportacaoExtensao(true, Numero(o["em"]), contagens, invalidos, mensagem);
         }
         catch (Exception erro) when (erro is JsonException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)

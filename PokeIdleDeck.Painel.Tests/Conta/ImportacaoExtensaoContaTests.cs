@@ -111,7 +111,10 @@ public sealed class ImportacaoExtensaoContaTests : IDisposable
     private void ImportarTudo(AplicacaoConta app)
     {
         app.IniciarImportacao();
-        app.ImportarLote("sessoes", Sessoes(Nova("a", 500), Nova("b", 200), Nova("c", 700)));
+        var c = Nova("c", 700);
+        c.Inicio = 5_000_000;
+        c.Fim = 5_000_700;
+        app.ImportarLote("sessoes", Sessoes(Nova("a", 500), Nova("b", 200), c), 3);
         app.ImportarLote("logs", new JsonArray(Registro(1, new JsonObject { ["id"] = 1, ["segmento"] = 3, ["nivel"] = "info", ["msg"] = "x" })));
         app.ImportarLote("meta", new JsonArray(Registro("pokeidleHelper.mercado", new JsonObject { ["margemMinimaPct"] = 99 }), Registro("ultimoCatalogo", 42)));
         app.ImportarLote("anunciosMercado", new JsonArray(Registro("A1", Anuncio("A1"))));
@@ -185,5 +188,70 @@ public sealed class ImportacaoExtensaoContaTests : IDisposable
         Assert.Contains("const faixa = null", ImportacaoExtensao.ScriptPagina("meta", null, 10));
         Assert.Throws<ArgumentException>(() => ImportacaoExtensao.ScriptPagina("outra", null, 10));
         Assert.Equal(["sessoes", "logs", "meta", "anunciosMercado", "vendasMercado"], ImportacaoExtensao.Lojas);
+    }
+
+    [Fact]
+    public void Sessao_da_extensao_sobreposta_a_uma_nativa_nao_duplica()
+    {
+        var nativa = Nova("bellsprout-1000", 600_000);
+        nativa.Inicio = 1_000;
+        nativa.Fim = 700_000;
+        var app = Criar(nativa);
+        var daExtensao = Nova("bellsprout-2000", 590_000);
+        daExtensao.Inicio = 2_000;
+        daExtensao.Fim = 650_000;
+        var anterior = Nova("bellsprout-antiga", 100);
+        anterior.Inicio = 800_000;
+        anterior.Fim = 900_000;
+        app.IniciarImportacao();
+        app.ImportarLote("sessoes", Sessoes(daExtensao, anterior), 2);
+        Assert.True(app.ConcluirImportacao());
+        Assert.Equal(["bellsprout-1000", "bellsprout-antiga"], _repo.Listar().Select(s => s.Id).Order());
+        Assert.Contains("sobreposta", app.Importacao.Mensagem);
+    }
+
+    [Fact]
+    public void Menos_registros_lidos_que_o_total_da_loja_nao_marca()
+    {
+        var app = Criar();
+        app.IniciarImportacao();
+        app.ImportarLote("sessoes", Sessoes(Nova("a", 1)), 3);
+        Assert.False(app.ConcluirImportacao());
+        Assert.False(app.Importacao.Feita);
+        Assert.Contains("1 de 3", app.Importacao.Mensagem);
+    }
+
+    [Fact]
+    public void Existencia_so_e_ausencia_definitiva_na_origem_do_jogo()
+    {
+        string[] origens = ["https://pokeidle.io"];
+        JsonNode Resposta(string origem, bool existe) => JsonValue.Create(new JsonObject { ["origem"] = origem, ["existe"] = existe }.ToJsonString());
+        Assert.True(ImportacaoExtensao.LerExistencia(Resposta("https://pokeidle.io", true), origens));
+        Assert.False(ImportacaoExtensao.LerExistencia(Resposta("https://pokeidle.io", false), origens));
+        Assert.Throws<InvalidOperationException>(() => ImportacaoExtensao.LerExistencia(Resposta("https://accounts.google.com", false), origens));
+        Assert.Throws<InvalidOperationException>(() => ImportacaoExtensao.LerExistencia(null, origens));
+        Assert.Throws<InvalidOperationException>(() => ImportacaoExtensao.LerExistencia(JsonValue.Create(true), origens));
+        Assert.Contains("location.origin", ImportacaoExtensao.ScriptExiste);
+    }
+
+    [Fact]
+    public void Pagina_conta_a_loja_e_corta_por_tamanho()
+    {
+        var s = ImportacaoExtensao.ScriptPagina("sessoes", null, 20);
+        Assert.Contains("st.count()", s);
+        Assert.Contains(ImportacaoExtensao.MaxBytesPorPagina.ToString(System.Globalization.CultureInfo.InvariantCulture), s);
+        Assert.True(ImportacaoExtensao.TamanhoPagina("sessoes") <= 20);
+    }
+
+    [Fact]
+    public void Erro_do_banco_num_lote_vira_falha_sem_excecao()
+    {
+        var app = Criar();
+        app.IniciarImportacao();
+        _banco.Executar("DROP TABLE logs;");
+        var log = new JsonObject { ["segmento"] = 1, ["texto"] = "x" };
+        Assert.Equal(-2, app.ImportarLote("logs", new JsonArray(Registro(1, log)), 1));
+        Assert.Contains("banco da conta", app.Importacao.Mensagem);
+        Assert.False(app.Importacao.Feita);
     }
 }
