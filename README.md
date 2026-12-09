@@ -255,13 +255,23 @@ página; o deck percebe quando o voto entra. A barra de baixo diz quais contas p
 ### ▤ Painel nativo (em construção)
 
 O painel da direita vai substituir a extensão pokeidle-helper: tudo o que ela faz passa a ser do próprio deck.
-Esta primeira fase entrega a base:
+Já estão prontos a base e a sessão de caça:
 
 - **Barra lateral:** a barra de botões fica à esquerda, e o **▤ Painel** mostra ou esconde o painel.
 - **Painel da direita:** uma conta por vez, escolhida no seletor do topo. Embaixo dele, a linha de status
-  ("● conectado · nick · hunt · Nv"). As abas (Sessão, Hunts, Top Catch, Progresso, Time, Economia, Drops,
+  ("● conectado · nick · hunt · Nv"). As outras abas (Hunts, Top Catch, Progresso, Time, Economia, Drops,
   Bestiário, Histórico, Automação, Mercado, Opções) ainda estão vazias e ganham conteúdo nas próximas fases.
   A largura se ajusta arrastando a divisória, e a largura, a conta e a aba ficam salvas no `deck.json`.
+- **Faixa de resumo:** logo abaixo do status, XP/h, Lucro/h, Autonomia e a Meta do treinador (nível-alvo e
+  tempo até ele). Com menos de 2 min ativos, XP/h e Lucro/h mostram "medindo…". Clicar na faixa abre a Sessão.
+- **Aba Sessão:** mede a caça da conta como a extensão: hunt, tempo ativo e abates; dia sazonal, bike e XP Share;
+  alertas de tipo, de dano recebido e a dica de outro pokémon do time; o placar com Lucro/h, XP/h, Autonomia e a
+  Meta do treinador, com o nível-alvo editável. Em "Detalhes da sessão" ficam a grade de métricas, onde vai o
+  tempo, o próximo nível, os consumíveis, a autonomia e os drops. As sessões são gravadas no banco da conta,
+  no mesmo formato da extensão, com checkpoint a cada 30 s, ao trocar de hunt, ao ir ao centro, ao trocar de
+  conta e ao fechar o deck. Recarregar a página na mesma hunt continua a mesma sessão.
+- **Fica para a fase 3:** o "Melhor hunt" e o "caçando X" do Top Catch na faixa, a comparação com as outras
+  hunts nas notas, a dica do dia sazonal e a sugestão de pokémon pela simulação de combate.
 - **Leitura do jogo:** o `painel.js` lê as mensagens que o jogo recebe, sem mudar nada no que o jogo ou as
   extensões veem, e manda para o deck só o que o painel usa, já sem token, e-mail e outros dados sensíveis.
 - **Banco por conta:** cada nick ganha um banco SQLite em `%LOCALAPPDATA%\PokeIdleMulti\painel\conta-<nick>.db`,
@@ -340,7 +350,8 @@ abre no monitor principal. Apague a pasta `selftest` antes de cada rodada.
 |---|---|
 | `DeckForm.cs` | A janela, a barra lateral e a de baixo, os layouts, lives, voto e o autoteste |
 | `DeckForm.Painel.cs`, `PainelLateral.cs`, `Painel.cs`, `painel.js` | O painel da direita: a ligação com cada conta, o controle e o script que lê as mensagens do jogo |
-| `..\PokeIdleDeck.Painel` | A biblioteca do painel nativo (protocolo, estado do jogo, catálogos, banco por conta e log), sem WinForms |
+| `Painel\` | Os controles do painel: a faixa de resumo (`FaixaResumo`), a aba Sessão (`AbaSessao`) e as cores das notas |
+| `..\PokeIdleDeck.Painel` | A biblioteca do painel nativo (protocolo, estado do jogo, catálogos, banco por conta, log, sessão de caça, análises e textos), sem WinForms |
 | `..\PokeIdleDeck.Painel.Tests` | Os testes da biblioteca (xUnit) |
 | `AccountPane.cs` | Uma conta: o cabeçalho e a página do jogo |
 | `DeckConfig.cs` | O `deck.json` |

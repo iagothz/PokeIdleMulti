@@ -1,0 +1,924 @@
+{
+  "salvas": [
+    {
+      "id": "bellsprout-1795730000000",
+      "schemaVersion": 5,
+      "huntSlug": "bellsprout",
+      "huntNome": "Bellsprout",
+      "inicio": 1795730000000,
+      "fim": 1795730235000,
+      "msAtivo": 103000,
+      "xpTreinador": 24,
+      "xpPokemon": 24,
+      "gold": 123,
+      "abates": 3,
+      "capturas": 2,
+      "shiniesVistos": 1,
+      "shinies": 1,
+      "bolas": {
+        "1": 1,
+        "2": 1
+      },
+      "pocoes": {
+        "11": 1
+      },
+      "revives": {
+        "12": 1
+      },
+      "tokens": {
+        "70000": 1,
+        "70011": 3
+      },
+      "drops": {
+        "70000": {
+          "qtd": 1,
+          "nome": "Bronze Boss Token"
+        },
+        "nome:Seed": {
+          "qtd": 2,
+          "nome": "Seed"
+        }
+      },
+      "spawns": {
+        "69": 2,
+        "70": 1
+      },
+      "golpesRecebidos": 1,
+      "golpesSuperEfetivos": 1,
+      "danoRecebido": 120,
+      "desmaios": 2,
+      "xpPerdido": 150,
+      "fugas": 1,
+      "vendasAuto": 1500,
+      "golpesDados": 1,
+      "danoCausado": 622,
+      "fases": {
+        "lutaMs": 0,
+        "deslocamentoMs": 2000,
+        "esperaMs": 38000,
+        "ondas": 3
+      },
+      "trechos": [
+        {
+          "inicio": 1795730000000,
+          "fim": 1795730006000,
+          "pokemonId": "9",
+          "level": 207,
+          "tipoSazonal": "FIRE",
+          "msAtivo": 5000,
+          "abates": 2,
+          "golpesDados": 1,
+          "danoCausado": 622,
+          "xpPokemon": 16,
+          "gold": 82,
+          "desmaios": 0,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 2000,
+            "esperaMs": 3000,
+            "ondas": 2
+          }
+        },
+        {
+          "inicio": 1795730006000,
+          "fim": 1795730235000,
+          "pokemonId": "9",
+          "level": 208,
+          "tipoSazonal": "FIRE",
+          "msAtivo": 98000,
+          "abates": 1,
+          "golpesDados": 0,
+          "danoCausado": 0,
+          "xpPokemon": 8,
+          "gold": 41,
+          "desmaios": 2,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 0,
+            "esperaMs": 35000,
+            "ondas": 1
+          }
+        }
+      ],
+      "abatesDetalhe": [
+        {
+          "t": 1795730003000,
+          "lv": 207,
+          "g": 1,
+          "d": 622,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        },
+        {
+          "t": 1795730006000,
+          "lv": 207,
+          "g": 0,
+          "d": 0,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        },
+        {
+          "t": 1795730200000,
+          "lv": 208,
+          "g": 0,
+          "d": 0,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        }
+      ],
+      "consumo": [
+        {
+          "t": 1795730009000,
+          "k": "pocao",
+          "id": 11
+        },
+        {
+          "t": 1795730009000,
+          "k": "desmaio"
+        },
+        {
+          "t": 1795730009000,
+          "k": "revive",
+          "id": 12
+        },
+        {
+          "t": 1795730009000,
+          "k": "bola",
+          "id": 1
+        },
+        {
+          "t": 1795730009000,
+          "k": "captura",
+          "sp": 69
+        },
+        {
+          "t": 1795730230000,
+          "k": "bola",
+          "id": 2
+        },
+        {
+          "t": 1795730235000,
+          "k": "desmaio"
+        },
+        {
+          "t": 1795730235000,
+          "k": "captura",
+          "shiny": true,
+          "sp": 69,
+          "lv": 5,
+          "q": 70,
+          "v": 1500
+        }
+      ],
+      "aberta": true,
+      "sazonal": {
+        "tipo": "FIRE",
+        "escudo": true
+      },
+      "bicicleta": "rara",
+      "bonus": {
+        "xpTreinador": 0.5,
+        "xpPokemon": 0.25,
+        "lootPct": 10,
+        "ativos": [
+          "vip",
+          "guild"
+        ]
+      },
+      "pokemon": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 207,
+        "levelFinal": 208
+      },
+      "ficha": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 207,
+        "ivs": {
+          "atk": 31,
+          "hp": 20
+        },
+        "quality": 88.5,
+        "stats": {
+          "atk": 900
+        },
+        "maxHp": 5000,
+        "tmElemental": "FIRE",
+        "tmFisico": false
+      }
+    },
+    {
+      "id": "bellsprout-1795730000000",
+      "schemaVersion": 5,
+      "huntSlug": "bellsprout",
+      "huntNome": "Bellsprout",
+      "inicio": 1795730000000,
+      "fim": 1795730235000,
+      "msAtivo": 103000,
+      "xpTreinador": 24,
+      "xpPokemon": 24,
+      "gold": 123,
+      "abates": 3,
+      "capturas": 2,
+      "shiniesVistos": 1,
+      "shinies": 1,
+      "bolas": {
+        "1": 1,
+        "2": 1
+      },
+      "pocoes": {
+        "11": 1
+      },
+      "revives": {
+        "12": 1
+      },
+      "tokens": {
+        "70000": 1,
+        "70011": 3
+      },
+      "drops": {
+        "70000": {
+          "qtd": 1,
+          "nome": "Bronze Boss Token"
+        },
+        "nome:Seed": {
+          "qtd": 2,
+          "nome": "Seed"
+        }
+      },
+      "spawns": {
+        "69": 2,
+        "70": 1
+      },
+      "golpesRecebidos": 1,
+      "golpesSuperEfetivos": 1,
+      "danoRecebido": 120,
+      "desmaios": 2,
+      "xpPerdido": 150,
+      "fugas": 1,
+      "vendasAuto": 1500,
+      "golpesDados": 1,
+      "danoCausado": 622,
+      "fases": {
+        "lutaMs": 0,
+        "deslocamentoMs": 2000,
+        "esperaMs": 38000,
+        "ondas": 3
+      },
+      "trechos": [
+        {
+          "inicio": 1795730000000,
+          "fim": 1795730006000,
+          "pokemonId": "9",
+          "level": 207,
+          "tipoSazonal": "FIRE",
+          "msAtivo": 5000,
+          "abates": 2,
+          "golpesDados": 1,
+          "danoCausado": 622,
+          "xpPokemon": 16,
+          "gold": 82,
+          "desmaios": 0,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 2000,
+            "esperaMs": 3000,
+            "ondas": 2
+          }
+        },
+        {
+          "inicio": 1795730006000,
+          "fim": 1795730235000,
+          "pokemonId": "9",
+          "level": 208,
+          "tipoSazonal": "FIRE",
+          "msAtivo": 98000,
+          "abates": 1,
+          "golpesDados": 0,
+          "danoCausado": 0,
+          "xpPokemon": 8,
+          "gold": 41,
+          "desmaios": 2,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 0,
+            "esperaMs": 35000,
+            "ondas": 1
+          }
+        }
+      ],
+      "abatesDetalhe": [
+        {
+          "t": 1795730003000,
+          "lv": 207,
+          "g": 1,
+          "d": 622,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        },
+        {
+          "t": 1795730006000,
+          "lv": 207,
+          "g": 0,
+          "d": 0,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        },
+        {
+          "t": 1795730200000,
+          "lv": 208,
+          "g": 0,
+          "d": 0,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        }
+      ],
+      "consumo": [
+        {
+          "t": 1795730009000,
+          "k": "pocao",
+          "id": 11
+        },
+        {
+          "t": 1795730009000,
+          "k": "desmaio"
+        },
+        {
+          "t": 1795730009000,
+          "k": "revive",
+          "id": 12
+        },
+        {
+          "t": 1795730009000,
+          "k": "bola",
+          "id": 1
+        },
+        {
+          "t": 1795730009000,
+          "k": "captura",
+          "sp": 69
+        },
+        {
+          "t": 1795730230000,
+          "k": "bola",
+          "id": 2
+        },
+        {
+          "t": 1795730235000,
+          "k": "desmaio"
+        },
+        {
+          "t": 1795730235000,
+          "k": "captura",
+          "shiny": true,
+          "sp": 69,
+          "lv": 5,
+          "q": 70,
+          "v": 1500
+        }
+      ],
+      "aberta": false,
+      "sazonal": {
+        "tipo": "FIRE",
+        "escudo": true
+      },
+      "bicicleta": "rara",
+      "bonus": {
+        "xpTreinador": 0.5,
+        "xpPokemon": 0.25,
+        "lootPct": 10,
+        "ativos": [
+          "vip",
+          "guild"
+        ]
+      },
+      "pokemon": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 207,
+        "levelFinal": 208
+      },
+      "ficha": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 207,
+        "ivs": {
+          "atk": 31,
+          "hp": 20
+        },
+        "quality": 88.5,
+        "stats": {
+          "atk": 900
+        },
+        "maxHp": 5000,
+        "tmElemental": "FIRE",
+        "tmFisico": false
+      }
+    },
+    {
+      "id": "bellsprout-1795730235000",
+      "schemaVersion": 5,
+      "huntSlug": "bellsprout",
+      "huntNome": "Bellsprout",
+      "inicio": 1795730235000,
+      "fim": 1795730240000,
+      "msAtivo": 0,
+      "xpTreinador": 10.5,
+      "xpPokemon": 10.5,
+      "gold": 7,
+      "abates": 1,
+      "capturas": 0,
+      "shiniesVistos": 0,
+      "shinies": 0,
+      "bolas": {},
+      "pocoes": {},
+      "revives": {},
+      "tokens": {},
+      "drops": {
+        "70000": {
+          "qtd": 2
+        },
+        "nome:Seed": {
+          "qtd": 1,
+          "nome": "Seed"
+        }
+      },
+      "spawns": {},
+      "golpesRecebidos": 0,
+      "golpesSuperEfetivos": 0,
+      "danoRecebido": 0,
+      "desmaios": 0,
+      "xpPerdido": 0,
+      "fugas": 0,
+      "vendasAuto": 0,
+      "golpesDados": 1,
+      "danoCausado": 500,
+      "fases": {
+        "lutaMs": 0,
+        "deslocamentoMs": 0,
+        "esperaMs": 0,
+        "ondas": 0
+      },
+      "trechos": [
+        {
+          "inicio": 1795730235000,
+          "fim": 1795730240000,
+          "pokemonId": "9",
+          "level": 208,
+          "tipoSazonal": "FIRE",
+          "msAtivo": 0,
+          "abates": 1,
+          "golpesDados": 1,
+          "danoCausado": 500,
+          "xpPokemon": 10.5,
+          "gold": 7,
+          "desmaios": 0,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 0,
+            "esperaMs": 0,
+            "ondas": 0
+          }
+        }
+      ],
+      "abatesDetalhe": [
+        {
+          "t": 1795730240000,
+          "lv": 208,
+          "g": 1,
+          "d": 500,
+          "l": 0,
+          "xp": 10.5,
+          "o": 7
+        }
+      ],
+      "consumo": [],
+      "aberta": false,
+      "sazonal": {
+        "tipo": "FIRE",
+        "escudo": true
+      },
+      "bicicleta": "rara",
+      "bonus": {
+        "xpTreinador": 0.75,
+        "xpPokemon": 0.25,
+        "lootPct": 10,
+        "ativos": [
+          "vip",
+          "guild",
+          "evento"
+        ]
+      },
+      "pokemon": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 208
+      }
+    },
+    {
+      "id": "bellsprout-1795730240000",
+      "schemaVersion": 5,
+      "huntSlug": "bellsprout",
+      "huntNome": "Bellsprout",
+      "inicio": 1795730240000,
+      "fim": 1795730310000,
+      "msAtivo": 0,
+      "xpTreinador": 0,
+      "xpPokemon": 0,
+      "gold": 0,
+      "abates": 0,
+      "capturas": 0,
+      "shiniesVistos": 0,
+      "shinies": 0,
+      "bolas": {
+        "3": 1
+      },
+      "pocoes": {},
+      "revives": {},
+      "tokens": {},
+      "drops": {},
+      "spawns": {
+        "69": 1
+      },
+      "golpesRecebidos": 0,
+      "golpesSuperEfetivos": 0,
+      "danoRecebido": 0,
+      "desmaios": 0,
+      "xpPerdido": 0,
+      "fugas": 0,
+      "vendasAuto": 0,
+      "golpesDados": 0,
+      "danoCausado": 0,
+      "fases": {
+        "lutaMs": 0,
+        "deslocamentoMs": 60000,
+        "esperaMs": 0,
+        "ondas": 1
+      },
+      "trechos": [
+        {
+          "inicio": 1795730240000,
+          "fim": 1795730250000,
+          "pokemonId": "9",
+          "level": 208,
+          "tipoSazonal": null,
+          "msAtivo": 0,
+          "abates": 0,
+          "golpesDados": 0,
+          "danoCausado": 0,
+          "xpPokemon": 0,
+          "gold": 0,
+          "desmaios": 0,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 60000,
+            "esperaMs": 0,
+            "ondas": 1
+          }
+        }
+      ],
+      "abatesDetalhe": [],
+      "consumo": [
+        {
+          "t": 1795730250000,
+          "k": "bola",
+          "id": 3
+        }
+      ],
+      "aberta": false,
+      "sazonal": {
+        "tipo": null,
+        "escudo": false
+      },
+      "bicicleta": "rara",
+      "bonus": {
+        "xpTreinador": 0.75,
+        "xpPokemon": 0.25,
+        "lootPct": 10,
+        "ativos": [
+          "vip",
+          "guild",
+          "evento"
+        ]
+      },
+      "pokemon": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 208
+      }
+    }
+  ],
+  "aoVivo": [
+    {
+      "id": "bellsprout-1795730000000",
+      "schemaVersion": 5,
+      "huntSlug": "bellsprout",
+      "huntNome": "Bellsprout",
+      "inicio": 1795730000000,
+      "fim": 1795730235000,
+      "msAtivo": 104500,
+      "xpTreinador": 24,
+      "xpPokemon": 24,
+      "gold": 123,
+      "abates": 3,
+      "capturas": 2,
+      "shiniesVistos": 1,
+      "shinies": 1,
+      "bolas": {
+        "1": 1,
+        "2": 1
+      },
+      "pocoes": {
+        "11": 1
+      },
+      "revives": {
+        "12": 1
+      },
+      "tokens": {
+        "70000": 1,
+        "70011": 3
+      },
+      "drops": {
+        "70000": {
+          "qtd": 1,
+          "nome": "Bronze Boss Token"
+        },
+        "nome:Seed": {
+          "qtd": 2,
+          "nome": "Seed"
+        }
+      },
+      "spawns": {
+        "69": 2,
+        "70": 1
+      },
+      "golpesRecebidos": 1,
+      "golpesSuperEfetivos": 1,
+      "danoRecebido": 120,
+      "desmaios": 2,
+      "xpPerdido": 150,
+      "fugas": 1,
+      "vendasAuto": 1500,
+      "golpesDados": 1,
+      "danoCausado": 622,
+      "fases": {
+        "lutaMs": 0,
+        "deslocamentoMs": 3500,
+        "esperaMs": 38000,
+        "ondas": 3
+      },
+      "trechos": [
+        {
+          "inicio": 1795730000000,
+          "fim": 1795730006000,
+          "pokemonId": "9",
+          "level": 207,
+          "tipoSazonal": "FIRE",
+          "msAtivo": 5000,
+          "abates": 2,
+          "golpesDados": 1,
+          "danoCausado": 622,
+          "xpPokemon": 16,
+          "gold": 82,
+          "desmaios": 0,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 2000,
+            "esperaMs": 3000,
+            "ondas": 2
+          }
+        },
+        {
+          "inicio": 1795730006000,
+          "fim": 1795730236500,
+          "pokemonId": "9",
+          "level": 208,
+          "tipoSazonal": "FIRE",
+          "msAtivo": 99500,
+          "abates": 1,
+          "golpesDados": 0,
+          "danoCausado": 0,
+          "xpPokemon": 8,
+          "gold": 41,
+          "desmaios": 2,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 1500,
+            "esperaMs": 35000,
+            "ondas": 1
+          }
+        }
+      ],
+      "abatesDetalhe": [
+        {
+          "t": 1795730003000,
+          "lv": 207,
+          "g": 1,
+          "d": 622,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        },
+        {
+          "t": 1795730006000,
+          "lv": 207,
+          "g": 0,
+          "d": 0,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        },
+        {
+          "t": 1795730200000,
+          "lv": 208,
+          "g": 0,
+          "d": 0,
+          "l": 0,
+          "xp": 8,
+          "o": 41
+        }
+      ],
+      "consumo": [
+        {
+          "t": 1795730009000,
+          "k": "pocao",
+          "id": 11
+        },
+        {
+          "t": 1795730009000,
+          "k": "desmaio"
+        },
+        {
+          "t": 1795730009000,
+          "k": "revive",
+          "id": 12
+        },
+        {
+          "t": 1795730009000,
+          "k": "bola",
+          "id": 1
+        },
+        {
+          "t": 1795730009000,
+          "k": "captura",
+          "sp": 69
+        },
+        {
+          "t": 1795730230000,
+          "k": "bola",
+          "id": 2
+        },
+        {
+          "t": 1795730235000,
+          "k": "desmaio"
+        },
+        {
+          "t": 1795730235000,
+          "k": "captura",
+          "shiny": true,
+          "sp": 69,
+          "lv": 5,
+          "q": 70,
+          "v": 1500
+        }
+      ],
+      "aberta": true,
+      "sazonal": {
+        "tipo": "FIRE",
+        "escudo": true
+      },
+      "bicicleta": "rara",
+      "bonus": {
+        "xpTreinador": 0.5,
+        "xpPokemon": 0.25,
+        "lootPct": 10,
+        "ativos": [
+          "vip",
+          "guild"
+        ]
+      },
+      "pokemon": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 207,
+        "levelFinal": 208
+      },
+      "ficha": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 207,
+        "ivs": {
+          "atk": 31,
+          "hp": 20
+        },
+        "quality": 88.5,
+        "stats": {
+          "atk": 900
+        },
+        "maxHp": 5000,
+        "tmElemental": "FIRE",
+        "tmFisico": false
+      }
+    },
+    {
+      "id": "bellsprout-1795730240000",
+      "schemaVersion": 5,
+      "huntSlug": "bellsprout",
+      "huntNome": "Bellsprout",
+      "inicio": 1795730240000,
+      "fim": 1795730250000,
+      "msAtivo": 20000,
+      "xpTreinador": 0,
+      "xpPokemon": 0,
+      "gold": 0,
+      "abates": 0,
+      "capturas": 0,
+      "shiniesVistos": 0,
+      "shinies": 0,
+      "bolas": {
+        "3": 1
+      },
+      "pocoes": {},
+      "revives": {},
+      "tokens": {},
+      "drops": {},
+      "spawns": {
+        "69": 1
+      },
+      "golpesRecebidos": 0,
+      "golpesSuperEfetivos": 0,
+      "danoRecebido": 0,
+      "desmaios": 0,
+      "xpPerdido": 0,
+      "fugas": 0,
+      "vendasAuto": 0,
+      "golpesDados": 0,
+      "danoCausado": 0,
+      "fases": {
+        "lutaMs": 0,
+        "deslocamentoMs": 20000,
+        "esperaMs": 0,
+        "ondas": 1
+      },
+      "trechos": [
+        {
+          "inicio": 1795730240000,
+          "fim": 1795730270000,
+          "pokemonId": "9",
+          "level": 208,
+          "tipoSazonal": null,
+          "msAtivo": 20000,
+          "abates": 0,
+          "golpesDados": 0,
+          "danoCausado": 0,
+          "xpPokemon": 0,
+          "gold": 0,
+          "desmaios": 0,
+          "fases": {
+            "lutaMs": 0,
+            "deslocamentoMs": 20000,
+            "esperaMs": 0,
+            "ondas": 1
+          }
+        }
+      ],
+      "abatesDetalhe": [],
+      "consumo": [
+        {
+          "t": 1795730250000,
+          "k": "bola",
+          "id": 3
+        }
+      ],
+      "aberta": true,
+      "sazonal": {
+        "tipo": null,
+        "escudo": false
+      },
+      "bicicleta": "rara",
+      "bonus": {
+        "xpTreinador": 0.75,
+        "xpPokemon": 0.25,
+        "lootPct": 10,
+        "ativos": [
+          "vip",
+          "guild",
+          "evento"
+        ]
+      },
+      "pokemon": {
+        "id": "9",
+        "speciesId": 6,
+        "level": 208
+      }
+    }
+  ],
+  "eventosInvalidos": 1
+}

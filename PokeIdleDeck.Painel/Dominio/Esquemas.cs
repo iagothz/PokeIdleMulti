@@ -96,6 +96,15 @@ public static partial class Esquemas
     public static long? IdPositivo(string chave) =>
         IdTexto().IsMatch(chave) && long.TryParse(chave, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 && n < 1_000_000_000 ? n : null;
 
+    public static long? IdPositivo(double? d) => d is double v && Json.Inteiro(v) && v > 0 && v < 1e9 ? (long)v : null;
+
+    public static long? IdPositivo(IdJogo? id) => id switch
+    {
+        { Numerico: true } n => IdPositivo(double.Parse(n.Texto, CultureInfo.InvariantCulture)),
+        { } t => IdPositivo(t.Texto),
+        null => null,
+    };
+
     public static long? IdPositivo(JsonNode? no) => Json.Tipo(no) switch
     {
         JsonValueKind.String => IdPositivo(no!.GetValue<string>()),

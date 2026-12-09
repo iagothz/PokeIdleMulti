@@ -1,9 +1,11 @@
+using System.Reflection;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
+using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Persistencia;
 using PokeIdleDeck.Painel.Protocolo;
@@ -16,16 +18,20 @@ public sealed class ServicoContaTests : IAsyncDisposable
     private readonly FakeTimeProvider _relogio = new(DateTimeOffset.Parse("2026-12-08T12:00:00Z"));
     private readonly LogMemoria _log = new();
     private readonly ConcurrentQueue<string> _postados = new();
+    private static readonly ConfigPainel Config = ConfigPainel.Padrao with { SessaoMinimaMs = 0 };
     private readonly ServicoConta _servico;
 
     public ServicoContaTests()
     {
-        _servico = new ServicoConta(0, _pasta, _log, json =>
+        _servico = Novo();
+    }
+
+    private ServicoConta Novo(int capacidadeFila = 2000) =>
+        new(0, _pasta, _log, json =>
         {
             _postados.Enqueue(json);
             return Task.CompletedTask;
-        }, _relogio);
-    }
+        }, Config, _relogio, capacidadeFila);
 
     public async ValueTask DisposeAsync()
     {
@@ -223,5 +229,205 @@ public sealed class ServicoContaTests : IAsyncDisposable
         await Esperar(() => _servico.Atual.Gold == 5);
         Assert.Null(_servico.Atual.Nick);
         Assert.False(_servico.Atual.Conectado);
+    }
+
+    private static readonly string Abate = Envelope(JsonNode.Parse("""{"t":"batalha","ev":[{"k":"morte","quem":"selvagem","xp":5,"ouro":10}]}""")!);
+
+    private async Task Abater(ServicoConta servico, int vezes = 1)
+    {
+        for (var i = 0; i < vezes; i++)
+        {
+            _relogio.Advance(TimeSpan.FromSeconds(5));
+            var antes = servico.Atual.Processadas;
+            servico.ReceberDaPagina(Abate);
+            await Esperar(() => servico.Atual.Processadas > antes);
+        }
+    }
+
+    private async Task Tique(ServicoConta servico, Func<Instantaneo, bool> ate)
+    {
+        var sw = Stopwatch.StartNew();
+        while (!ate(servico.Atual))
+        {
+            if (sw.ElapsedMilliseconds > 3000)
+                throw new TimeoutException("tique não chegou");
+            _relogio.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(20);
+        }
+    }
+
+    private List<PokeIdleDeck.Painel.Dominio.Sessao.Sessao> SessoesDe(string nick)
+    {
+        using var banco = BancoConta.Abrir(_pasta, nick);
+        return new RepositorioSessoes(banco, _log).Listar().ToList();
+    }
+
+    [Fact]
+    public async Task Troca_de_nick_com_sessao_aberta_grava_a_sessao_no_banco_antigo()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        await Abater(_servico, 2);
+        _servico.ReceberDaPagina(Welcome("Bia"));
+        await Esperar(() => _servico.Banco?.Nick == "Bia");
+        await Abater(_servico);
+        await _servico.DisposeAsync();
+        var daAna = Assert.Single(SessoesDe("Ana"));
+        Assert.Equal((false, 2), (daAna.Aberta, daAna.Abates));
+        Assert.DoesNotContain(SessoesDe("Bia"), s => s.Id == daAna.Id);
+        Assert.Equal(1, Assert.Single(SessoesDe("Bia")).Abates);
+    }
+
+    [Fact]
+    public async Task Dispose_com_sessao_aberta_faz_checkpoint_e_ela_volta_ao_reabrir()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        await Abater(_servico, 3);
+        await _servico.DisposeAsync();
+        var salva = Assert.Single(SessoesDe("Ana"));
+        Assert.Equal((true, 3), (salva.Aberta, salva.Abates));
+        await using var reaberto = Novo();
+        reaberto.ReceberDaPagina(Welcome("Ana"));
+        await Tique(reaberto, i => i.Modelo?.SessoesSalvas == 1);
+    }
+
+    [Fact]
+    public async Task Recarregar_a_pagina_na_mesma_hunt_continua_a_mesma_sessao()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        await Abater(_servico, 2);
+        _servico.ReiniciarPagina();
+        _relogio.Advance(TimeSpan.FromSeconds(10));
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Atual.Nick == "Ana");
+        await Abater(_servico, 1);
+        await Tique(_servico, i => i.Modelo?.Sessao?.Abates == 3);
+        await _servico.DisposeAsync();
+        Assert.Equal(3, Assert.Single(SessoesDe("Ana")).Abates);
+    }
+
+    [Fact]
+    public async Task Delta_da_pagina_antiga_depois_do_reinicio_nao_encerra_a_sessao()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        await Abater(_servico, 2);
+        _servico.ReiniciarPagina();
+        _servico.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"estado","estado":{"gold":5}}""")!));
+        await Esperar(() => _servico.Atual.Gold == 5);
+        _relogio.Advance(TimeSpan.FromSeconds(10));
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Atual.Nick == "Ana");
+        await Abater(_servico, 1);
+        await Tique(_servico, i => i.Modelo?.Sessao?.Abates == 3);
+        await _servico.DisposeAsync();
+        Assert.Equal(3, Assert.Single(SessoesDe("Ana")).Abates);
+    }
+
+    [Fact]
+    public async Task Laco_ocioso_nao_acumula_esperas_na_fila_de_mensagens()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        for (var i = 0; i < 40; i++)
+        {
+            _relogio.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(10);
+        }
+        Assert.True(EsperasNaFila(_servico) <= 1, $"esperas={EsperasNaFila(_servico)}");
+    }
+
+    private static int EsperasNaFila(ServicoConta servico)
+    {
+        const BindingFlags Privado = BindingFlags.NonPublic | BindingFlags.Instance;
+        var fila = typeof(ServicoConta).GetField("_fila", Privado)!.GetValue(servico)!;
+        var ultima = fila.GetType().GetField("_waitingReadersTail", Privado)!.GetValue(fila);
+        if (ultima is null)
+            return 0;
+        var proxima = ultima.GetType().GetProperty("Next", Privado | BindingFlags.Public)!;
+        var total = 0;
+        var atual = ultima;
+        do
+        {
+            total++;
+            atual = proxima.GetValue(atual);
+        }
+        while (atual is not null && !ReferenceEquals(atual, ultima) && total < 100_000);
+        return total;
+    }
+
+    [Fact]
+    public async Task Checkpoint_a_cada_30s_grava_a_sessao_aberta()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        await Abater(_servico, 2);
+        var repo = new RepositorioSessoes(_servico.Banco!, _log);
+        Assert.Empty(repo.Listar());
+        for (var i = 0; i < 30 && repo.Listar().Count == 0; i++)
+        {
+            _relogio.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(30);
+        }
+        var salva = Assert.Single(repo.Listar());
+        Assert.Equal((true, 2), (salva.Aberta, salva.Abates));
+    }
+
+    [Fact]
+    public async Task Reinicio_nao_se_perde_mesmo_com_a_fila_cheia()
+    {
+        await using var servico = Novo(capacidadeFila: 4);
+        servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => servico.Atual.Nick == "Ana");
+        servico.PausarLaco();
+        servico.ReiniciarPagina();
+        for (var i = 1; i <= 10; i++)
+            servico.ReceberDaPagina(Envelope(new JsonObject { ["t"] = "estado", ["estado"] = new JsonObject { ["gold"] = i } }));
+        servico.SoltarLaco();
+        await Esperar(() => servico.Atual.Gold == 10);
+        Assert.Null(servico.Atual.Nick);
+        Assert.False(servico.Atual.Conectado);
+    }
+
+    [Fact]
+    public async Task Mensagens_da_pagina_antiga_na_fila_sao_descartadas_no_reinicio()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Atual.Nick == "Ana");
+        _servico.PausarLaco();
+        _servico.ReceberDaPagina(Welcome("Velha"));
+        _servico.ReiniciarPagina();
+        _servico.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"estado","estado":{"gold":7}}""")!));
+        _servico.SoltarLaco();
+        await Esperar(() => _servico.Atual.Gold == 7);
+        Assert.Null(_servico.Atual.Nick);
+        Assert.Equal("Ana", _servico.Banco?.Nick);
+    }
+
+    [Fact]
+    public async Task Modelo_sai_no_instantaneo_depois_da_batalha()
+    {
+        Instantaneo? recebido = null;
+        _servico.Mudou += i => recebido = i;
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        await Abater(_servico, 2);
+        await Tique(_servico, i => i.Modelo?.Sessao?.Abates == 2);
+        Assert.Equal("bellsprout", _servico.Atual.Modelo!.Sessao!.HuntSlug);
+        _relogio.Advance(TimeSpan.FromSeconds(1));
+        await Esperar(() => recebido?.Modelo?.Sessao?.Abates == 2);
+    }
+
+    [Fact]
+    public async Task Meta_definida_pela_UI_fica_no_banco_da_conta()
+    {
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        _servico.DefinirMetaTreinador(20);
+        await Esperar(() => _servico.Banco?.LerMeta(AplicacaoConta.ChaveMetas) == """{"Treinador":20}""");
+        await Tique(_servico, i => i.Modelo?.Meta?.Nivel == 20);
+        Assert.True(_servico.Atual.Modelo!.Meta!.Definida);
     }
 }

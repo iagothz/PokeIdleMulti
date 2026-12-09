@@ -27,6 +27,8 @@ internal sealed class PainelLateral : UserControl
     private readonly ComboBox _contas = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, FlatStyle = FlatStyle.Flat };
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 4, 0), AutoEllipsis = true };
     private readonly TabControl _abas = new() { Dock = DockStyle.Fill, Multiline = true };
+    private readonly FaixaResumo _faixa = new() { Dock = DockStyle.Top };
+    private readonly AbaSessao _abaSessao = new() { Dock = DockStyle.Fill };
     private bool _preenchendo;
 
     public PainelLateral()
@@ -49,7 +51,16 @@ internal sealed class PainelLateral : UserControl
             if (!_preenchendo && _abas.SelectedTab is { } aba)
                 AbaEscolhida?.Invoke(aba.Name);
         };
+        _abas.TabPages[AbaPadrao]!.Controls.Add(_abaSessao);
+        _faixa.Clicada += () =>
+        {
+            Aba = AbaPadrao;
+            AbaEscolhida?.Invoke(AbaPadrao);
+        };
+        _abaSessao.MetaAlterada += nivel => MetaAlterada?.Invoke(nivel);
+        _abaSessao.DetalhesAlternados += aberto => DetalhesAlternados?.Invoke(aberto);
         Controls.Add(_abas);
+        Controls.Add(_faixa);
         Controls.Add(_status);
         Controls.Add(_contas);
         Mostrar(null);
@@ -58,6 +69,20 @@ internal sealed class PainelLateral : UserControl
     public event Action<int>? ContaEscolhida;
 
     public event Action<string>? AbaEscolhida;
+
+    public event Action<int?>? MetaAlterada;
+
+    public event Action<bool>? DetalhesAlternados;
+
+    internal string TextoDaFaixa => _faixa.TextoDaFaixa;
+
+    internal string TextoDaAbaSessao => _abaSessao.TextoDaAbaSessao;
+
+    public bool DetalhesSessao
+    {
+        get => _abaSessao.Detalhes;
+        set => _abaSessao.Detalhes = value;
+    }
 
     public int ContaSelecionada => _contas.SelectedIndex;
 
@@ -105,8 +130,15 @@ internal sealed class PainelLateral : UserControl
         }
     }
 
+    public void MostrarModelo(ModeloConta? modelo)
+    {
+        _faixa.Mostrar(modelo);
+        _abaSessao.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    }
+
     public void Mostrar(Instantaneo? i)
     {
+        MostrarModelo(i?.Modelo);
         if (i is null)
         {
             _status.Text = "○ sem conexão";

@@ -21,7 +21,19 @@ de data do repositório (`vAAAA.MM.DD`).
   - `painel.example.json`, com as opções do painel;
   - testes xUnit da biblioteca e 7 verificações novas no autoteste.
 - Lives do jogo: a lista de streamers oficiais vem do próprio jogo.
+- Painel nativo, fase 2 (sessão de caça):
+  - aba **Sessão**, com o placar (Lucro/h, XP/h, Autonomia e Meta do treinador editável), os alertas de tipo e
+    de dano, o dia sazonal, a bike e o XP Share, e os detalhes (métricas, tempo, próximo nível, consumíveis,
+    autonomia e drops);
+  - **faixa de resumo** no topo do painel, com "medindo…" antes de 2 min ativos;
+  - as sessões vão para o banco da conta no formato da extensão, com checkpoint a cada 30 s e gravação ao trocar
+    de hunt, de conta ou ao fechar o deck;
+  - porte das análises da extensão (taxas, autonomia, metas, progressão, multiplicadores, tipos e dano), com os
+    testes dela e conferência contra a própria extensão;
+  - 4 verificações novas no autoteste.
 
 ### Alterado
 
+- Painel: o reinício da página não se perde mais com a fila de mensagens cheia, e as mensagens da página antiga
+  que ainda estavam na fila são descartadas.
 - Na barra, "💰 Pontos da Kick" e "💰 Pontos da Twitch" viraram "💰 Kick" e "💰 Twitch" (a dica continua completa).

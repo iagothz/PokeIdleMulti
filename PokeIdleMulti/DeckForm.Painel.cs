@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Catalogos;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
@@ -14,6 +16,11 @@ internal sealed partial class DeckForm
         var pasta = Path.Combine(_root, "painel");
         if (_selfTest && Directory.Exists(pasta))
             Directory.Delete(pasta, true);
+        if (_selfTest)
+        {
+            Directory.CreateDirectory(_root);
+            File.WriteAllText(Path.Combine(_root, "painel.json"), "{\"sessaoMinimaMs\":0}");
+        }
         var (config, avisos) = ConfigPainel.Carregar(Path.Combine(_root, "painel.json"));
         _configPainel = config;
         _logArquivoPainel = new LogArquivoRotativo(Path.Combine(pasta, "logs"), config.NivelLog, config.Logs.MaxBytesPorSegmento, config.Logs.MaxSegmentos);
@@ -24,7 +31,7 @@ internal sealed partial class DeckForm
         {
             int indice = i;
             var pane = _panes[i];
-            var servico = new ServicoConta(i, pasta, _logArquivoPainel, pane.PostarNoPainelAsync);
+            var servico = new ServicoConta(i, pasta, _logArquivoPainel, pane.PostarNoPainelAsync, config);
             pane.PainelMensagem += (_, bruto) => servico.ReceberDaPagina(bruto);
             pane.PaginaReiniciando += _ => servico.ReiniciarPagina();
             servico.Mudou += instantaneo =>
@@ -42,6 +49,13 @@ internal sealed partial class DeckForm
         _painel.Width = _config.PainelLargura;
         _painel.MostrarContas(_config.AccountNames, _config.PainelConta);
         _painel.Aba = _config.PainelAba;
+        _painel.DetalhesSessao = _config.PainelSessaoDetalhes;
+        _painel.MetaAlterada += nivel => _servicos[_config.PainelConta].DefinirMetaTreinador(nivel);
+        _painel.DetalhesAlternados += aberto =>
+        {
+            _config.PainelSessaoDetalhes = aberto;
+            SaveConfig();
+        };
         _painel.Mostrar(_servicos[_config.PainelConta].Atual);
         _painel.ContaEscolhida += EscolherContaDoPainel;
         _painel.AbaEscolhida += aba =>
@@ -90,7 +104,9 @@ internal sealed partial class DeckForm
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            await CarregadorCatalogos.CarregarAsync(_configPainel.Jogo, new FontesHttp(http, _configPainel.Jogo.Origem), log, _painelCancelamento.Token);
+            var (especies, itens) = await CarregadorCatalogos.CarregarAsync(_configPainel.Jogo, new FontesHttp(http, _configPainel.Jogo.Origem), log, _painelCancelamento.Token);
+            foreach (var servico in _servicos.Where(s => s is not null))
+                servico.DefinirCatalogos(especies, itens);
         }
         catch (OperationCanceledException) when (_painelCancelamento.IsCancellationRequested)
         {
@@ -226,6 +242,81 @@ internal sealed partial class DeckForm
         check("painel: o banco da conta 1 foi criado com o nick e o log do painel não tem token",
             File.Exists(banco) && arquivos.Length > 0 && !vazou,
             $"banco={File.Exists(banco)} logs={arquivos.Length} vazou={vazou}");
+
+        await SelfTestSessaoAsync(check, esperar, Eval, Socket, banco);
+    }
+
+    private async Task SelfTestSessaoAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval, string socket, string banco)
+    {
+        const string WelcomeSessao = "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [] }], " +
+            "itensNossos: [{ id: 11, name: 'Poção Teste', category: 'potion', npcPrice: 10 }], " +
+            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout' } }); 1";
+        static string Batalha(int mortes) =>
+            "window.__msg({ t: 'batalha', ev: Array.from({ length: " + mortes + " }, () => ({ k: 'morte', quem: 'selvagem', xp: 5, ouro: 10 })).concat([{ k: 'cura', itemId: 11 }]) }); 1";
+
+        _painel.SelecionarConta(0);
+        _painel.Aba = PainelLateral.AbaPadrao;
+        await eval(0, socket);
+        await eval(0, WelcomeSessao);
+        await esperar(() => _servicos[0].Atual.Nick == "teste", 3);
+        await eval(0, Batalha(20));
+        bool abriu = await esperar(() => _painel.TextoDaAbaSessao.Contains("20 abates"), 5);
+        string texto = _painel.TextoDaAbaSessao;
+        check("painel: uma batalha fingida abre a sessão, e a aba Sessão mostra a hunt, os abates e os consumíveis",
+            abriu && texto.Contains("Bellsprout") && texto.Contains("Poção Teste"),
+            $"texto='{Resumir(texto)}'");
+
+        string faixa = _painel.TextoDaFaixa;
+        check("painel: a faixa de resumo mostra \"medindo…\" antes de 2 min ativos",
+            faixa.Contains("XP/h: medindo…") && faixa.Contains("Lucro/h: medindo…"),
+            $"faixa='{faixa}'");
+
+        int cargas = _panes[0].Loads;
+        _panes[0].Reload();
+        bool recarregou = await esperar(() => _panes[0].Loads > cargas && _panes[0].Status == PaneStatus.Ok, 20);
+        await eval(0, socket);
+        await eval(0, WelcomeSessao);
+        await esperar(() => _servicos[0].Atual.Nick == "teste", 3);
+        await eval(0, Batalha(5));
+        bool continuou = await esperar(() => _painel.TextoDaAbaSessao.Contains("25 abates"), 5);
+        _painel.DetalhesSessao = true;
+        await Task.Delay(1500);
+        string imagem = Path.Combine(Path.GetTempPath(), "PokeIdleDeck-sessao.png");
+        using (var bmp = new Bitmap(_painel.Width, _painel.Height))
+        {
+            _painel.DrawToBitmap(bmp, new Rectangle(Point.Empty, _painel.Size));
+            bmp.Save(imagem);
+        }
+        _painel.DetalhesSessao = _config.PainelSessaoDetalhes;
+        check("painel: a sessão continua depois de recarregar a página na mesma hunt",
+            recarregou && continuou,
+            $"recarregou={recarregou} texto='{Resumir(_painel.TextoDaAbaSessao)}'");
+
+        await eval(0, "window.__msg({ t: 'estado', estado: { huntSlug: 'outra' } }); 1");
+        JsonNode? gravada = null;
+        bool gravou = await esperar(() => (gravada = SessaoGravada(banco, "bellsprout")) is not null && gravada["aberta"]?.GetValue<bool>() == false, 5);
+        check("painel: trocar de hunt grava a sessão no banco da conta",
+            gravou && gravada?["abates"]?.GetValue<int>() == 25,
+            $"gravada={gravada?.ToJsonString().Length ?? 0} bytes aberta={gravada?["aberta"]} abates={gravada?["abates"]}");
+    }
+
+    private static string Resumir(string texto) => texto.Length > 240 ? texto[..240].ReplaceLineEndings(" / ") + "…" : texto.ReplaceLineEndings(" / ");
+
+    private static JsonNode? SessaoGravada(string banco, string hunt)
+    {
+        try
+        {
+            using var conexao = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = banco, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            conexao.Open();
+            using var cmd = conexao.CreateCommand();
+            cmd.CommandText = "SELECT json FROM sessoes WHERE huntSlug = $hunt ORDER BY inicio DESC LIMIT 1;";
+            cmd.Parameters.AddWithValue("$hunt", hunt);
+            return cmd.ExecuteScalar() is string json ? JsonNode.Parse(json) : null;
+        }
+        catch (SqliteException)
+        {
+            return null;
+        }
     }
 
     private static string LerCompartilhado(string caminho)

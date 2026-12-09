@@ -77,6 +77,8 @@ internal sealed class DeckConfig
 
     public string PainelAba { get; set; } = PainelLateral.AbaPadrao;
 
+    public bool PainelSessaoDetalhes { get; set; }
+
     /// <summary>
     /// Contas (1 a 4) que mantêm as lives abertas. O bônus só vale para a conta do jogo vinculada
     /// à Twitch/Kick logada nas lives dela, então normalmente é só a main.

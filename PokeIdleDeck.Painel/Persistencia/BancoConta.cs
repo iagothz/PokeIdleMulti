@@ -107,6 +107,37 @@ public sealed class BancoConta : IDisposable
         }
     }
 
+    internal int Executar(string sql, params (string Nome, object? Valor)[] parametros)
+    {
+        lock (_trava)
+        {
+            using var cmd = Comando(sql, parametros);
+            return cmd.ExecuteNonQuery();
+        }
+    }
+
+    internal IReadOnlyList<T> Ler<T>(string sql, Func<SqliteDataReader, T> linha, params (string Nome, object? Valor)[] parametros)
+    {
+        lock (_trava)
+        {
+            using var cmd = Comando(sql, parametros);
+            using var leitor = cmd.ExecuteReader();
+            var lista = new List<T>();
+            while (leitor.Read())
+                lista.Add(linha(leitor));
+            return lista;
+        }
+    }
+
+    private SqliteCommand Comando(string sql, (string Nome, object? Valor)[] parametros)
+    {
+        var cmd = _conexao.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (nome, valor) in parametros)
+            cmd.Parameters.AddWithValue(nome, valor ?? DBNull.Value);
+        return cmd;
+    }
+
     internal IReadOnlyList<(string Tipo, string Nome)> ObjetosDoEsquema()
     {
         lock (_trava)

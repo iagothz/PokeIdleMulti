@@ -10,4 +10,5 @@ public sealed record Instantaneo(
     long? Gold,
     DateTimeOffset? UltimaMensagemEm,
     long Descartadas,
-    long Processadas);
+    long Processadas,
+    ModeloConta? Modelo = null);

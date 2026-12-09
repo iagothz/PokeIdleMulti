@@ -1,0 +1,161 @@
+{
+  "agora": 1795730230000,
+  "sessao": {
+    "huntSlug": "bellsprout",
+    "huntNome": "Bellsprout",
+    "abates": 3,
+    "capturas": 1,
+    "fugas": 0,
+    "desmaios": 1,
+    "taxas": {
+      "msAtivo": 98000,
+      "xpTreinadorH": 881.6326530612246,
+      "xpPokemonH": 881.6326530612246,
+      "goldH": 4518.367346938776,
+      "abatesH": 110.20408163265307,
+      "abatesMin": 1.8367346938775513,
+      "custoH": 53265.30612244898,
+      "lucroLiquidoH": -48746.93877551021,
+      "vendasAutoH": 0,
+      "lucroRealH": -48746.93877551021,
+      "custoPorAbate": 483.3333333333333,
+      "custos": {
+        "bolas": 350,
+        "pocoes": 100,
+        "revives": 1000,
+        "total": 1450
+      }
+    },
+    "consumidos": [
+      {
+        "nome": "Potion",
+        "qtd": 1,
+        "custo": 100
+      },
+      {
+        "nome": "Revive",
+        "qtd": 1,
+        "custo": 1000
+      },
+      {
+        "nome": "Poke Ball",
+        "qtd": 1,
+        "custo": 50
+      },
+      {
+        "nome": "Great Ball",
+        "qtd": 1,
+        "custo": 300
+      }
+    ],
+    "drops": [
+      {
+        "nome": "Seed",
+        "qtd": 2,
+        "aCadaAbates": 1.5
+      },
+      {
+        "nome": "Bronze Boss Token",
+        "qtd": 1,
+        "aCadaAbates": 3
+      }
+    ],
+    "autonomia": {
+      "linhas": [
+        {
+          "categoria": "pocao",
+          "id": "11",
+          "nome": "Potion",
+          "usados": 1,
+          "porHora": 36.734693877551024,
+          "estoque": 0,
+          "suficiente": false,
+          "msRestante": null
+        },
+        {
+          "categoria": "revive",
+          "id": "12",
+          "nome": "Revive",
+          "usados": 1,
+          "porHora": 36.734693877551024,
+          "estoque": 0,
+          "suficiente": false,
+          "msRestante": null
+        },
+        {
+          "categoria": "bola",
+          "id": "1",
+          "nome": "Poke Ball",
+          "usados": 1,
+          "porHora": 36.734693877551024,
+          "estoque": 0,
+          "suficiente": false,
+          "msRestante": null
+        },
+        {
+          "categoria": "bola",
+          "id": "2",
+          "nome": "Great Ball",
+          "usados": 1,
+          "porHora": 36.734693877551024,
+          "estoque": 0,
+          "suficiente": false,
+          "msRestante": null
+        }
+      ],
+      "totais": [
+        {
+          "categoria": "pocao",
+          "id": "total",
+          "nome": "Poções somadas",
+          "usados": 1,
+          "porHora": 36.734693877551024,
+          "estoque": 0,
+          "suficiente": false,
+          "msRestante": null
+        },
+        {
+          "categoria": "revive",
+          "id": "total",
+          "nome": "Revives somados",
+          "usados": 1,
+          "porHora": 36.734693877551024,
+          "estoque": 0,
+          "suficiente": false,
+          "msRestante": null
+        }
+      ],
+      "limitante": null
+    },
+    "tipo": {
+      "ofensiva": 2,
+      "defensiva": 1,
+      "classificacao": "vantagem",
+      "perigo": false,
+      "especiesConhecidas": 1,
+      "especiesTotal": 1
+    },
+    "dano": {
+      "golpes": 0,
+      "fracaoSuperEfetivos": 0,
+      "danoMedio": 0,
+      "suficiente": false,
+      "perigo": false
+    },
+    "metas": {
+      "treinador": null,
+      "pokemon": null
+    },
+    "historico": null,
+    "golpesDados": 1,
+    "danoCausado": 622
+  },
+  "farm": {
+    "bicicleta": null,
+    "fatorBike": 1,
+    "postos": 0,
+    "comItem": 0,
+    "pctXpShare": 0
+  },
+  "sazonal": null
+}
