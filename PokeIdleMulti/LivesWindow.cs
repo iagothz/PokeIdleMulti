@@ -27,7 +27,9 @@ internal sealed class LivesWindow : Form
     private readonly List<Page> _pages = new();
     private readonly ToolStripButton _fullPage = new("Página inteira")
     {
-        Alignment = ToolStripItemAlignment.Right, CheckOnClick = true, Visible = false,
+        Alignment = ToolStripItemAlignment.Right,
+        CheckOnClick = true,
+        Visible = false,
         ToolTipText = "Mostra a página toda da live (com o vídeo e o menu do site: entrar, sair da conta, tela cheia…)",
     };
     private readonly ToolStripButton _next = new("Próxima conta ▶") { Alignment = ToolStripItemAlignment.Right, Visible = false };
@@ -452,7 +454,13 @@ internal sealed class LivesWindow : Form
     {
         var window = new LivesWindow(accountName)
         {
-            _env = env, _profile = profile, _setup = setup, _chatUrl = chatUrl, _lean = lean, _noDrm = cuts0511, _parkSmall = cuts0511,
+            _env = env,
+            _profile = profile,
+            _setup = setup,
+            _chatUrl = chatUrl,
+            _lean = lean,
+            _noDrm = cuts0511,
+            _parkSmall = cuts0511,
         };
         window.Park();
         window.Show();

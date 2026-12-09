@@ -395,7 +395,16 @@ internal sealed class PointsRedeemer
         claim = claim && (claimId is not null || c is null || DateTime.Now >= c.ClaimRetryAt);
         var args = JsonSerializer.Serialize(new
         {
-            api, channel, token, device, clientId = TwitchClientId, word = reward is KickReward r ? Word(r) : null, spend, refund, claim, claimId,
+            api,
+            channel,
+            token,
+            device,
+            clientId = TwitchClientId,
+            word = reward is KickReward r ? Word(r) : null,
+            spend,
+            refund,
+            claim,
+            claimId,
         });
         return "(async a => {" + TwitchGql +
                " try {" +
@@ -521,7 +530,13 @@ internal sealed class PointsRedeemer
                 (bonusCost, bonus) = matching[0];
             return JsonSerializer.Serialize(new
             {
-                points, me, channelId, claimId, cost = bonusCost, title = bonus.GetProperty("title").GetString(), paused = Shut(bonus),
+                points,
+                me,
+                channelId,
+                claimId,
+                cost = bonusCost,
+                title = bonus.GetProperty("title").GetString(),
+                paused = Shut(bonus),
                 cheapest = matching[0].Cost,
             });
         }
@@ -590,7 +605,11 @@ internal sealed class PointsRedeemer
                         (bonusCost, bonus) = matching[0];
                     return JsonSerializer.Serialize(new
                     {
-                        points, cost = bonusCost, title = bonus.GetProperty("title").GetString(), paused = Shut(bonus), cheapest = matching[0].Cost,
+                        points,
+                        cost = bonusCost,
+                        title = bonus.GetProperty("title").GetString(),
+                        paused = Shut(bonus),
+                        cheapest = matching[0].Cost,
                     });
                 }
             }

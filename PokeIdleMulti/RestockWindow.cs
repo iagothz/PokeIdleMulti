@@ -346,7 +346,11 @@ internal sealed class RestockWindow : Form
 
     private static Label Corner() => new()
     {
-        AutoSize = false, TextAlign = ContentAlignment.MiddleRight, ForeColor = Ui.Muted, Font = Ui.Small, UseMnemonic = false,
+        AutoSize = false,
+        TextAlign = ContentAlignment.MiddleRight,
+        ForeColor = Ui.Muted,
+        Font = Ui.Small,
+        UseMnemonic = false,
         AutoEllipsis = true,
     };
 

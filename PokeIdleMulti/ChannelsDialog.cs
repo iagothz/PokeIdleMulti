@@ -91,8 +91,15 @@ internal sealed class ChannelsDialog : Form
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             var name = new Label
             {
-                Text = accounts[i], AutoSize = false, Width = 100, Height = 20, AutoEllipsis = true, UseMnemonic = false,
-                TextAlign = ContentAlignment.MiddleLeft, Anchor = AnchorStyles.Left, Margin = new Padding(10, 0, 0, 0),
+                Text = accounts[i],
+                AutoSize = false,
+                Width = 100,
+                Height = 20,
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(10, 0, 0, 0),
             };
             _tips.SetToolTip(name, accounts[i]);
             var kickCombo = NewReward(i < redeemKick.Count ? redeemKick[i] : null);
@@ -191,8 +198,12 @@ internal sealed class ChannelsDialog : Form
     {
         var cell = new FlowLayoutPanel
         {
-            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Ui.Head,
-            Anchor = AnchorStyles.Left, Margin = new Padding(10, 0, 0, 0),
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            BackColor = Ui.Head,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(10, 0, 0, 0),
         };
         var label = Ui.Label(text, muted: true, small: true, bold: true);
         label.Margin = new Padding(0, 0, 0, 0);

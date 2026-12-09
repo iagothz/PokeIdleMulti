@@ -54,7 +54,11 @@ internal sealed class ExtensionsDialog : Form
         top.Controls.Add(_account);
         var warn = new Label
         {
-            Dock = DockStyle.Top, Height = 30, ForeColor = Color.FromArgb(243, 214, 107), Font = Ui.Small, UseMnemonic = false,
+            Dock = DockStyle.Top,
+            Height = 30,
+            ForeColor = Color.FromArgb(243, 214, 107),
+            Font = Ui.Small,
+            UseMnemonic = false,
             TextAlign = ContentAlignment.MiddleLeft,
             Text = "⚠  Extensão nova (ou ligada de novo) só entra na página depois de recarregar a conta: ⟳ no cabeçalho dela.",
         };

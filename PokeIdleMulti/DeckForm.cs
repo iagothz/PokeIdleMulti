@@ -165,9 +165,15 @@ internal sealed partial class DeckForm : Form
         {
             var pane = new AccountPane(i)
             {
-                AccountName = _config.AccountNames[i], ReduceMotion = _config.ReduceMotion, Ultra = _config.Ultra, GameFps = _config.GameFps, SpriteMs = _config.SpriteMs,
-                RestockConfig = _config.Restock[i], PvpOn = _config.Pvp[i],
-                PvpScreen = _config.PvpScreen[i], PvpSpeed = _config.PvpSpeed[i],
+                AccountName = _config.AccountNames[i],
+                ReduceMotion = _config.ReduceMotion,
+                Ultra = _config.Ultra,
+                GameFps = _config.GameFps,
+                SpriteMs = _config.SpriteMs,
+                RestockConfig = _config.Restock[i],
+                PvpOn = _config.Pvp[i],
+                PvpScreen = _config.PvpScreen[i],
+                PvpSpeed = _config.PvpSpeed[i],
                 // O jogo-teste não conecta: o autoteste liga o vigia só no teste dele.
                 LoadTimeout = selfTest ? null : TimeSpan.FromSeconds(60),
             };
@@ -411,7 +417,7 @@ internal sealed partial class DeckForm : Form
                 FakeTwitch(e);
             };
         }
-        : null;
+    : null;
 
     // A Kick de mentira do autoteste: o saldo de cada canal e cada resgate pedido ("canal bônus login corpo").
     private readonly Dictionary<string, int> _fakePoints = new();
@@ -461,7 +467,10 @@ internal sealed partial class DeckForm : Form
         {
             Reply(200, JsonSerializer.Serialize(new
             {
-                id = 1000 + FakeKickId(channel), user_id = FakeKickId(channel), slug = channel, user = new { id = FakeKickId(channel), username = channel },
+                id = 1000 + FakeKickId(channel),
+                user_id = FakeKickId(channel),
+                slug = channel,
+                user = new { id = FakeKickId(channel), username = channel },
             }));
             return;
         }
@@ -521,7 +530,12 @@ internal sealed partial class DeckForm : Form
         {
             data = FakeKickRewards.Select(r => new
             {
-                id = r.Id, title = r.Title, cost = r.Cost, description = r.Description, is_enabled = true, is_paused = _fakePausedRewards.Contains(r.Id),
+                id = r.Id,
+                title = r.Title,
+                cost = r.Cost,
+                description = r.Description,
+                is_enabled = true,
+                is_paused = _fakePausedRewards.Contains(r.Id),
             }),
         }),
         _ => null,
@@ -668,7 +682,13 @@ internal sealed partial class DeckForm : Form
                         {
                             customRewards = FakeTwitchRewards.Select(r => new
                             {
-                                r.id, r.title, r.prompt, r.cost, isEnabled = true, isPaused = _fakePausedRewards.Contains(r.id), isInStock = true,
+                                r.id,
+                                r.title,
+                                r.prompt,
+                                r.cost,
+                                isEnabled = true,
+                                isPaused = _fakePausedRewards.Contains(r.id),
+                                isInStock = true,
                                 cooldownExpiresAt = (string?)null,
                             }),
                         },
@@ -1665,7 +1685,8 @@ internal sealed partial class DeckForm : Form
         string screen = PvpScreens.Normalized(_config.PvpScreen[index]);
         double speed = PvpScreens.NormalizedSpeed(_config.PvpSpeed[index]);
         items.Add(new ToolStripMenuItem("Fila ligada (entra de novo depois de cada partida)", null,
-            (_, _) => _ = SetPvpAsync(index, !_config.Pvp[index])) { Checked = _config.Pvp[index] });
+            (_, _) => _ = SetPvpAsync(index, !_config.Pvp[index]))
+        { Checked = _config.Pvp[index] });
         items.Add(new ToolStripSeparator());
         items.Add(new ToolStripMenuItem("Partidas da fila:") { Enabled = false });
         // Economia ou ULTRA: o jogo esconde as partidas de qualquer jeito; o menu avisa antes da escolha.
@@ -1674,7 +1695,8 @@ internal sealed partial class DeckForm : Form
                 ? "Battery Saver ligado: mostrar ou minimizar desliga ele com a fila ligada (o deck religa ao esconder)"
                 : "Tela ULTRA ligada: o jogo esconde as partidas assim mesmo"))
             {
-                Enabled = false, ToolTipText = noScene,
+                Enabled = false,
+                ToolTipText = noScene,
             });
         foreach (var (value, text) in new[]
                  {
@@ -1689,11 +1711,13 @@ internal sealed partial class DeckForm : Form
         items.Add(new ToolStripSeparator());
         items.Add(new ToolStripMenuItem("Velocidade da luta (mostrada ou minimizada):") { Enabled = false });
         items.Add(new ToolStripMenuItem("A do jogo (acelera só para caber até a próxima)", null,
-            (_, _) => _ = SetPvpViewAsync(index, _config.PvpScreen[index], 0)) { Checked = speed == 0, Enabled = screen != PvpScreens.Off });
+            (_, _) => _ = SetPvpViewAsync(index, _config.PvpScreen[index], 0))
+        { Checked = speed == 0, Enabled = screen != PvpScreens.Off });
         foreach (double s in PvpScreens.Speeds)
             items.Add(new ToolStripMenuItem(PvpScreens.SpeedLabel(s), null, (_, _) => _ = SetPvpViewAsync(index, _config.PvpScreen[index], s))
             {
-                Checked = speed == s, Enabled = screen != PvpScreens.Off,
+                Checked = speed == s,
+                Enabled = screen != PvpScreens.Off,
             });
         items.Add(new ToolStripSeparator());
         items.Add(new ToolStripMenuItem($"Usar nas outras contas (partidas {PvpScreens.Label(screen)}s" +
@@ -2942,73 +2966,73 @@ internal sealed partial class DeckForm : Form
             switch (notice.Topic, notice.Type)
             {
                 case ("community-points-user-v1", "points-earned"):
-                {
-                    var data = message.GetProperty("data");
-                    var gain = data.GetProperty("point_gain");
-                    int? balance = data.TryGetProperty("balance", out var b) && b.TryGetProperty("balance", out var bv) && bv.TryGetInt32(out int bi) ? bi : null;
-                    if (redeemer.Earned(channel, gain.GetProperty("reason_code").GetString() ?? "", gain.GetProperty("total_points").GetInt32(), balance) is string note)
-                        _panes[index].Note(note);
-                    break;
-                }
-                case ("community-points-user-v1", "claim-available") when _config.ClaimTwitchBonus:
-                {
-                    var (token, device) = await ReadTwitchLoginAsync(index);
-                    if (token is null)
-                        return;
-                    var reward = _config.RedeemTwitch[index];
-                    // O id do baú vem no aviso: a consulta de dentro da página nem sempre mostra o baú.
-                    string? claimId = message.TryGetProperty("data", out var d) && d.TryGetProperty("claim", out var c)
-                                      && c.TryGetProperty("id", out var cid) ? cid.GetString() : null;
-                    var results = await window.EvalLivesAsync(LiveSite.Twitch,
-                        ch => redeemer.TwitchScript(TwitchApi, ch, token, device, reward, claim: true, spend: false, claimId: claimId), channel);
-                    if (results.Count == 0)
-                        LogTwitchProblem(index, channel, "o baú apareceu, mas o player não abriu");
-                    foreach (var (live, result) in results)
                     {
-                        if (PointsRedeemer.ClaimProblem(result) is string problem)
-                            LogTwitchProblem(index, live, $"o baú apareceu, mas {problem}");
-                        if (redeemer.Apply(live, result) is string note)
+                        var data = message.GetProperty("data");
+                        var gain = data.GetProperty("point_gain");
+                        int? balance = data.TryGetProperty("balance", out var b) && b.TryGetProperty("balance", out var bv) && bv.TryGetInt32(out int bi) ? bi : null;
+                        if (redeemer.Earned(channel, gain.GetProperty("reason_code").GetString() ?? "", gain.GetProperty("total_points").GetInt32(), balance) is string note)
                             _panes[index].Note(note);
+                        break;
                     }
-                    break;
-                }
+                case ("community-points-user-v1", "claim-available") when _config.ClaimTwitchBonus:
+                    {
+                        var (token, device) = await ReadTwitchLoginAsync(index);
+                        if (token is null)
+                            return;
+                        var reward = _config.RedeemTwitch[index];
+                        // O id do baú vem no aviso: a consulta de dentro da página nem sempre mostra o baú.
+                        string? claimId = message.TryGetProperty("data", out var d) && d.TryGetProperty("claim", out var c)
+                                          && c.TryGetProperty("id", out var cid) ? cid.GetString() : null;
+                        var results = await window.EvalLivesAsync(LiveSite.Twitch,
+                            ch => redeemer.TwitchScript(TwitchApi, ch, token, device, reward, claim: true, spend: false, claimId: claimId), channel);
+                        if (results.Count == 0)
+                            LogTwitchProblem(index, channel, "o baú apareceu, mas o player não abriu");
+                        foreach (var (live, result) in results)
+                        {
+                            if (PointsRedeemer.ClaimProblem(result) is string problem)
+                                LogTwitchProblem(index, live, $"o baú apareceu, mas {problem}");
+                            if (redeemer.Apply(live, result) is string note)
+                                _panes[index].Note(note);
+                        }
+                        break;
+                    }
                 case ("raid", "raid_update_v2"):
-                {
-                    var raid = message.GetProperty("raid");
-                    string raidId = raid.GetProperty("id").GetString() ?? "";
-                    string target = raid.TryGetProperty("target_login", out var t) ? t.GetString() ?? "?" : "?";
-                    // A Twitch repete o aviso enquanto a raid não sai: entra uma vez só.
-                    if (!_twitchTaken[index].Add("raid " + raidId))
-                        return;
-                    var (token, device) = await ReadTwitchLoginAsync(index);
-                    if (token is null)
-                        return;
-                    var result = (await window.EvalLivesAsync(LiveSite.Twitch, _ => PointsRedeemer.TwitchRaidScript(TwitchApi, token, device, raidId), channel))
-                        .Select(r => r.Result).FirstOrDefault() ?? "";
-                    string? error = TwitchActionError(result, "joined");
-                    _redeemLog.Add(index, _config.AccountNames[index], LiveSite.Twitch, error is null
-                        ? $"{channel}: entrou na raid (para {target})"
-                        : $"{channel}: a raid (para {target}) não passou ({error})");
-                    if (error is null)
-                        _panes[index].Note($"Twitch: entrei na raid de {channel}");
-                    break;
-                }
+                    {
+                        var raid = message.GetProperty("raid");
+                        string raidId = raid.GetProperty("id").GetString() ?? "";
+                        string target = raid.TryGetProperty("target_login", out var t) ? t.GetString() ?? "?" : "?";
+                        // A Twitch repete o aviso enquanto a raid não sai: entra uma vez só.
+                        if (!_twitchTaken[index].Add("raid " + raidId))
+                            return;
+                        var (token, device) = await ReadTwitchLoginAsync(index);
+                        if (token is null)
+                            return;
+                        var result = (await window.EvalLivesAsync(LiveSite.Twitch, _ => PointsRedeemer.TwitchRaidScript(TwitchApi, token, device, raidId), channel))
+                            .Select(r => r.Result).FirstOrDefault() ?? "";
+                        string? error = TwitchActionError(result, "joined");
+                        _redeemLog.Add(index, _config.AccountNames[index], LiveSite.Twitch, error is null
+                            ? $"{channel}: entrou na raid (para {target})"
+                            : $"{channel}: a raid (para {target}) não passou ({error})");
+                        if (error is null)
+                            _panes[index].Note($"Twitch: entrei na raid de {channel}");
+                        break;
+                    }
                 case ("community-moments-channel-v1", "active"):
-                {
-                    string momentId = message.GetProperty("data").GetProperty("moment_id").GetString() ?? "";
-                    if (!_twitchTaken[index].Add("momento " + momentId))
-                        return;
-                    var (token, device) = await ReadTwitchLoginAsync(index);
-                    if (token is null)
-                        return;
-                    var result = (await window.EvalLivesAsync(LiveSite.Twitch, _ => PointsRedeemer.TwitchMomentScript(TwitchApi, token, device, momentId), channel))
-                        .Select(r => r.Result).FirstOrDefault() ?? "";
-                    string? error = TwitchActionError(result, "claimed");
-                    _redeemLog.Add(index, _config.AccountNames[index], LiveSite.Twitch, error is null
-                        ? $"{channel}: pegou o momento"
-                        : $"{channel}: o momento não passou ({error})");
-                    break;
-                }
+                    {
+                        string momentId = message.GetProperty("data").GetProperty("moment_id").GetString() ?? "";
+                        if (!_twitchTaken[index].Add("momento " + momentId))
+                            return;
+                        var (token, device) = await ReadTwitchLoginAsync(index);
+                        if (token is null)
+                            return;
+                        var result = (await window.EvalLivesAsync(LiveSite.Twitch, _ => PointsRedeemer.TwitchMomentScript(TwitchApi, token, device, momentId), channel))
+                            .Select(r => r.Result).FirstOrDefault() ?? "";
+                        string? error = TwitchActionError(result, "claimed");
+                        _redeemLog.Add(index, _config.AccountNames[index], LiveSite.Twitch, error is null
+                            ? $"{channel}: pegou o momento"
+                            : $"{channel}: o momento não passou ({error})");
+                        break;
+                    }
             }
             UpdateBar();
         }
@@ -3697,13 +3721,17 @@ internal sealed partial class DeckForm : Form
             // ("manter"): nunca configurada fica com os de agora; configurada compra o que levava ao "manter".
             var oldUntouched = new RestockConfig
             {
-                Balls = new() { On = true, Id = 4, Keep = 30000, Below = 5000 }, Revives = new() { On = true, Keep = 500, Below = 100 },
-                Potions = new() { On = true, Id = Restock.UltimatePotion, Keep = 5000, Below = 2000 }, GoldFloor = 1_000_000,
+                Balls = new() { On = true, Id = 4, Keep = 30000, Below = 5000 },
+                Revives = new() { On = true, Keep = 500, Below = 100 },
+                Potions = new() { On = true, Id = Restock.UltimatePotion, Keep = 5000, Below = 2000 },
+                GoldFloor = 1_000_000,
             }.Normalized();
             var oldUsed = new RestockConfig
             {
-                On = true, Balls = new() { On = true, Id = 4, Keep = 30000, Below = 5000 },
-                Potions = new() { On = true, Id = Restock.UltimatePotion, Keep = 5000, Below = 2000 }, GoldFloor = 1_000_000,
+                On = true,
+                Balls = new() { On = true, Id = 4, Keep = 30000, Below = 5000 },
+                Potions = new() { On = true, Id = Restock.UltimatePotion, Keep = 5000, Below = 2000 },
+                GoldFloor = 1_000_000,
             }.Normalized();
             var fresh = new RestockConfig();
             bool potionDefault = fresh.Potions is { Id: 0, Buy: 100, Below: 30 } && fresh.Balls is { Id: 1, Buy: 500, Below: 100 }
@@ -4847,7 +4875,8 @@ internal sealed partial class DeckForm : Form
                 _fakeTwitch.Clear();
                 await bulk.RunAsync();
                 bulkRedeems = _fakeTwitch.Where(r => r.StartsWith("resgate")).ToList();
-                bulkEnd = string.Join(" / ", bulk.ProgressLines);            }
+                bulkEnd = string.Join(" / ", bulk.ProgressLines);
+            }
             bool bulkOrder = bulkRedeems.Count == 3
                 && System.Text.RegularExpressions.Regex.IsMatch(bulkRedeems[0], "^resgate biscoitao xp 300 OAuth tok123 [0-9a-f]{32}$")
                 && System.Text.RegularExpressions.Regex.IsMatch(bulkRedeems[1], "^resgate biscoitao cap 500 OAuth tok123 [0-9a-f]{32}$")
@@ -5010,7 +5039,8 @@ internal sealed partial class DeckForm : Form
                     type = "points-earned",
                     data = new
                     {
-                        timestamp = Stamp(), channel_id = "id-tftoddy",
+                        timestamp = Stamp(),
+                        channel_id = "id-tftoddy",
                         point_gain = new { channel_id = "id-tftoddy", total_points = points, reason_code = reason },
                         balance = new { channel_id = "id-tftoddy", balance },
                     },

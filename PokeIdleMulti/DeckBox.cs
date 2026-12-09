@@ -65,13 +65,19 @@ internal static class DeckBox
         body.Controls.Add(new Badge(icon) { Location = new Point(Pad, Pad) });
         body.Controls.Add(new Label
         {
-            Text = head, Font = Ui.Bold, UseMnemonic = false, AutoSize = false,
+            Text = head,
+            Font = Ui.Bold,
+            UseMnemonic = false,
+            AutoSize = false,
             Bounds = new Rectangle(x, headTop, TextWidth + 4, headSize.Height),
         });
         if (more.Length > 0)
             body.Controls.Add(new Label
             {
-                Text = more, ForeColor = Ui.Muted, UseMnemonic = false, AutoSize = false,
+                Text = more,
+                ForeColor = Ui.Muted,
+                UseMnemonic = false,
+                AutoSize = false,
                 Bounds = new Rectangle(x, headTop + headSize.Height + 8, TextWidth + 4, moreSize.Height),
             });
 

@@ -163,7 +163,11 @@ internal sealed class BulkRedeemDialog : Form
         // O aviso no topo: gasta na hora.
         var warn = new Label
         {
-            Dock = DockStyle.Top, Height = 34, ForeColor = Color.FromArgb(243, 214, 107), UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft,
+            Dock = DockStyle.Top,
+            Height = 34,
+            ForeColor = Color.FromArgb(243, 214, 107),
+            UseMnemonic = false,
+            TextAlign = ContentAlignment.MiddleLeft,
             Text = "⚠  Gasta os pontos na hora: um por vez, de 1 a 2 s entre eles; para no primeiro erro do site.",
         };
         _tips.SetToolTip(warn, "Resgata de uma vez quantos você quiser de cada bônus do PokeIdle no canal, com os pontos da conta escolhida " +
@@ -501,8 +505,15 @@ internal sealed class BulkRedeemDialog : Form
                 var result = core is null ? null : await EvalAsync(core, Script(site,
                     site == LiveSite.Kick ? KickRedeemBody : TwitchRedeemBody, new
                     {
-                        api = _api(site), clientId = PointsRedeemer.TwitchClientId, token = context.Token, device = context.Device,
-                        channel, channelId = context.ChannelId, rewardId = reward.Id, cost = reward.Cost, prompt = reward.Prompt,
+                        api = _api(site),
+                        clientId = PointsRedeemer.TwitchClientId,
+                        token = context.Token,
+                        device = context.Device,
+                        channel,
+                        channelId = context.ChannelId,
+                        rewardId = reward.Id,
+                        cost = reward.Cost,
+                        prompt = reward.Prompt,
                         title = reward.Title,
                     }));
                 string? code = result is not JsonElement r ? $"a página da {site} não respondeu"
@@ -593,7 +604,12 @@ internal sealed class BulkRedeemDialog : Form
                 return (null, $"Esta conta não entrou na {site} (entre pelas lives dela: Lives → Mostrar as lives).");
             var result = await EvalAsync(core, Script(site, site == LiveSite.Kick ? KickReadBody : TwitchReadBody, new
             {
-                api = _api(site), clientId = PointsRedeemer.TwitchClientId, token, device, channel, words = Kinds.Select(PointsRedeemer.Word),
+                api = _api(site),
+                clientId = PointsRedeemer.TwitchClientId,
+                token,
+                device,
+                channel,
+                words = Kinds.Select(PointsRedeemer.Word),
             }));
             if (result is not JsonElement root)
                 return (null, $"A página da {site} não respondeu.");
