@@ -55,6 +55,8 @@ public sealed record MetaResumo(int Nivel, double? MsAte, bool Definida);
 
 public sealed record ResumoFaixa(bool Medindo, double? XpPokemonH, double? LucroRealH, double? AutonomiaMs, MetaResumo? Meta, RecomendacaoHunt? MelhorHunt = null);
 
+public sealed record DiagnosticoConta(bool LoginCapturado, int Especies, string? ArquivoBanco);
+
 public sealed record ModeloConta(
     ModeloSessao? Sessao,
     ModeloSazonal? Sazonal,
@@ -88,6 +90,12 @@ public sealed record ModeloConta(
     public AnaliseTime? Time { get; init; }
 
     public Mercado.ModeloMercado? Mercado { get; init; }
+
+    public EstadoBackup? Backup { get; init; }
+
+    public EstadoImportacaoExtensao? Importacao { get; init; }
+
+    public DiagnosticoConta? Diagnostico { get; init; }
 
     public const long AmostraFaixaMs = 120_000;
 

@@ -95,6 +95,9 @@ public sealed partial class AplicacaoConta
             CarregarHistorico(repositorio);
         ReiniciarAutomacao();
         ReiniciarMercado();
+        CarregarPreferenciaBackup();
+        _mensagemBackup = null;
+        CarregarImportacao();
     }
 
     public ResultadoAplicacao Receber(JsonNode? dados, long recebidoEm)
@@ -302,6 +305,9 @@ public sealed partial class AplicacaoConta
             Progresso = _estado.RecebeuWelcome ? MontarProgresso(atual, precos) : null,
             Time = _estado.RecebeuWelcome ? _cacheTime : null,
             Mercado = Mercado,
+            Backup = Backup,
+            Importacao = Importacao,
+            Diagnostico = new DiagnosticoConta(_estado.RecebeuWelcome, _especies.Tamanho, _repositorio?.Banco.Caminho),
         };
     }
 
@@ -553,6 +559,7 @@ public sealed partial class AplicacaoConta
                 ["abates"] = s.Abates,
             });
             LogarResumo(s);
+            AvisarSessaoEncerrada();
         }
         if (_repositorio is null)
             return;

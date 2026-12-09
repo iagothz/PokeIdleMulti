@@ -22,6 +22,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     private static readonly TimeSpan IntervaloTique = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan IntervaloTiqueMercado = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan IntervaloCheckpoint = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan IntervaloBackup = TimeSpan.FromMinutes(5);
 
     private readonly string _pastaBancos;
     private readonly ILogPainel _log;
@@ -55,6 +56,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     private int _geracaoAplicada;
     private string? _nickAtual;
     private DateTimeOffset _ultimoCheckpoint;
+    private DateTimeOffset _ultimoBackup;
     private bool _encerrado;
     private int _descartado;
 
@@ -72,6 +74,8 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         _aplicacao.DefinirPostador(postador.Postar);
         _base = new Instantaneo(conta, false, null, null, null, null, null, null, 0, 0);
         _ultimoCheckpoint = _relogio.GetUtcNow();
+        _ultimoBackup = _ultimoCheckpoint;
+        _aplicacao.SessaoEncerrada += BackupAutomatico;
         _fila = Channel.CreateBounded<(string, int)>(
             new BoundedChannelOptions(capacidadeFila) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true },
             _ => Interlocked.Increment(ref _descartadas));
@@ -81,6 +85,56 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     }
 
     public event Action<Instantaneo>? Mudou;
+
+    public event Action? BancoAberto;
+
+    public string? RaizBackup { get; init; }
+
+    public string Versao { get; init; } = "0.0.0";
+
+    public void FazerBackup() => NoLaco(() => FazerBackupAgora());
+
+    public void ImportarBackup(IReadOnlyList<string> textos) => NoLaco(() => _aplicacao.ImportarBackup(textos));
+
+    public void DefinirBackupAutomatico(bool ligado) => NoLaco(() => _aplicacao.DefinirBackupAutomatico(ligado));
+
+    public void LimparHistorico() => NoLaco(_aplicacao.LimparHistorico);
+
+    public Task<bool> ImportacaoPendenteAsync() => NoLacoAsync(() => _banco is not null && !_aplicacao.Importacao.Feita);
+
+    public Task<bool> IniciarImportacaoAsync() => NoLacoAsync(() =>
+    {
+        if (_banco is null)
+            return false;
+        _aplicacao.IniciarImportacao();
+        return true;
+    });
+
+    public Task<int> ImportarLoteAsync(string loja, JsonArray registros) => NoLacoAsync(() => _aplicacao.ImportarLote(loja, registros));
+
+    public Task<bool> ConcluirImportacaoAsync() => NoLacoAsync(_aplicacao.ConcluirImportacao);
+
+    public void FalharImportacao(string motivo) => NoLaco(() => _aplicacao.FalharImportacao(motivo));
+
+    private Task<T> NoLacoAsync<T>(Func<T> funcao)
+    {
+        var espera = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var aceito = _acoes.Writer.TryWrite(() =>
+        {
+            try
+            {
+                espera.SetResult(funcao());
+            }
+            catch (Exception erro)
+            {
+                espera.SetException(erro);
+            }
+            PublicarModelo();
+        });
+        if (!aceito)
+            espera.SetCanceled();
+        return espera.Task;
+    }
 
     public Instantaneo Atual
     {
@@ -315,7 +369,41 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
             _aplicacao.Checkpoint();
         }
         _aplicacao.TiqueAutomacao();
+        if (agora - _ultimoBackup >= IntervaloBackup)
+        {
+            _ultimoBackup = agora;
+            if (_aplicacao.Rastreador.SessaoAtual is not null)
+            {
+                _aplicacao.Checkpoint();
+                BackupAutomatico();
+            }
+        }
         PublicarModelo();
+    }
+
+    private void BackupAutomatico()
+    {
+        if (_aplicacao.Backup.Automatico)
+            FazerBackupAgora();
+    }
+
+    private void FazerBackupAgora()
+    {
+        if (RaizBackup is null)
+            return;
+        _aplicacao.FazerBackup(new GravadorBackup(RaizBackup), Versao);
+    }
+
+    private void AvisarBancoAberto()
+    {
+        try
+        {
+            BancoAberto?.Invoke();
+        }
+        catch (Exception erro)
+        {
+            _log.Error("Falha ao avisar a abertura do banco", null, erro);
+        }
     }
 
     private void PublicarModelo()
@@ -481,6 +569,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
             _nickComFalha = null;
             _aplicacao.UsarRepositorio(new RepositorioSessoes(banco, _log.ComModulo("sessoes")));
             _log.Info("Banco da conta aberto", new Dictionary<string, object?> { ["arquivo"] = Path.GetFileName(banco.Caminho), ["versao"] = banco.VersaoEsquema });
+            AvisarBancoAberto();
         }
         catch (Exception erro)
         {

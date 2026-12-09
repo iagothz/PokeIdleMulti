@@ -7,6 +7,7 @@ using PokeIdleDeck.Painel.Catalogos;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Dominio;
+using PokeIdleDeck.Painel.Dominio.Sessao;
 using PokeIdleDeck.Painel.Persistencia;
 using PokeIdleDeck.Painel.Protocolo;
 using PokeIdleDeck.Painel.Registro;
@@ -15,6 +16,36 @@ namespace PokeIdleMulti;
 
 internal sealed partial class DeckForm
 {
+    private ImportadorExtensao _importador = null!;
+
+    private static string VersaoDeck => Application.ProductVersion.Split('+')[0];
+
+    private void AbrirPasta(string pasta)
+    {
+        try
+        {
+            Directory.CreateDirectory(pasta);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{pasta}\"") { UseShellExecute = true });
+        }
+        catch (Exception erro) when (erro is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            _logPainel.Error("Falha ao abrir a pasta", null, erro);
+            DeckBox.Show(this, $"Não foi possível abrir a pasta:{Environment.NewLine}{erro.Message}", Text);
+        }
+    }
+
+    private void AgendarImportacao(int conta, TimeSpan espera)
+    {
+        if (IsDisposed || !IsHandleCreated)
+            return;
+        BeginInvoke(async () =>
+        {
+            await Task.Delay(espera);
+            if (!IsDisposed)
+                await _importador.ImportarAsync(conta, _panes[conta].Core, _servicos[conta], false);
+        });
+    }
+
     private void CriarPainel()
     {
         var pasta = Path.Combine(_root, "painel");
@@ -31,13 +62,24 @@ internal sealed partial class DeckForm
         _logPainel = _logArquivoPainel.ComModulo("deck");
         foreach (var aviso in avisos)
             _logPainel.Warn(aviso);
+        _importador = new ImportadorExtensao(_logArquivoPainel.ComModulo("importacao"));
+        _importador.ExtensaoDesligada += _ => RefreshExtensionButtonsAsync().ContinueWith(t => _logPainel.Error("Falha ao atualizar os botões de extensão", null, t.Exception), TaskContinuationOptions.OnlyOnFaulted);
         for (int i = 0; i < Accounts; i++)
         {
             int indice = i;
             var pane = _panes[i];
-            var servico = new ServicoConta(i, pasta, _logArquivoPainel, pane.PostarNoPainelAsync, config);
+            var servico = new ServicoConta(i, pasta, _logArquivoPainel, pane.PostarNoPainelAsync, config)
+            {
+                RaizBackup = _selfTest ? Path.Combine(_root, "downloads") : PastaDownloads.Caminho(),
+                Versao = VersaoDeck,
+            };
             pane.PainelMensagem += (_, bruto) => servico.ReceberDaPagina(bruto);
-            pane.PaginaReiniciando += _ => servico.ReiniciarPagina();
+            pane.PaginaReiniciando += _ =>
+            {
+                servico.ReiniciarPagina();
+                AgendarImportacao(indice, TimeSpan.FromSeconds(20));
+            };
+            servico.BancoAberto += () => AgendarImportacao(indice, TimeSpan.FromSeconds(5));
             servico.Mudou += instantaneo =>
             {
                 if (IsDisposed || !IsHandleCreated)
@@ -72,6 +114,27 @@ internal sealed partial class DeckForm
         _painel.PularHuntTopCatch += slug => _servicos[_config.PainelConta].PularHuntTopCatch(slug);
         _painel.PreferenciasAutomacaoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasAutomacao(mudar, nick);
         _painel.CancelarViagem += () => _servicos[_config.PainelConta].CancelarViagem();
+        AbaOpcoes.Versao = VersaoDeck;
+        var opcoes = _painel.Opcoes;
+        opcoes.BackupAutomaticoAlterado += ligado => _servicos[_config.PainelConta].DefinirBackupAutomatico(ligado);
+        opcoes.FazerBackupPedido += () => _servicos[_config.PainelConta].FazerBackup();
+        opcoes.ImportarBackupPedido += textos => _servicos[_config.PainelConta].ImportarBackup(textos);
+        opcoes.LimparHistoricoPedido += () => _servicos[_config.PainelConta].LimparHistorico();
+        opcoes.ReimportarPedido += () =>
+        {
+            var conta = _config.PainelConta;
+            _ = _importador.ImportarAsync(conta, _panes[conta].Core, _servicos[conta], true);
+        };
+        opcoes.AbrirPastaBackupPedido += nick =>
+        {
+            var raiz = _servicos[_config.PainelConta].RaizBackup;
+            if (raiz is null)
+                return;
+            var gravador = new GravadorBackup(raiz);
+            var pasta = Backup.PastaDaConta(nick) is { } conta ? gravador.PastaDa(conta) : Path.Combine(raiz, Backup.PastaRaiz);
+            AbrirPasta(pasta);
+        };
+        opcoes.AbrirLogsPedido += () => AbrirPasta(Path.Combine(_root, "painel", "logs"));
         _painel.VarrerMercadoPedido += () => _servicos[_config.PainelConta].VarrerMercado();
         _painel.PararMercadoPedido += () => _servicos[_config.PainelConta].PararMercado();
         _painel.PreferenciasMercadoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasMercado(mudar, nick);
@@ -498,7 +561,53 @@ internal sealed partial class DeckForm
         check("painel: a aba Mercado grava a vitrine recebida no banco da conta e mostra os totais",
             instrucao && gravou,
             $"texto='{Resumir(_painel.TextoDaAba("mercado"))}'");
+        await SelfTestOpcoesAsync(check, esperar, eval);
         _painel.Aba = abaAntes;
+    }
+
+    private async Task SelfTestOpcoesAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval)
+    {
+        _painel.Aba = "opcoes";
+        bool desenhou = await esperar(() => _painel.TextoDaAba("opcoes").Contains(VistaOpcoes.TituloBackup) && _painel.TextoDaAba("opcoes").Contains("Login capturado: sim"), 8);
+        var arquivo = Path.Combine(_root, "downloads", Backup.PastaRaiz, "teste", Backup.NomeDaParte(0));
+        _servicos[0].FazerBackup();
+        bool gravou = await esperar(() => File.Exists(arquivo) && _painel.TextoDaAba("opcoes").Contains("Backup gravado em Downloads"), 8);
+        check("painel: a aba Opções mostra o backup e o diagnóstico; Fazer backup agora grava o arquivo da conta",
+            desenhou && gravou,
+            $"arquivo={File.Exists(arquivo)} texto='{Resumir(_painel.TextoDaAba("opcoes"))}'");
+
+        var sessao = PokeIdleDeck.Painel.Dominio.Sessao.Sessao.NovaSessao("bellsprout", "Bellsprout", DateTimeOffset.UtcNow.AddHours(-3).ToUnixTimeMilliseconds());
+        sessao.Id = "importada-da-extensao";
+        sessao.MsAtivo = 600_000;
+        sessao.Fim = sessao.Inicio + 600_000;
+        sessao.Abates = 42;
+        sessao.Aberta = false;
+        var criar = "window.__idb = ''; (async () => {" +
+            "const db = await new Promise((ok, falha) => { const r = indexedDB.open('pokeidle-helper', 2);" +
+            "r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('sessoes', { keyPath: 'id' }); d.createObjectStore('logs', { keyPath: 'id', autoIncrement: true });" +
+            "d.createObjectStore('meta'); d.createObjectStore('anunciosMercado', { keyPath: 'id' }); d.createObjectStore('vendasMercado', { keyPath: 'chave' }); };" +
+            "r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });" +
+            "await new Promise((ok, falha) => { const tx = db.transaction(['sessoes', 'meta', 'logs'], 'readwrite');" +
+            $"tx.objectStore('sessoes').put({JsonSessao.Serializar(sessao)}); tx.objectStore('meta').put(7, 'teste.importado');" +
+            "tx.objectStore('logs').put({ segmento: 1, nivel: 'info', msg: 'x' }); tx.oncomplete = ok; tx.onerror = () => falha(tx.error); });" +
+            "db.close(); window.__idb = 'ok'; })().catch(e => { window.__idb = 'erro ' + e; }); 1";
+        await eval(0, criar);
+        var idb = "";
+        for (var i = 0; i < 50 && !idb.Contains("ok") && !idb.Contains("erro"); i++)
+        {
+            await Task.Delay(100);
+            idb = await eval(0, "window.__idb");
+        }
+        await _importador.ImportarAsync(0, _panes[0].Core, _servicos[0], true);
+        bool importou = await esperar(() => _servicos[0].Atual.Modelo?.Importacao is { Feita: true, Contagens: { } c } && c.GetValueOrDefault("sessoes") == 1 && c.GetValueOrDefault("logs") == 1
+            && _painel.TextoDaAba("opcoes").Contains("Importados em"), 8);
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-opcoes.png");
+        _painel.Aba = "historico";
+        bool noHistorico = await esperar(() => _servicos[0].Atual.Modelo?.SessoesSalvas >= 2, 5);
+        check("painel: a importação lê o IndexedDB da extensão na página e a sessão importada entra no histórico",
+            idb.Contains("ok") && importou && noHistorico,
+            $"idb={idb} importacao={_servicos[0].Atual.Modelo?.Importacao} sessoes={_servicos[0].Atual.Modelo?.SessoesSalvas}");
     }
 
     private static string? LerMetaDoBanco(string banco, string chave)

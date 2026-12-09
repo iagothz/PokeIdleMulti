@@ -130,6 +130,41 @@ public sealed class ServicoContaTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Backup_automatico_grava_a_cada_cinco_minutos_com_sessao_aberta()
+    {
+        var raiz = Path.Combine(_pasta, "downloads");
+        await using var servico = new ServicoConta(0, _pasta, _log, _ => Task.CompletedTask, Config, _relogio) { RaizBackup = raiz, Versao = "9.9.9" };
+        var aberto = 0;
+        servico.BancoAberto += () => Interlocked.Increment(ref aberto);
+        servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => Volatile.Read(ref aberto) == 1);
+        servico.ReceberDaPagina(Envelope(new JsonObject { ["t"] = "kill", ["especieId"] = 69, ["xp"] = 10, ["gold"] = 5 }));
+        var arquivo = Path.Combine(raiz, "pokeidle-helper", "Ana", "pokeidle-helper-backup.json");
+        await Esperar(() =>
+        {
+            _relogio.Advance(TimeSpan.FromSeconds(20));
+            return File.Exists(arquivo);
+        }, 8000);
+        Assert.Equal("9.9.9", (string)JsonNode.Parse(File.ReadAllText(arquivo))!["versao"]!);
+        servico.FazerBackup();
+        await Esperar(() => servico.Atual.Modelo?.Backup?.Mensagem?.StartsWith("Backup gravado em Downloads", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public async Task Importacao_pela_conta_marca_e_deixa_de_estar_pendente()
+    {
+        Assert.False(await _servico.ImportacaoPendenteAsync());
+        _servico.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => _servico.Banco?.Nick == "Ana");
+        Assert.True(await _servico.ImportacaoPendenteAsync());
+        Assert.True(await _servico.IniciarImportacaoAsync());
+        Assert.Equal(1, await _servico.ImportarLoteAsync("meta", new JsonArray(new JsonObject { ["chave"] = "x", ["valor"] = 1 })));
+        Assert.True(await _servico.ConcluirImportacaoAsync());
+        Assert.False(await _servico.ImportacaoPendenteAsync());
+        await Esperar(() => _servico.Atual.Modelo?.Importacao?.Feita == true);
+    }
+
+    [Fact]
     public async Task Sem_nick_nao_abre_banco()
     {
         _servico.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"welcome","estado":{"cheio":true,"level":3}}""")!));

@@ -44,6 +44,7 @@ internal sealed class PainelLateral : UserControl
     private readonly AbaHistorico _abaHistorico = new() { Dock = DockStyle.Fill };
     private readonly AbaEconomia _abaEconomia = new() { Dock = DockStyle.Fill };
     private readonly AbaMercado _abaMercado = new() { Dock = DockStyle.Fill };
+    private readonly AbaOpcoes _abaOpcoes = new() { Dock = DockStyle.Fill };
     private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(6, 4, 6, 4), Visible = false };
     private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn };
     private readonly Button _entendi = new() { Text = "Entendi", Dock = DockStyle.Right, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text };
@@ -57,7 +58,7 @@ internal sealed class PainelLateral : UserControl
         get => _abaTime.Log;
         set
         {
-            foreach (var aba in new AbaRolavel[] { _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado })
+            foreach (var aba in new AbaRolavel[] { _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado, _abaOpcoes })
                 aba.Log = value;
         }
     }
@@ -98,6 +99,7 @@ internal sealed class PainelLateral : UserControl
         _abas.TabPages["historico"]!.Controls.Add(_abaHistorico);
         _abas.TabPages["economia"]!.Controls.Add(_abaEconomia);
         _abas.TabPages["mercado"]!.Controls.Add(_abaMercado);
+        _abas.TabPages["opcoes"]!.Controls.Add(_abaOpcoes);
         _abaMercado.VarrerPedido += () => VarrerMercadoPedido?.Invoke();
         _abaMercado.PararPedido += () => PararMercadoPedido?.Invoke();
         _abaMercado.PreferenciasAlteradas += (mudar, nick) => PreferenciasMercadoAlteradas?.Invoke(mudar, nick);
@@ -146,6 +148,8 @@ internal sealed class PainelLateral : UserControl
 
     public event Action? TopCatchPedido;
 
+    internal AbaOpcoes Opcoes => _abaOpcoes;
+
     public event Action? VarrerMercadoPedido;
 
     public event Action? PararMercadoPedido;
@@ -169,6 +173,7 @@ internal sealed class PainelLateral : UserControl
         "historico" => _abaHistorico.TextoDaAba,
         "economia" => _abaEconomia.TextoDaAba,
         "mercado" => _abaMercado.TextoDaAba,
+        "opcoes" => _abaOpcoes.TextoDaAba,
         _ => "",
     };
 
@@ -283,6 +288,9 @@ internal sealed class PainelLateral : UserControl
                 break;
             case "mercado":
                 _abaMercado.Mostrar(_ultimoModelo);
+                break;
+            case "opcoes":
+                _abaOpcoes.Mostrar(_ultimoModelo);
                 break;
         }
     }

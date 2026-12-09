@@ -77,6 +77,21 @@ de data do repositório (`vAAAA.MM.DD`).
   - a varredura só manda pedidos de leitura (`market.listar` e `market.historicoGlobal`), liberados também no
     modo simulação, e pausa na Torre ou com o jogo sem responder;
   - 1 verificação nova no autoteste.
+- Painel nativo, fase 5 (fechamento):
+  - aba **Opções**:
+    - backup automático ligável;
+    - "Fazer backup", "Importar…" (mescla sem duplicar) e "Abrir pasta";
+    - estado da importação da extensão, com "Importar de novo";
+    - "Limpar histórico" com confirmação;
+    - diagnóstico (versão, login, catálogo, sessões, banco) e "Abrir pasta de logs";
+  - backup por conta gravado direto em `Downloads\pokeidle-helper\<conta>\pokeidle-helper-backup.json`, no formato da
+    extensão: a cada 5 min com sessão aberta e ao fechar cada sessão;
+  - importação, uma vez por conta, do IndexedDB da extensão PokeIdle Helper:
+    - entram as sessões, os logs, o `meta` e o Mercado;
+    - o que já é nativo não é sobrescrito;
+    - a conta só é marcada quando toda chave lida está no banco;
+  - depois de importar, a extensão PokeIdle Helper é desligada naquela conta; ela pode ser religada em Extensões;
+  - 2 verificações novas no autoteste.
 
 ### Alterado
 
