@@ -442,4 +442,19 @@ public sealed class ServicoContaTests : IAsyncDisposable
         await Esperar(() => _servico.Banco?.LerMeta(AplicacaoConta.ChaveSazonalVisto) == "1795700000000");
         await Tique(_servico, _ => Volatile.Read(ref publicados) > 0);
     }
+
+    [Fact]
+    public async Task Consulta_roda_no_laco_da_conta_e_devolve_o_resultado()
+    {
+        _servico.ReceberDaPagina(Welcome("Ash"));
+        var nick = await _servico.Consultar(a => a.Modelo().Nick).WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal("Ash", nick);
+    }
+
+    [Fact]
+    public async Task Consulta_que_falha_devolve_a_excecao_e_o_laco_continua()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _servico.Consultar<int>(_ => throw new InvalidOperationException("x")).WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.Equal(1, await _servico.Consultar(_ => 1).WaitAsync(TimeSpan.FromSeconds(3)));
+    }
 }

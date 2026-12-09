@@ -1,0 +1,113 @@
+using PokeIdleDeck.Painel.Apresentacao;
+using PokeIdleDeck.Painel.Conta;
+using PokeIdleDeck.Painel.Registro;
+using static PokeIdleMulti.ControlesPainel;
+
+namespace PokeIdleMulti;
+
+internal sealed class AbaEconomia : AbaRolavel
+{
+    private const long IntervaloConsultaMs = 10_000;
+    private readonly Label _vazio = Rotulo(Theme.Muted);
+    private readonly Label _titulo = Titulo("");
+    private readonly Label _tituloAutocatch = Titulo(VistaEconomia.TituloAutocatch);
+    private readonly Label _veredito = Rotulo();
+    private readonly ListView _autocatch = Tabela(("Item", 130, HorizontalAlignment.Left), ("Valor", 200, HorizontalAlignment.Left));
+    private readonly Label _pendencias = Rotulo(Theme.Muted);
+    private readonly Label _tituloChances = Titulo(VistaEconomia.TituloChances);
+    private readonly ListView _chances = Tabela(("Bola", 80, HorizontalAlignment.Left), ("Fórmula", 55, HorizontalAlignment.Right), ("Medida", 95, HorizontalAlignment.Right), ("Usada", 55, HorizontalAlignment.Right), ("Bolas/cap.", 60, HorizontalAlignment.Right));
+    private readonly Label _notaChances = Rotulo(Theme.Muted);
+    private readonly Label _tituloCaptura = Titulo(VistaEconomia.TituloCaptura);
+    private readonly ListView _capturas = Tabela(("Espécie / bola", 160, HorizontalAlignment.Left), ("Chance", 60, HorizontalAlignment.Right), ("Bolas", 50, HorizontalAlignment.Right), ("Gold/cap.", 70, HorizontalAlignment.Right));
+    private readonly Label _extras = Rotulo(Theme.Muted);
+    private readonly Label _tituloPedras = Titulo(VistaEconomia.TituloPedras);
+    private readonly ListView _pedras = Tabela(("Pedra", 130, HorizontalAlignment.Left), ("Ritmo", 200, HorizontalAlignment.Left));
+    private readonly Label _ovo = Rotulo(Theme.Muted);
+    private IConsultaConta? _consulta;
+    private string? _nick;
+    private long _ultimaConsulta;
+    private int _geracao;
+    private bool _consultando;
+
+    public AbaEconomia()
+    {
+        foreach (var c in new Control[] { _vazio, _titulo, _tituloAutocatch, _veredito, _autocatch, _pendencias, _tituloChances, _chances, _notaChances, _tituloCaptura, _capturas, _extras, _tituloPedras, _pedras, _ovo })
+            Fluxo.Empilhado(c);
+        foreach (var t in new[] { _autocatch, _chances, _capturas, _pedras })
+            t.Scrollable = false;
+        Redesenhar(() => PreencherVista(null));
+    }
+
+    public void Mostrar(ModeloConta? modelo, IConsultaConta? consulta)
+    {
+        var trocou = !ReferenceEquals(consulta, _consulta) || !string.Equals(modelo?.Nick, _nick, StringComparison.OrdinalIgnoreCase);
+        _consulta = consulta;
+        _nick = modelo?.Nick;
+        if (trocou)
+            Redesenhar(() => PreencherVista(null));
+        Consultar(trocou);
+    }
+
+    private void PreencherVista(VistaEconomia? v)
+    {
+        TextoDaAba = v is null ? "" : string.Join("\n", v.Textos());
+        var tem = v is { Vazio: null };
+        Definir(_vazio, v?.Vazio);
+        Definir(_titulo, tem ? v!.Titulo : null);
+        var a = tem ? v!.Autocatch : null;
+        _tituloAutocatch.Visible = a is not null;
+        Definir(_veredito, a is null ? null : a.Veredito ?? "Ainda sem dados para o veredito.");
+        _veredito.ForeColor = a?.NotaGold is double n ? CoresNota.De(n) ?? Theme.Text : Theme.Muted;
+        _autocatch.Visible = a is not null;
+        Preencher(_autocatch, (a?.Linhas ?? []).Select(l => new[] { l.Rotulo, l.Valor }));
+        Definir(_pendencias, a is { Pendencias.Count: > 0 } ? string.Join("\n", a.Pendencias) : null);
+        var chances = tem ? v!.Chances : [];
+        _tituloChances.Visible = chances.Count > 0;
+        _chances.Visible = chances.Count > 0;
+        Preencher(_chances, chances.Select(c => new ListViewItem([c.Bola, c.Formula, c.Medida, c.Usada, c.BolasPorCaptura])
+        {
+            ForeColor = c.TemMedida ? Theme.Text : Theme.Muted,
+        }).ToList());
+        Definir(_notaChances, tem ? v!.NotaChances : null);
+        _tituloCaptura.Visible = tem;
+        _capturas.Visible = tem;
+        Preencher(_capturas, (tem ? v!.Capturas : []).Select(c => new ListViewItem([c.Especie ? c.Nome : "   " + c.Nome, c.Chance, c.Bolas, c.GoldPorCaptura])
+        {
+            ForeColor = c.Especie ? Theme.Text : c.SemEstoque ? Theme.Muted : c.Melhor ? Theme.Accent : Theme.Text,
+        }).ToList());
+        var extras = tem ? new[] { v!.TaxaReal, v.Shiny }.Where(x => x is not null) : [];
+        Definir(_extras, extras.Any() ? string.Join("\n", extras) : null);
+        _tituloPedras.Visible = tem;
+        _pedras.Visible = tem;
+        Preencher(_pedras, (tem ? v!.Pedras : []).Select(p => new[] { p.Rotulo, p.Valor }));
+        Definir(_ovo, tem ? v!.OvoShiny : null);
+    }
+
+    private async void Consultar(bool agora)
+    {
+        if (_consulta is not { } consulta || !Visible || _consultando)
+            return;
+        var momento = Environment.TickCount64;
+        if (!agora && momento - _ultimaConsulta < IntervaloConsultaMs)
+            return;
+        _ultimaConsulta = momento;
+        _consultando = true;
+        var geracao = ++_geracao;
+        try
+        {
+            var economia = await consulta.Consultar(a => a.Economia());
+            if (geracao != _geracao || IsDisposed)
+                return;
+            var v = VistaEconomia.Montar(economia);
+            Redesenhar(() => PreencherVista(v));
+        }
+        catch (Exception erro) when (erro is not OutOfMemoryException)
+        {
+            Log?.Error("Falha ao consultar a aba Economia", null, erro);
+        }
+        finally
+        {
+            _consultando = false;
+        }
+    }
+}

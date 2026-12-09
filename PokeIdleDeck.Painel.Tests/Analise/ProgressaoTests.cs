@@ -1,4 +1,5 @@
 using PokeIdleDeck.Painel.Analise;
+using PokeIdleDeck.Painel.Dominio;
 
 namespace PokeIdleDeck.Painel.Tests.Analise;
 
@@ -83,5 +84,43 @@ public class ProgressaoTests
         double Trecho(int de, int ate, double mult) => (Progressao.XpTotalDoNivel(ate) - Progressao.XpTotalDoNivel(de)) / (XpHBase * mult);
         var esperado = Trecho(2998, 3000, 750) + Trecho(3000, 3002, 15) + Trecho(3002, 3004, 1.5);
         Assert.Equal(esperado, r.MsAte!.Value / Hora, 8);
+    }
+
+    private static PokemonJogador Pk(string id, double? level, double? xp = null) =>
+        Projecao.SoId(id) with { Level = level, Xp = xp };
+
+    [Fact]
+    public void Lista_quem_passa_do_nivel_do_treinador_mais_5_e_quanto_falta()
+    {
+        var ritmo = Constante(Progressao.XpDoNivelSeguinte(10) + Progressao.XpDoNivelSeguinte(11));
+        var travado = Pk("2", 20);
+        var r = Progressao.PokemonsTravados([Pk("1", 15), travado, Pk("3", null)], 10, Progressao.XpTotalDoNivel(10), ritmo);
+        Assert.Equal(5, Progressao.FolgaNivelPokemon);
+        var faltam = Progressao.XpTotalDoNivel(15) - Progressao.XpTotalDoNivel(10);
+        Assert.Equal([new PokemonTravado(travado, 15, faltam, faltam / ritmo.XpHBase * Hora)], r);
+        Assert.Empty(Progressao.PokemonsTravados([Pk("1", 99)], null, null, Constante(10)));
+    }
+
+    [Fact]
+    public void Xp_abates_e_tempo_ate_o_nivel_de_evolucao()
+    {
+        var r = Progressao.ProgressoEvolucao(Pk("1", 30, Progressao.XpTotalDoNivel(30)), 40, 5, 100, new RitmoXp(1000, [FaixaBonus.Neutra], QuemGanhaXp.XpPokemon));
+        var faltam = Progressao.XpTotalDoNivel(40) - Progressao.XpTotalDoNivel(30);
+        Assert.Equal(new ProgressoEvolucao(40, faltam, Math.Ceiling(faltam / 100), faltam / 1000 * Hora), r);
+    }
+
+    [Fact]
+    public void Sem_evolucao_ja_evoluivel_ou_sem_xp_nao_ha_progresso()
+    {
+        Assert.Null(Progressao.ProgressoEvolucao(Pk("1", 30, 1), 0, 0, 1, Constante(1)));
+        Assert.Null(Progressao.ProgressoEvolucao(Pk("1", 50, 1), 40, 5, 1, Constante(1)));
+        Assert.Null(Progressao.ProgressoEvolucao(Pk("1", 30), 40, 5, 1, Constante(1)));
+    }
+
+    [Fact]
+    public void Custo_do_refino_e_total_investido()
+    {
+        Assert.Equal((500.0, 0.0), Progressao.CustoRefino(0));
+        Assert.Equal((500.0 * 19, 4000.0), Progressao.CustoRefino(2));
     }
 }

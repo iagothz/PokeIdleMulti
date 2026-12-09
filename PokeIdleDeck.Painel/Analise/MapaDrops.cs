@@ -18,8 +18,48 @@ public sealed record DropPorHora(string Chave, long? ItemId, string Nome, FonteD
 
 public sealed record LinhaMapaHunt(string Slug, string Nome, double Nivel, bool Outland, bool Liberada, double? AbatesH, IReadOnlyList<DropPorHora> Drops);
 
+public abstract record OndeCai(string Nome);
+
+public sealed record OndeCaiHunt(string Slug, string Nome, double Nivel, bool Outland, bool Liberada, FonteDrop Fonte, double Chance, double QtdPorAbate, double? AbatesAteUm, double? PorHora) : OndeCai(Nome);
+
+public sealed record OndeCaiBoss(string Key, string Nome, double? Chance, double Qtd, string? Premio, EntradaBoss? Entrada) : OndeCai(Nome);
+
+public sealed record ItemDoMapa(string Chave, string Nome);
+
 public static class MapaDrops
 {
+    private static IEnumerable<(string? Premio, IReadOnlyList<DropBoss> Drops)> DropsDoBoss(BossCatalogo b) =>
+        b.DropsPorPremio.Select(kv => ((string?)kv.Key, kv.Value)).Prepend((null, b.Drops));
+
+    public static IReadOnlyList<OndeCai> MapaPorItem(string chave, IReadOnlyList<LinhaMapaHunt> linhas, IReadOnlyList<BossCatalogo> bosses)
+    {
+        var hunts = linhas.SelectMany(l =>
+            l.Drops.FirstOrDefault(x => x.Chave == chave) is not { } d
+                ? []
+                : new[] { new OndeCaiHunt(l.Slug, l.Nome, l.Nivel, l.Outland, l.Liberada, d.Fonte, d.Chance, d.QtdPorAbate, d.QtdPorAbate > 0 ? 1 / d.QtdPorAbate : null, d.PorHora) });
+        var deBoss = bosses.SelectMany(b => DropsDoBoss(b).SelectMany(p => p.Drops
+            .Where(d => d.ItemId.ToString(System.Globalization.CultureInfo.InvariantCulture) == chave)
+            .Select(d => (OndeCai)new OndeCaiBoss(b.Key, b.Nome, d.Chance, d.Qtd, p.Premio, b.Entrada))));
+        return hunts.OrderByDescending(h => h.PorHora ?? -1).Cast<OndeCai>().Concat(deBoss).ToList();
+    }
+
+    public static IReadOnlyList<OndeCaiHunt> OrdenarOnde(IEnumerable<OndeCaiHunt> hunts) =>
+        hunts.OrderByDescending(h => h.Liberada).ThenByDescending(h => h.PorHora ?? -1).ToList();
+
+    public static IReadOnlyList<ItemDoMapa> ItensDoMapa(IReadOnlyList<LinhaMapaHunt> linhas, IReadOnlyList<BossCatalogo> bosses)
+    {
+        var nomes = new Dictionary<string, string>();
+        foreach (var l in linhas)
+            foreach (var d in l.Drops)
+                nomes.TryAdd(d.Chave, d.Nome);
+        foreach (var b in bosses)
+            foreach (var (_, drops) in DropsDoBoss(b))
+                foreach (var d in drops)
+                    nomes.TryAdd(d.ItemId.ToString(System.Globalization.CultureInfo.InvariantCulture), d.Nome);
+        var cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        return nomes.Select(kv => new ItemDoMapa(kv.Key, kv.Value)).OrderBy(i => i.Nome, StringComparer.Create(cultura, false)).ToList();
+    }
+
     public static bool EhOutland(Hunt h) => h.Area == "outland";
 
     public static string ChaveDoItem(long? itemId, string nome) =>

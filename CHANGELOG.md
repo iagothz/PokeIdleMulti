@@ -54,6 +54,19 @@ de data do repositório (`vAAAA.MM.DD`).
   - aba Hunts: "Ir agora" e duplo clique viajam pela automação; a margem de empate e o critério da faixa vêm das
     preferências da rotação; "caçando X" na faixa durante a caça do Top Catch;
   - 3 verificações novas no autoteste.
+- Painel nativo, fase 4a (abas de análise):
+  - aba **Progresso**, com as metas do treinador e do ativo, a curva de nível, o XP Share, os pokémons travados e
+    o custo do refino;
+  - aba **Time**, com o time na hunt atual, a simulação de outras hunts por pokémon e o time por elementos com
+    nível mínimo;
+  - aba **Economia**, com o veredito do autocatch, a chance real de captura calibrada pelas suas sessões, a
+    captura por espécie e bola, o shiny, as pedras por hora e o fragmento de ovo shiny;
+  - aba **Drops**, com o mapa por item e por hunt e "Farmar este item" pela automação;
+  - aba **Bestiário**, com os degraus por espécie e elemento e o ritmo das suas sessões;
+  - aba **Histórico**, com as sessões em páginas de 50, filtro por hunt, resumo, projeção de hoje e os detalhes
+    da sessão;
+  - as análises pesadas rodam no laço da própria conta e só para a aba visível;
+  - 6 verificações novas no autoteste.
 
 ### Alterado
 

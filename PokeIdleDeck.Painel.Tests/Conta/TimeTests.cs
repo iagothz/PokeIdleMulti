@@ -1,0 +1,128 @@
+using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
+using PokeIdleDeck.Painel.Analise;
+using PokeIdleDeck.Painel.Apresentacao;
+using PokeIdleDeck.Painel.Configuracao;
+using PokeIdleDeck.Painel.Conta;
+using PokeIdleDeck.Painel.Dominio.Sessao;
+using PokeIdleDeck.Painel.Persistencia;
+using PokeIdleDeck.Painel.Tests.Dominio;
+
+namespace PokeIdleDeck.Painel.Tests.Conta;
+
+public sealed class TimeTests : IDisposable
+{
+    private const long Hora = 3_600_000;
+    private const long Agora = 1_800_000_000_000;
+    private readonly string _pasta = Path.Combine(Path.GetTempPath(), "painel-time-" + Guid.NewGuid().ToString("N"));
+    private readonly LogMemoria _log = new();
+    private readonly BancoConta _banco;
+    private readonly RepositorioSessoes _repo;
+
+    public TimeTests()
+    {
+        _banco = BancoConta.Abrir(_pasta, "Ash");
+        _repo = new RepositorioSessoes(_banco, _log);
+    }
+
+    public void Dispose()
+    {
+        _banco.Dispose();
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_pasta))
+            Directory.Delete(_pasta, true);
+    }
+
+    private AplicacaoConta Criar(params Sessao[] salvas)
+    {
+        foreach (var s in salvas)
+            _repo.Salvar(s);
+        var app = new AplicacaoConta(_log, ConfigPainel.Padrao with { SessaoMinimaMs = 0 }, () => Agora);
+        var (especies, itens) = CatalogoTests.Catalogos();
+        app.DefinirCatalogos(especies, itens);
+        app.UsarRepositorio(_repo);
+        return app;
+    }
+
+    private static JsonObject Welcome(Action<JsonObject>? estado = null, Action<JsonObject>? raiz = null)
+    {
+        var w = Fixture.Json("welcome.json").AsObject();
+        estado?.Invoke(w["estado"]!.AsObject());
+        raiz?.Invoke(w);
+        return w;
+    }
+
+    private static JsonNode Estado(string json) => JsonNode.Parse($$"""{"t":"estado","estado":{{json}}}""")!;
+
+    [Fact]
+    public void Time_sem_welcome_mostra_vazio()
+    {
+        var m = Criar().Modelo();
+        Assert.Null(m.Time);
+        var v = VistaTime.Montar(m);
+        Assert.Equal(VistaTime.TextoSemLogin, v.Vazio);
+        Assert.Null(VistaTime.Elementos(null));
+    }
+
+    [Fact]
+    public void Sem_hunt_pede_para_entrar_numa_hunt()
+    {
+        var app = Criar();
+        app.Receber(Welcome(e => e.Remove("huntSlug")), 0);
+        var v = VistaTime.Montar(app.Modelo());
+        Assert.Equal(VistaTime.TextoSemHunt, v.Vazio);
+    }
+
+    [Fact]
+    public void Simula_o_time_na_hunt_atual_do_melhor_para_o_pior()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), 0);
+        app.Receber(Estado("""{"huntSlug":"geodude"}"""), 1000);
+        var m = app.Modelo();
+        Assert.Equal("Geodude", m.Time?.HuntNome);
+        var v = VistaTime.Montar(m);
+        Assert.Null(v.Vazio);
+        Assert.Equal("Seu time em Geodude", v.Titulo);
+        Assert.Matches("sem calibração", v.Calibracao);
+        var nomes = v.Linhas.Select(l => l.Nome).ToList();
+        Assert.True(nomes.IndexOf("Squirtle") < nomes.IndexOf("Charmander"));
+        Assert.Contains(v.Linhas, l => l.Ativo);
+        Assert.Matches(@"golpes · .* s/abate · aguenta", v.Linhas[0].Detalhes);
+        Assert.Equal(1, v.Linhas[0].Fracao, 6);
+    }
+
+    [Fact]
+    public void Melhores_hunts_para_um_pokemon_viram_linhas_da_simulacao()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), 0);
+        var hunts = app.MelhoresHuntsPara("2", "xp", 15);
+        Assert.NotEmpty(hunts);
+        var linhas = VistaTime.Simulacao(hunts, "xp");
+        Assert.Equal(hunts.Count, linhas.Count);
+        Assert.Equal(1, linhas[0].Fracao, 6);
+        Assert.Equal("XP/h", VistaTime.TituloValor("xp"));
+        Assert.Equal("Gold/h", VistaTime.TituloValor("gold"));
+    }
+
+    [Fact]
+    public void Time_por_elementos_mostra_sugerido_cobertura_e_capturas()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), 0);
+        var r = app.TimeElementos(0);
+        Assert.NotNull(r);
+        var v = VistaTime.Elementos(r, id => $"#{id}")!;
+        Assert.Matches(@"^Time sugerido \(\d de 5\)$", v.TituloSugerido);
+        Assert.Equal(r!.Tipos.Count, v.Cobertura.Count);
+        Assert.Contains(v.Cobertura, c => c.Melhor == "sem cobertura");
+        Assert.True(v.SemCobertura is not null || v.TodosCobertos is not null);
+    }
+
+    [Fact]
+    public void Time_por_elementos_sem_welcome_e_nulo()
+    {
+        Assert.Null(Criar().TimeElementos(0));
+    }
+}

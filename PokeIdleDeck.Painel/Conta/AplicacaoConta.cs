@@ -41,7 +41,7 @@ public sealed partial class AplicacaoConta
     private readonly ServicoSimulacao _simulacao;
     private readonly double _amostraMinimaMs;
     private ResultadoRanking? _cacheRanking;
-    private TimeAnalisado? _cacheTime;
+    private AnaliseTime? _cacheTime;
     private DoTipoDoDia? _cacheDoTipo;
     private Dictionary<string, ProjecaoSessao> _cacheProjecoes = new();
     private double _analisesValidasAte = double.PositiveInfinity;
@@ -49,7 +49,6 @@ public sealed partial class AplicacaoConta
     private string? _huntDoCache;
     private bool _deltaPendente;
 
-    private sealed record TimeAnalisado(string HuntSlug, IReadOnlyList<AnaliseDoPokemon> Linhas);
 
     public AplicacaoConta(ILogPainel log, ConfigPainel config, Func<long> agora)
     {
@@ -188,6 +187,60 @@ public sealed partial class AplicacaoConta
             Multiplicadores.Calcular(EntradaMultiplicadores.De(_estado.Bonus(agora), agora)));
     }
 
+    public ResultadoTimeElementos? TimeElementos(double nivelMinimo)
+    {
+        var jogador = _estado.Jogador();
+        if (jogador is null || !_estado.RecebeuWelcome)
+            return null;
+        return Analise.TimeElementos.Montar(new EntradaTimeElementos(
+            jogador.Pokemons,
+            jogador.ActiveId,
+            _especies,
+            _estado.TabelaTipos,
+            _estado.Hunts,
+            jogador.Level,
+            Math.Max(0, nivelMinimo)));
+    }
+
+    public ResultadoBestiario? Bestiario()
+    {
+        if (!_estado.RecebeuWelcome)
+            return null;
+        var sessoes = new Dictionary<string, Sessao>(_sessoes);
+        if (_rastreador.SessaoAoVivo(_agora()) is { } viva)
+            sessoes[viva.Id] = viva;
+        return Analise.Bestiario.Montar(new EntradaBestiario(
+            _estado.Hunts,
+            _especies,
+            _estado.PokedexBruto,
+            sessoes.Values.Select(s => new SessaoRitmo(s.HuntSlug, s.HuntNome, s.MsAtivo, s.Abates, s.Spawns.ToDictionary(kv => kv.Key, kv => (double)kv.Value))).ToList()));
+    }
+
+    public ResultadoDetalheSessao? DetalheSessao(string id)
+    {
+        var viva = _rastreador.SessaoAoVivo(_agora());
+        var s = viva?.Id == id ? viva : _sessoes.GetValueOrDefault(id);
+        if (s is null)
+            return null;
+        return Analise.DetalheSessao.Detalhar(s, Precos(), new NomesDetalhe(
+            b => _estado.Bolas.TryGetValue(b, out var bola) ? bola.Nome ?? bola.Name ?? $"Bola {b}" : $"Bola {b}",
+            i => _itens.Nome(i.ToString(CultureInfo.InvariantCulture)),
+            e => _especies.Obter(e)?.Nome ?? $"#{e}"));
+    }
+
+    public ResultadoHistorico Historico(string? filtroSlug, int limite)
+    {
+        RankingAtual();
+        return Analise.Historico.Montar(_sessoes.Values.ToList(), Precos(), filtroSlug, limite, s =>
+        {
+            if (!_cacheProjecoes.TryGetValue(s.Id, out var p) || _estado.HuntPorSlug(s.HuntSlug) is not { } hunt)
+                return null;
+            return new ProjecaoNoHistorico(p.AbatesHAgora * FormulasJogo.XpDoNivel(hunt.Nivel), p.NivelEpoca, p.NivelAgora, p.Reconstruida);
+        });
+    }
+
+    public string NomeEspecie(int? id) => _especies.Obter(id)?.Nome ?? (id is int n ? $"#{n}" : "?");
+
     public ModeloConta Modelo()
     {
         var jogador = _estado.Jogador();
@@ -242,6 +295,8 @@ public sealed partial class AplicacaoConta
             PreferenciasAutomacao = _preferenciasAutomacao,
             ItensCompraveis = _estado.RecebeuWelcome ? Automacao_.ItensCompraveis.De(_estado, _itens) : null,
             Nick = jogador?.Nick,
+            Progresso = _estado.RecebeuWelcome ? MontarProgresso(atual, precos) : null,
+            Time = _estado.RecebeuWelcome ? _cacheTime : null,
         };
     }
 
@@ -292,7 +347,7 @@ public sealed partial class AplicacaoConta
         _huntDoCache = HuntDasAnalises(jogador);
         var hunt = _estado.HuntPorSlug(_huntDoCache);
         _cacheTime = hunt is not null && jogador is not null
-            ? new TimeAnalisado(hunt.Slug, _simulacao.AnalisarTime(hunt, _simulacao.Equipe(jogador), calibracao, mult))
+            ? new AnaliseTime(hunt.Slug, string.IsNullOrEmpty(hunt.Nome) ? hunt.Slug : hunt.Nome, hunt.Nivel, jogador.ActiveId, _simulacao.AnalisarTime(hunt, _simulacao.Equipe(jogador), calibracao, mult), calibracao)
             : null;
         _cacheDoTipo = jogador is null ? null : MelhorDoTipoDoDia(jogador, ativo, calibracao, mult);
     }
@@ -571,13 +626,8 @@ public sealed partial class AplicacaoConta
 
     private (RitmoXp Treinador, RitmoXp Pokemon) RitmosDeXp(Hunt? hunt, double abatesH, double medidoTreinador, double medidoPokemon)
     {
-        var agora = _agora();
-        var faixas = Multiplicadores.FaixasDeBonus(EntradaMultiplicadores.De(_estado.Bonus(agora), agora));
-        var xpBasePorAbate = hunt is null ? 0 : FormulasJogo.XpDoNivel(hunt.Nivel);
-        var xpHBase = abatesH > 0 ? abatesH * xpBasePorAbate : 0;
-        RitmoXp Ritmo(QuemGanhaXp quem, double medido) =>
-            xpHBase > 0 ? new RitmoXp(xpHBase, faixas, quem) : new RitmoXp(Math.Max(0, medido), [FaixaBonus.Neutra], quem);
-        return (Ritmo(QuemGanhaXp.XpTreinador, medidoTreinador), Ritmo(QuemGanhaXp.XpPokemon, medidoPokemon));
+        var r = RitmosDeXpCompletos(hunt, abatesH, medidoTreinador, medidoPokemon);
+        return (r.Treinador, r.Pokemon);
     }
 
     private ModeloSessao MontarSessao(Sessao atual, Taxas taxas, Hunt? hunt, Jogador? jogador, PokemonJogador? ativo, Precos precos, RitmoXp treinador, RitmoXp pokemon)

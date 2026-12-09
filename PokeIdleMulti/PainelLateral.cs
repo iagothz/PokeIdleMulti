@@ -2,6 +2,7 @@ using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
 using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Conta;
+using PokeIdleDeck.Painel.Registro;
 
 namespace PokeIdleMulti;
 
@@ -35,10 +36,29 @@ internal sealed class PainelLateral : UserControl
     private readonly AbaHunts _abaHunts = new() { Dock = DockStyle.Fill };
     private readonly AbaTopCatch _abaTopCatch = new() { Dock = DockStyle.Fill };
     private readonly AbaAutomacao _abaAutomacao = new() { Dock = DockStyle.Fill };
+    private readonly AbaProgresso _abaProgresso = new() { Dock = DockStyle.Fill };
+    private readonly AbaTime _abaTime = new() { Dock = DockStyle.Fill };
+    private readonly AbaDrops _abaDrops = new() { Dock = DockStyle.Fill };
+    private readonly AbaBestiario _abaBestiario = new() { Dock = DockStyle.Fill };
+    private readonly AbaHistorico _abaHistorico = new() { Dock = DockStyle.Fill };
+    private readonly AbaEconomia _abaEconomia = new() { Dock = DockStyle.Fill };
     private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(6, 4, 6, 4), Visible = false };
     private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn };
     private readonly Button _entendi = new() { Text = "Entendi", Dock = DockStyle.Right, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text };
     private long? _avisoDesde;
+    private ModeloConta? _ultimoModelo;
+
+    public IConsultaConta? Consulta { get; set; }
+
+    public ILogPainel? Log
+    {
+        get => _abaTime.Log;
+        set
+        {
+            foreach (var aba in new AbaRolavel[] { _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia })
+                aba.Log = value;
+        }
+    }
     private bool _preenchendo;
 
     public PainelLateral()
@@ -58,6 +78,7 @@ internal sealed class PainelLateral : UserControl
         };
         _abas.SelectedIndexChanged += (_, _) =>
         {
+            MostrarAbaSobDemanda();
             if (!_preenchendo && _abas.SelectedTab is { } aba)
                 AbaEscolhida?.Invoke(aba.Name);
         };
@@ -68,6 +89,14 @@ internal sealed class PainelLateral : UserControl
         _abaTopCatch.PularHunt += slug => PularHuntTopCatch?.Invoke(slug);
         _abaTopCatch.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abas.TabPages["automacao"]!.Controls.Add(_abaAutomacao);
+        _abas.TabPages["progresso"]!.Controls.Add(_abaProgresso);
+        _abas.TabPages["time"]!.Controls.Add(_abaTime);
+        _abas.TabPages["drops"]!.Controls.Add(_abaDrops);
+        _abas.TabPages["bestiario"]!.Controls.Add(_abaBestiario);
+        _abas.TabPages["historico"]!.Controls.Add(_abaHistorico);
+        _abas.TabPages["economia"]!.Controls.Add(_abaEconomia);
+        _abaDrops.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
+        _abaProgresso.MetaAlterada += nivel => MetaAlterada?.Invoke(nivel);
         _abaAutomacao.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abaAutomacao.CancelarViagem += () => CancelarViagem?.Invoke();
         _abaHunts.FiltrosAlterados += f => FiltrosHuntsAlterados?.Invoke(f);
@@ -118,6 +147,17 @@ internal sealed class PainelLateral : UserControl
     internal string TextoDaAbaTopCatch => _abaTopCatch.TextoDaAba;
 
     internal string TextoDaAbaAutomacao => _abaAutomacao.TextoDaAba;
+
+    internal string TextoDaAba(string chave) => chave switch
+    {
+        "progresso" => _abaProgresso.TextoDaAba,
+        "time" => _abaTime.TextoDaAba,
+        "drops" => _abaDrops.TextoDaAba,
+        "bestiario" => _abaBestiario.TextoDaAba,
+        "historico" => _abaHistorico.TextoDaAba,
+        "economia" => _abaEconomia.TextoDaAba,
+        _ => "",
+    };
 
     public event Action? CancelarViagem;
 
@@ -201,6 +241,34 @@ internal sealed class PainelLateral : UserControl
         _abaHunts.Mostrar(modelo);
         _abaTopCatch.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _abaAutomacao.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _ultimoModelo = modelo;
+        MostrarAbaSobDemanda();
+    }
+
+    private void MostrarAbaSobDemanda()
+    {
+        var agora = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        switch (Aba)
+        {
+            case "progresso":
+                _abaProgresso.Mostrar(_ultimoModelo, agora);
+                break;
+            case "time":
+                _abaTime.Mostrar(_ultimoModelo, Consulta);
+                break;
+            case "drops":
+                _abaDrops.Mostrar(_ultimoModelo, Consulta);
+                break;
+            case "bestiario":
+                _abaBestiario.Mostrar(_ultimoModelo, Consulta);
+                break;
+            case "historico":
+                _abaHistorico.Mostrar(_ultimoModelo, Consulta);
+                break;
+            case "economia":
+                _abaEconomia.Mostrar(_ultimoModelo, Consulta);
+                break;
+        }
     }
 
     private void MostrarAvisoSazonal(ModeloConta? modelo)

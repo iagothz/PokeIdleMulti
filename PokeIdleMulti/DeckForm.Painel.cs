@@ -51,6 +51,8 @@ internal sealed partial class DeckForm
             _servicos[i] = servico;
         }
         _painel.Width = _config.PainelLargura;
+        _painel.Log = _logPainel.ComModulo("painel");
+        _painel.Consulta = _servicos[_config.PainelConta];
         _painel.MostrarContas(_config.AccountNames, _config.PainelConta);
         _painel.Aba = _config.PainelAba;
         _painel.DetalhesSessao = _config.PainelSessaoDetalhes;
@@ -102,6 +104,7 @@ internal sealed partial class DeckForm
     private void EscolherContaDoPainel(int conta)
     {
         _config.PainelConta = conta;
+        _painel.Consulta = _servicos[conta];
         _painel.Mostrar(_servicos[conta].Atual);
         SaveConfig();
     }
@@ -449,6 +452,39 @@ internal sealed partial class DeckForm
             acoes.Count == 0,
             $"acoes=[{string.Join(", ", acoes)}]");
         servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao);
+        _painel.Aba = abaAntes;
+        await SelfTestAbas4aAsync(check, esperar, eval, socket);
+    }
+
+    private async Task SelfTestAbas4aAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval, string socket)
+    {
+        var abaAntes = _painel.Aba;
+        _painel.SelecionarConta(0);
+        await eval(0, socket);
+        await eval(0, "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [{ pokeId: 69, pontos: 1 }] }], " +
+            "catalogoBolas: [{ id: 1, name: 'Poke Ball', priceGold: 10, catchRate: 1 }], " +
+            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout', bolas: { '1': 5 } } }); 1");
+        await esperar(() => _servicos[0].Atual.Nick == "teste", 3);
+        await eval(0, "window.__msg({ t: 'batalha', ev: [{ k: 'morte', quem: 'selvagem', xp: 5, ouro: 10 }] }); 1");
+        var abas = new (string Chave, string Nome, Func<string, bool> Ok)[]
+        {
+            ("progresso", "Progresso", t => t.Length > 0 && !t.Contains(VistaProgresso.TextoSemLogin)),
+            ("time", "Time", t => t.Length > 0 && !t.Contains(VistaTime.TextoSemLogin)),
+            ("economia", "Economia", t => t.Contains("Economia em Bellsprout")),
+            ("drops", "Drops", t => t.Length > 0 && !t.Contains(VistaDrops.TextoSemLogin)),
+            ("bestiario", "Bestiário", t => t.Length > 0 && !t.Contains(VistaBestiario.TextoSemLogin)),
+            ("historico", "Histórico", t => t.Contains("Bellsprout")),
+        };
+        foreach (var (chave, nome, ok) in abas)
+        {
+            _painel.Aba = chave;
+            bool desenhou = await esperar(() => ok(_painel.TextoDaAba(chave)), 8);
+            await Task.Delay(400);
+            SalvarAba($"PokeIdleDeck-{chave}.png");
+            check($"painel: a aba {nome} desenha o conteúdo da conta depois do welcome",
+                desenhou,
+                $"texto='{Resumir(_painel.TextoDaAba(chave))}'");
+        }
         _painel.Aba = abaAntes;
     }
 

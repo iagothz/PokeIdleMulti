@@ -11,7 +11,7 @@ using PokeIdleDeck.Painel.Registro;
 
 namespace PokeIdleDeck.Painel.Conta;
 
-public sealed class ServicoConta : IAsyncDisposable
+public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
 {
     private const string PrefixoResultado = MensagemPagina.Prefixo + "{\"tipo\":\"resultadoComando\"";
     private const string PrefixoDiagnostico = MensagemPagina.Prefixo + "{\"tipo\":\"diagnostico\"";
@@ -134,6 +134,25 @@ public sealed class ServicoConta : IAsyncDisposable
     public void PedirTopCatch(bool ranking) => NoLaco(() => _aplicacao.Automacao.PedirTopCatch(ranking));
 
     public void PularHuntTopCatch(string slug) => NoLaco(() => _aplicacao.Automacao.PularHuntTopCatch(slug));
+
+    public Task<T> Consultar<T>(Func<AplicacaoConta, T> consulta)
+    {
+        var resposta = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_acoes.Writer.TryWrite(() =>
+            {
+                try
+                {
+                    resposta.TrySetResult(consulta(_aplicacao));
+                }
+                catch (Exception erro)
+                {
+                    _log.Error("Falha numa consulta do painel", null, erro);
+                    resposta.TrySetException(erro);
+                }
+            }))
+            resposta.TrySetCanceled();
+        return resposta.Task;
+    }
 
     private void NoLaco(Action acao) =>
         _acoes.Writer.TryWrite(() =>

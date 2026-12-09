@@ -86,14 +86,21 @@ public sealed partial class AplicacaoConta
 
     public DestinoFarm? DestinoFarm(string item, int? tier)
     {
+        var m = Drops(tier);
+        if (MapaDrops.MelhorHuntParaItem(item, m.Linhas) is not { } melhor)
+            return null;
+        return new DestinoFarm(melhor.Linha.Slug, melhor.Linha.Outland ? m.Tier?.Tier : null);
+    }
+
+    public ModeloDrops Drops(int? tier)
+    {
         var nivel = _estado.Jogador()?.Level;
         var efetivo = MapaDrops.TierEfetivo(_estado.Drops.Tiers, tier, nivel);
         var abates = (RankingAtual()?.Linhas ?? []).GroupBy(l => l.Slug).ToDictionary(g => g.Key, g => g.First().AbatesH);
         var linhas = MapaDrops.MapaPorHunt(_estado.Hunts, abates, nivel,
             new ContextoDrops(_especies, ItemPorNome, _estado.Drops, efetivo));
-        if (MapaDrops.MelhorHuntParaItem(item, linhas) is not { } melhor)
-            return null;
-        return new DestinoFarm(melhor.Linha.Slug, melhor.Linha.Outland ? efetivo?.Tier : null);
+        var bosses = _estado.Drops.Bosses;
+        return new ModeloDrops(efetivo, _estado.Drops.Tiers, nivel, linhas, bosses, MapaDrops.ItensDoMapa(linhas, bosses));
     }
 
     private ILogPainel _logAutomacao => _logBase.ComModulo("automacao");

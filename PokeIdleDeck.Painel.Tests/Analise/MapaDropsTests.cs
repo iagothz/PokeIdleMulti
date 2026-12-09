@@ -100,4 +100,24 @@ public class MapaDropsTests
         Assert.Equal("out", MapaDrops.MelhorHuntParaItem("70013", linhas)?.Linha.Slug);
         Assert.Null(MapaDrops.MelhorHuntParaItem("inexistente", linhas));
     }
+
+    [Fact]
+    public void Lista_onde_cai_do_maior_por_hora_e_os_bosses()
+    {
+        var linhas = Linhas();
+        var bosses = new[] { new BossCatalogo("zapdos", "Zapdos", null, null, null, [new DropBoss(10, "Leaf", 0.5, 2)], new Dictionary<string, IReadOnlyList<DropBoss>>()) };
+        var onde = MapaDrops.MapaPorItem("10", linhas, bosses);
+        Assert.Equal(["alta", "out", "baixa", "zapdos"], onde.Select(o => o is OndeCaiHunt h ? h.Slug : ((OndeCaiBoss)o).Key));
+        var primeiro = Assert.IsType<OndeCaiHunt>(onde[0]);
+        Assert.True(Math.Abs(1 / (0.75 * 0.5 * 2 + 0.25) - primeiro.AbatesAteUm!.Value) < 5e-7);
+        Assert.Contains("Bicycle Fragment", MapaDrops.ItensDoMapa(linhas, bosses).Select(i => i.Nome));
+    }
+
+    [Fact]
+    public void Ordem_das_hunts_no_mapa_por_item_liberadas_primeiro_depois_o_maior_por_hora()
+    {
+        static OndeCaiHunt H(string slug, bool liberada, double? porHora) =>
+            new(slug, slug, 1, false, liberada, FonteDrop.Especie, 0.1, 0.1, 10, porHora);
+        Assert.Equal(["c", "b", "d", "a"], MapaDrops.OrdenarOnde([H("a", false, 99), H("b", true, 1), H("c", true, 5), H("d", true, null)]).Select(o => o.Slug));
+    }
 }

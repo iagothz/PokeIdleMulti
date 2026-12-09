@@ -47,6 +47,10 @@ public sealed record ModeloSazonal(string Tipo, long? Fim, bool AtivoDoTipo, Mud
 
 public sealed record ModeloFarm(Raridade? Bicicleta, double FatorBike, int Postos, int ComItem, double PctXpShare);
 
+public sealed record AnaliseTime(string HuntSlug, string HuntNome, double HuntNivel, string? AtivoId, IReadOnlyList<AnaliseDoPokemon> Linhas, Calibracao? Calibracao);
+
+public sealed record ModeloDrops(TierOutland? Tier, IReadOnlyList<TierOutland> Tiers, double? NivelTreinador, IReadOnlyList<LinhaMapaHunt> Linhas, IReadOnlyList<BossCatalogo> Bosses, IReadOnlyList<ItemDoMapa> Itens);
+
 public sealed record MetaResumo(int Nivel, double? MsAte, bool Definida);
 
 public sealed record ResumoFaixa(bool Medindo, double? XpPokemonH, double? LucroRealH, double? AutonomiaMs, MetaResumo? Meta, RecomendacaoHunt? MelhorHunt = null);
@@ -78,6 +82,10 @@ public sealed record ModeloConta(
     public IReadOnlyList<Automacao.ItemCompravel>? ItensCompraveis { get; init; }
 
     public string? Nick { get; init; }
+
+    public ModeloProgresso? Progresso { get; init; }
+
+    public AnaliseTime? Time { get; init; }
 
     public const long AmostraFaixaMs = 120_000;
 

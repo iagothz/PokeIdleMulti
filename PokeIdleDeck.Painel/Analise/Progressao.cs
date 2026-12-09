@@ -1,3 +1,5 @@
+using PokeIdleDeck.Painel.Dominio;
+
 namespace PokeIdleDeck.Painel.Analise;
 
 public enum QuemGanhaXp
@@ -10,9 +12,15 @@ public sealed record RitmoXp(double XpHBase, IReadOnlyList<FaixaBonus> Faixas, Q
 
 public sealed record Eta(double Faltam, double? MsAte);
 
+public sealed record PokemonTravado(PokemonJogador Pokemon, double NivelTreinadorNecessario, double FaltamXp, double? MsAte);
+
+public sealed record ProgressoEvolucao(double NivelEvolucao, double FaltamXp, double Abates, double? MsAte);
+
 public static class Progressao
 {
+    public const double FolgaNivelPokemon = 5;
     private const double MsHora = 3_600_000;
+    private const double RefinoCustoBase = 500;
 
     public static double XpTotalDoNivel(double nivel)
     {
@@ -101,4 +109,38 @@ public static class Progressao
         var horas = HorasComAtrasados(Math.Max(0, xpAtual), nivelAlvo, ritmo);
         return new Eta(faltam, double.IsFinite(horas) ? horas * MsHora : null);
     }
+
+    public static IReadOnlyList<PokemonTravado> PokemonsTravados(IEnumerable<PokemonJogador> pokemons, double? nivelTreinador, double? xpTreinador, RitmoXp ritmo)
+    {
+        if (nivelTreinador is not double nivel)
+            return [];
+        var xpAtual = xpTreinador ?? XpTotalDoNivel(nivel);
+        return pokemons
+            .Where(p => p.Level is double l && l > nivel + FolgaNivelPokemon)
+            .Select(p =>
+            {
+                var necessario = p.Level!.Value - FolgaNivelPokemon;
+                var eta = EtaComBonus(xpAtual, necessario, ritmo);
+                return new PokemonTravado(p, necessario, eta.Faltam, eta.MsAte);
+            })
+            .OrderBy(t => t.NivelTreinadorNecessario)
+            .ToList();
+    }
+
+    public static ProgressoEvolucao? ProgressoEvolucao(PokemonJogador pokemon, double evolveLevel, int evolvesToId, double xpPorAbate, RitmoXp ritmo)
+    {
+        if (evolvesToId == 0 || !(evolveLevel > 0) || pokemon.Xp is not double xp)
+            return null;
+        if ((pokemon.Level ?? 0) >= evolveLevel)
+            return null;
+        var eta = EtaComBonus(xp, evolveLevel, ritmo);
+        return new ProgressoEvolucao(evolveLevel, eta.Faltam, xpPorAbate > 0 ? Math.Ceiling(eta.Faltam / xpPorAbate) : 0, eta.MsAte);
+    }
+
+    public static (double Proximo, double Investido) CustoRefino(double pontos)
+    {
+        var n = double.IsFinite(pontos) ? Math.Max(0, Math.Floor(pontos)) : 0;
+        return (RefinoCustoBase * (3 * n * n + 3 * n + 1), RefinoCustoBase * n * n * n);
+    }
 }
+
