@@ -29,9 +29,10 @@ internal sealed class PainelLateral : UserControl
         ("opcoes", "Opções"),
     };
 
-    private readonly ComboBox _contas = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top, FlatStyle = FlatStyle.Flat };
-    private readonly Label _status = new() { Dock = DockStyle.Top, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 4, 0), AutoEllipsis = true };
-    private readonly TabControl _abas = new() { Dock = DockStyle.Fill, Multiline = true };
+    private readonly UiSelect _contas = new() { Dock = DockStyle.Top };
+    private readonly Label _status = new() { Dock = DockStyle.Top, Height = 26, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 4, 0), AutoEllipsis = true };
+    private readonly AbasSemCabecalho _abas = new() { Dock = DockStyle.Fill };
+    private readonly BarraAbas _barraAbas = new() { Dock = DockStyle.Top };
     private readonly FaixaResumo _faixa = new() { Dock = DockStyle.Top };
     private readonly AbaSessao _abaSessao = new() { Dock = DockStyle.Fill };
     private readonly AbaHunts _abaHunts = new() { Dock = DockStyle.Fill };
@@ -45,9 +46,10 @@ internal sealed class PainelLateral : UserControl
     private readonly AbaEconomia _abaEconomia = new() { Dock = DockStyle.Fill };
     private readonly AbaMercado _abaMercado = new() { Dock = DockStyle.Fill };
     private readonly AbaOpcoes _abaOpcoes = new() { Dock = DockStyle.Fill };
-    private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(6, 4, 6, 4), Visible = false };
-    private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn };
-    private readonly Button _entendi = new() { Text = "Entendi", Dock = DockStyle.Right, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text };
+    private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(10, 8, 8, 8), Visible = false };
+    private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn, Padding = new Padding(0, 2, 8, 0) };
+    private readonly Panel _ladoAviso = new() { Dock = DockStyle.Right, Width = 92 };
+    private readonly UiButton _entendi = new("Entendi", UiLook.Primary) { Location = new Point(8, 0) };
     private long? _avisoDesde;
     private ModeloConta? _ultimoModelo;
 
@@ -73,7 +75,9 @@ internal sealed class PainelLateral : UserControl
         _contas.ForeColor = Theme.Text;
         _status.ForeColor = Theme.Muted;
         foreach (var (chave, titulo) in Abas)
-            _abas.TabPages.Add(new TabPage(titulo) { Name = chave, BackColor = Theme.Back, ForeColor = Theme.Text });
+            _abas.TabPages.Add(new TabPage(titulo) { Name = chave, BackColor = Theme.Back, ForeColor = Theme.Text, Padding = new Padding(0, 4, 0, 0) });
+        _barraAbas.Definir(Abas.Select(a => a.Titulo));
+        _barraAbas.Selecionada += i => _abas.SelectedIndex = i;
         _contas.SelectedIndexChanged += (_, _) =>
         {
             if (!_preenchendo && _contas.SelectedIndex >= 0)
@@ -81,10 +85,13 @@ internal sealed class PainelLateral : UserControl
         };
         _abas.SelectedIndexChanged += (_, _) =>
         {
+            _barraAbas.Indice = _abas.SelectedIndex;
             MostrarAbaSobDemanda();
             if (!_preenchendo && _abas.SelectedTab is { } aba)
                 AbaEscolhida?.Invoke(aba.Name);
         };
+        foreach (var aba in new Control[] { _abaSessao, _abaHunts, _abaTopCatch, _abaAutomacao, _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado, _abaOpcoes })
+            Ui.DarkScroll(aba);
         _abas.TabPages[AbaPadrao]!.Controls.Add(_abaSessao);
         _abas.TabPages["hunts"]!.Controls.Add(_abaHunts);
         _abas.TabPages["topcatch"]!.Controls.Add(_abaTopCatch);
@@ -107,10 +114,13 @@ internal sealed class PainelLateral : UserControl
         _abaProgresso.MetaAlterada += nivel => MetaAlterada?.Invoke(nivel);
         _abaAutomacao.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abaAutomacao.CancelarViagem += () => CancelarViagem?.Invoke();
+        _abaAutomacao.RetomarPedido += () => RetomarAutomacaoPedido?.Invoke();
         _abaHunts.FiltrosAlterados += f => FiltrosHuntsAlterados?.Invoke(f);
         _abaHunts.ViajarPedido += slug => ViajarPedido?.Invoke(slug);
+        _ladoAviso.Controls.Add(_entendi);
+        _ladoAviso.Width = _entendi.Width + 8;
         _aviso.Controls.Add(_textoAviso);
-        _aviso.Controls.Add(_entendi);
+        _aviso.Controls.Add(_ladoAviso);
         _entendi.Click += (_, _) =>
         {
             if (_avisoDesde is long desde)
@@ -127,10 +137,12 @@ internal sealed class PainelLateral : UserControl
         _abaSessao.MetaAlterada += nivel => MetaAlterada?.Invoke(nivel);
         _abaSessao.DetalhesAlternados += aberto => DetalhesAlternados?.Invoke(aberto);
         Controls.Add(_abas);
+        Controls.Add(_barraAbas);
         Controls.Add(_faixa);
         Controls.Add(_aviso);
         Controls.Add(_status);
         Controls.Add(_contas);
+        _barraAbas.Indice = _abas.SelectedIndex;
         Mostrar(null);
     }
 
@@ -164,6 +176,12 @@ internal sealed class PainelLateral : UserControl
 
     internal string TextoDaAbaAutomacao => _abaAutomacao.TextoDaAba;
 
+    internal void RolarAutomacaoAteCura() => _abaAutomacao.RolarAteCura();
+
+    internal void RolarAutomacaoAteDiario() => _abaAutomacao.RolarAteDiario();
+
+    internal void RolarAutomacaoAoTopo() => _abaAutomacao.RolarAoTopo();
+
     internal string TextoDaAba(string chave) => chave switch
     {
         "progresso" => _abaProgresso.TextoDaAba,
@@ -178,6 +196,8 @@ internal sealed class PainelLateral : UserControl
     };
 
     public event Action? CancelarViagem;
+
+    public event Action? RetomarAutomacaoPedido;
 
     public event Action<string>? ViajarPedido;
 
@@ -308,7 +328,8 @@ internal sealed class PainelLateral : UserControl
         var texto = VistaSessao.TextoAvisoSazonal(m, modelo.Sazonal?.EfeitoAtivo, ativo?.Nome ?? ativo?.Nick);
         if (_textoAviso.Text != texto)
             _textoAviso.Text = texto;
-        var altura = TextRenderer.MeasureText(texto, _textoAviso.Font, new Size(Math.Max(100, Width - _entendi.Width - 24), 0), TextFormatFlags.WordBreak).Height + _aviso.Padding.Vertical + 4;
+        var larguraTexto = Math.Max(100, Width - Padding.Horizontal - _aviso.Padding.Horizontal - _ladoAviso.Width - _textoAviso.Padding.Horizontal - 4);
+        var altura = Math.Max(_entendi.Height, TextRenderer.MeasureText(texto, _textoAviso.Font, new Size(larguraTexto, 0), TextFormatFlags.WordBreak).Height + _textoAviso.Padding.Vertical) + _aviso.Padding.Vertical + 2;
         if (_aviso.Height != altura)
             _aviso.Height = altura;
         _aviso.Visible = true;

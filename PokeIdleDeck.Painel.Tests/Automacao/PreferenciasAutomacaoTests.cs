@@ -9,6 +9,42 @@ public class PreferenciasAutomacaoTests
 
     private static string Texto(PreferenciasAutomacao p) => p.ParaJson().ToJsonString();
 
+    [Theory]
+    [InlineData("{\"ligada\":true}", ModoAutomacao.Recomendar)]
+    [InlineData("{\"ligada\":false}", ModoAutomacao.Manual)]
+    [InlineData("{}", ModoAutomacao.Manual)]
+    [InlineData("{\"ligada\":true,\"modo\":\"automatico\"}", ModoAutomacao.Automatico)]
+    [InlineData("{\"ligada\":true,\"modo\":\"xyz\"}", ModoAutomacao.Recomendar)]
+    [InlineData("{\"modo\":\"manual\",\"ligada\":true}", ModoAutomacao.Manual)]
+    public void Modo_vem_do_campo_modo_ou_deriva_de_ligada_sem_nunca_virar_automatico(string json, ModoAutomacao esperado) =>
+        Assert.Equal(esperado, Ler(json).Modo);
+
+    [Fact]
+    public void Modo_cura_e_confirmacao_fazem_ida_e_volta_e_gravam_ligada()
+    {
+        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Cura = new PreferenciasCura(true, 40, false), AutomaticoConfirmado = true };
+        var json = p.ParaJson();
+        Assert.True(json["ligada"]!.GetValue<bool>());
+        Assert.Equal("automatico", json["modo"]!.GetValue<string>());
+        Assert.Equal(json.ToJsonString(), PreferenciasAutomacao.Ler(json).ParaJson().ToJsonString());
+        Assert.Equal(new PreferenciasCura(true, 40, false), PreferenciasAutomacao.Ler(json).Cura);
+        Assert.True(PreferenciasAutomacao.Ler(json).AutomaticoConfirmado);
+    }
+
+    [Theory]
+    [InlineData(2, 5)]
+    [InlineData(99, 95)]
+    public void Limiar_da_cura_fica_entre_5_e_95(int lido, int esperado) =>
+        Assert.Equal(esperado, Ler($"{{\"cura\":{{\"hpLimiarPct\":{lido}}}}}").Cura.HpLimiarPct);
+
+    [Fact]
+    public void Cura_vem_desligada_com_limiar_50_e_revive()
+    {
+        Assert.Equal(new PreferenciasCura(false, 50, true), PreferenciasAutomacao.Padrao.Cura);
+        Assert.Equal(ModoAutomacao.Manual, PreferenciasAutomacao.Padrao.Modo);
+        Assert.False(PreferenciasAutomacao.Padrao.Ligada);
+    }
+
     [Fact]
     public void Limite_do_top_catch_aceita_zero_nunca_desistir()
     {
@@ -65,19 +101,21 @@ public class PreferenciasAutomacaoTests
     {
         var p = Ler("""{"ligada":true,"futuro":1}""");
         Assert.True(p.Ligada);
-        Assert.Equal(Texto(PreferenciasAutomacao.Padrao with { Ligada = true }), Texto(p));
+        Assert.Equal(Texto(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }), Texto(p));
     }
 
     [Fact]
     public void Ida_e_volta_preserva_tudo()
     {
         var p = new PreferenciasAutomacao(
-            true, false, true, true, 4, true,
+            ModoAutomacao.Automatico, false, true, true, 4, true,
             new PreferenciasReposicao(true, 5000, new[] { new RegraReposicao(KindCompra.Ball, 1, 10, 20), new RegraReposicao(KindCompra.Item, 7, 0, 3) }),
             new PreferenciasRotacao(true, CriterioRotacao.Nivel, 30, 7.5),
             150,
             new PreferenciasFarm(true, "nome:Pedra", "Pedra"),
-            new PreferenciasTopCatch(true, 45));
+            new PreferenciasTopCatch(true, 45),
+            new PreferenciasCura(true, 30, false),
+            true);
         Assert.Equal(Texto(p), Texto(PreferenciasAutomacao.Ler(p.ParaJson())));
         Assert.Equal("maximo", PreferenciasAutomacao.Padrao.ParaJson()["outlandTier"]!.GetValue<string>());
     }
@@ -105,5 +143,15 @@ public class PreferenciasAutomacaoTests
     {
         var p = Ler("""{"reposicao":{"regras":[{"kind":"ball","id":1e300,"minimo":1,"alvo":2},{"kind":"item","id":9007199254740991,"minimo":1,"alvo":2}]}}""");
         Assert.Equal(new[] { new RegraReposicao(KindCompra.Item, 9007199254740991, 1, 2) }, p.Reposicao.Regras);
+    }
+
+    [Fact]
+    public void Passe_e_prey_vem_desligados_e_sobrevivem_ao_json()
+    {
+        Assert.False(PreferenciasAutomacao.Padrao.Passe);
+        Assert.False(PreferenciasAutomacao.Padrao.Prey);
+        var p = PreferenciasAutomacao.Ler((PreferenciasAutomacao.Padrao with { Passe = true, Prey = true }).ParaJson());
+        Assert.True(p.Passe);
+        Assert.True(p.Prey);
     }
 }

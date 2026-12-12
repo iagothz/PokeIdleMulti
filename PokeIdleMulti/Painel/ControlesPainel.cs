@@ -8,7 +8,7 @@ internal static class ControlesPainel
     {
         foreach (Control c in raiz.Controls)
         {
-            if (c is Button or CheckBox && !Legiveis.TryGetValue(c, out _))
+            if (c is Button and not UiButton or CheckBox and not UiSwitch && !Legiveis.TryGetValue(c, out _))
             {
                 Legiveis.Add(c, new object());
                 c.Paint += PintarDesligado;
@@ -46,6 +46,26 @@ internal static class ControlesPainel
             if (p.BackColor != Color.Transparent)
                 return p.BackColor;
         return Theme.Back;
+    }
+
+    public static UiButton Botao(string texto, UiLook aparencia = UiLook.Normal)
+    {
+        var b = new UiButton(texto, aparencia) { Margin = new Padding(2, 4, 6, 2) };
+        b.TextChanged += (_, _) => b.Width = Math.Max(84, TextRenderer.MeasureText(b.Text, b.Font).Width + 28);
+        return b;
+    }
+
+    public static void Alternavel(ButtonBase b)
+    {
+        b.FlatStyle = FlatStyle.Flat;
+        b.BackColor = Ui.Control;
+        b.ForeColor = Theme.Text;
+        b.Cursor = Cursors.Hand;
+        b.MinimumSize = new Size(0, 28);
+        b.FlatAppearance.BorderColor = Theme.Border;
+        b.FlatAppearance.MouseOverBackColor = Theme.Hover;
+        b.FlatAppearance.MouseDownBackColor = Theme.AccentDim;
+        b.FlatAppearance.CheckedBackColor = Theme.AccentDim;
     }
 
     public static Label Rotulo(Color? cor = null, bool negrito = false)

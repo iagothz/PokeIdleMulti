@@ -86,7 +86,7 @@ public sealed class DropsTests : IDisposable
     [Fact]
     public void Farmar_item_desliga_topcatch()
     {
-        var p = PreferenciasAutomacao.Padrao with { Ligada = true, TopCatch = PreferenciasAutomacao.Padrao.TopCatch with { Ligado = true } };
+        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, TopCatch = PreferenciasAutomacao.Padrao.TopCatch with { Ligado = true } };
         var farmando = VistaDrops.Farmar(p, "70013", "Bicycle Fragment");
         Assert.Equal(new PreferenciasFarm(true, "70013", "Bicycle Fragment"), farmando.Farm);
         Assert.False(farmando.TopCatch.Ligado);
@@ -101,7 +101,7 @@ public sealed class DropsTests : IDisposable
         var app = Criar();
         app.Receber(ComOutland(), 0);
         var m = app.Drops(null);
-        var p = VistaDrops.Farmar(PreferenciasAutomacao.Padrao with { Ligada = true }, "70013", "Bicycle Fragment");
+        var p = VistaDrops.Farmar(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }, "70013", "Bicycle Fragment");
         var v = VistaDrops.Montar(m, p, m.Tier, VisaoDrops.Item, "70013", null);
         Assert.Equal("Parar de farmar", v.BotaoFarm);
         Assert.StartsWith("Farmando Bicycle Fragment", v.AvisoFarm);

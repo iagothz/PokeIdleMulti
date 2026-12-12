@@ -28,8 +28,17 @@ public sealed record PreferenciasFarm(bool Ligado, string? Item, string? Nome);
 
 public sealed record PreferenciasTopCatch(bool Ligado, int LimiteMin);
 
+public enum ModoAutomacao
+{
+    Manual,
+    Recomendar,
+    Automatico,
+}
+
+public sealed record PreferenciasCura(bool Ligada, int HpLimiarPct, bool Revive);
+
 public sealed record PreferenciasAutomacao(
-    bool Ligada,
+    ModoAutomacao Modo,
     bool Viagem,
     bool AutoBallDex,
     bool BolaSemParar,
@@ -39,7 +48,11 @@ public sealed record PreferenciasAutomacao(
     PreferenciasRotacao Rotacao,
     int? OutlandTier,
     PreferenciasFarm Farm,
-    PreferenciasTopCatch TopCatch)
+    PreferenciasTopCatch TopCatch,
+    PreferenciasCura Cura,
+    bool AutomaticoConfirmado,
+    bool Passe = false,
+    bool Prey = false)
 {
     public const string ChaveMeta = "preferenciasAutomacao";
     public const long MinimoPadrao = 200;
@@ -51,6 +64,11 @@ public sealed record PreferenciasAutomacao(
     public const int LimiteTopCatchMinPadrao = 20;
     public const int TierOutlandMin = 101;
     public const int TierOutlandMax = 200;
+    public const int HpLimiarMinimoPct = 5;
+    public const int HpLimiarMaximoPct = 95;
+    public const int HpLimiarPadraoPct = 50;
+
+    public bool Ligada => Modo != ModoAutomacao.Manual;
 
     private static readonly Regex FormatoItem = new(@"^(\d{1,10}|nome:.{1,80})$", RegexOptions.Compiled | RegexOptions.Singleline);
 
@@ -59,12 +77,14 @@ public sealed record PreferenciasAutomacao(
     public double MargemRecomendacao => Rotacao.MargemPct / 100;
 
     public static PreferenciasAutomacao Padrao { get; } = new(
-        false, true, false, false, null, false,
+        ModoAutomacao.Manual, true, false, false, null, false,
         new PreferenciasReposicao(false, 0, Array.Empty<RegraReposicao>()),
         new PreferenciasRotacao(false, CriterioRotacao.Lucro, ReavaliarMinPadrao, MargemPctPadrao),
         null,
         new PreferenciasFarm(false, null, null),
-        new PreferenciasTopCatch(false, LimiteTopCatchMinPadrao));
+        new PreferenciasTopCatch(false, LimiteTopCatchMinPadrao),
+        new PreferenciasCura(false, HpLimiarPadraoPct, true),
+        false);
 
     public static RegraReposicao RegraPadrao(KindCompra kind, long id) => new(kind, id, MinimoPadrao, AlvoPadrao);
 
@@ -73,7 +93,7 @@ public sealed record PreferenciasAutomacao(
         var o = bruto as JsonObject;
         var p = Padrao;
         return new PreferenciasAutomacao(
-            Bool(o, "ligada", p.Ligada),
+            LerModo(o),
             Bool(o, "viagem", p.Viagem),
             Bool(o, "autoBallDex", p.AutoBallDex),
             Bool(o, "bolaSemParar", p.BolaSemParar),
@@ -83,11 +103,16 @@ public sealed record PreferenciasAutomacao(
             LerRotacao(Json.Campo(o, "rotacao")),
             LerTier(Json.Campo(o, "outlandTier")),
             LerFarm(Json.Campo(o, "farm")),
-            LerTopCatch(Json.Campo(o, "topCatch")));
+            LerTopCatch(Json.Campo(o, "topCatch")),
+            LerCura(Json.Campo(o, "cura")),
+            Bool(o, "automaticoConfirmado", false),
+            Bool(o, "passe", false),
+            Bool(o, "prey", false));
     }
 
     public JsonObject ParaJson() => new()
     {
+        ["modo"] = NomeModo(Modo),
         ["ligada"] = Ligada,
         ["viagem"] = Viagem,
         ["autoBallDex"] = AutoBallDex,
@@ -116,7 +141,36 @@ public sealed record PreferenciasAutomacao(
         ["outlandTier"] = OutlandTier is int t ? JsonValue.Create(t) : JsonValue.Create("maximo"),
         ["farm"] = new JsonObject { ["ligado"] = Farm.Ligado, ["item"] = Farm.Item, ["nome"] = Farm.Nome },
         ["topCatch"] = new JsonObject { ["ligado"] = TopCatch.Ligado, ["limiteMin"] = TopCatch.LimiteMin },
+        ["cura"] = new JsonObject { ["ligada"] = Cura.Ligada, ["hpLimiarPct"] = Cura.HpLimiarPct, ["revive"] = Cura.Revive },
+        ["automaticoConfirmado"] = AutomaticoConfirmado,
+        ["passe"] = Passe,
+        ["prey"] = Prey,
     };
+
+    public static string NomeModo(ModoAutomacao m) => m switch
+    {
+        ModoAutomacao.Recomendar => "recomendar",
+        ModoAutomacao.Automatico => "automatico",
+        _ => "manual",
+    };
+
+    private static ModoAutomacao LerModo(JsonObject? o) => Json.Texto(Json.Campo(o, "modo")) switch
+    {
+        "manual" => ModoAutomacao.Manual,
+        "recomendar" => ModoAutomacao.Recomendar,
+        "automatico" => ModoAutomacao.Automatico,
+        _ => Bool(o, "ligada", false) ? ModoAutomacao.Recomendar : ModoAutomacao.Manual,
+    };
+
+    private static PreferenciasCura LerCura(JsonNode? no)
+    {
+        if (no is not JsonObject o)
+            return Padrao.Cura;
+        var limiar = Num(Json.Campo(o, "hpLimiarPct"), double.MinValue, double.MaxValue) is double d
+            ? (int)Math.Clamp(Math.Round(d), HpLimiarMinimoPct, HpLimiarMaximoPct)
+            : HpLimiarPadraoPct;
+        return new PreferenciasCura(Bool(o, "ligada", false), limiar, Bool(o, "revive", true));
+    }
 
     public static string NomeCriterio(CriterioRotacao c) => c switch
     {

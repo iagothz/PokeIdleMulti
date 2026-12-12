@@ -31,7 +31,9 @@ public class ServicoAutomacaoTests
             Func<KindCompra, long, double?>? preco = null,
             Func<string, string?>? melhorDaHunt = null,
             Func<IReadOnlyList<CandidataRotacao>>? candidatas = null,
-            Func<string, int?>? especiePorNome = null)
+            Func<string, int?>? especiePorNome = null,
+            Action<ModoAutomacao, string>? mudarModo = null,
+            Func<long, InfoItem?>? infoItem = null)
         {
             Jogador = j ?? JogadorDe();
             S = new ServicoAutomacao(new DependenciasAutomacao(
@@ -46,7 +48,9 @@ public class ServicoAutomacaoTests
                 null,
                 null,
                 () => Agora,
-                Log));
+                Log,
+                MudarModo: mudarModo,
+                InfoItem: infoItem));
         }
     }
 
@@ -56,7 +60,6 @@ public class ServicoAutomacaoTests
     public void Com_a_chave_geral_desligada_nao_envia_nada()
     {
         var s = new Cenario(P0 with { AutoBallDex = true, Reposicao = Repor() });
-        Assert.False(s.S.Viajar("b"));
         s.S.AoEventosBatalha(new[] { Ev("""{"k":"spawn","speciesId":99}""") });
         s.S.Tique();
         Assert.Empty(s.Postados);
@@ -65,7 +68,7 @@ public class ServicoAutomacaoTests
     [Fact]
     public void Com_a_chave_ligada_viaja_liga_a_bola_e_repoe()
     {
-        var s = new Cenario(P0 with { Ligada = true, AutoBallDex = true, Reposicao = Repor() });
+        var s = new Cenario(P0 with { Modo = ModoAutomacao.Automatico, AutoBallDex = true, Reposicao = Repor() });
         Assert.True(s.S.Viajar("b"));
         s.S.AoEventosBatalha(new[] { Ev("""{"k":"spawn","speciesId":99}"""), Ev("""{"k":"morte"}"""), null });
         s.S.Tique();
@@ -82,7 +85,7 @@ public class ServicoAutomacaoTests
     [Fact]
     public void Com_sem_parar_arremessa_nos_caidos_do_evento_de_morte_mesmo_com_vip_sem_ligar_o_lancar_sem_parar()
     {
-        var s = new Cenario(P0 with { Ligada = true, BolaSemParar = true },
+        var s = new Cenario(P0 with { Modo = ModoAutomacao.Automatico, BolaSemParar = true },
             JogadorDe(capturadas: new HashSet<int> { 11 }, bolas: new Dictionary<string, long> { ["2"] = 3, ["4"] = 8 }),
             preco: (_, id) => id * 100,
             especiePorNome: _ => 11);
@@ -106,7 +109,7 @@ public class ServicoAutomacaoTests
         var s = new Cenario(
             P0 with
             {
-                Ligada = true,
+                Modo = ModoAutomacao.Automatico,
                 AutoBallDex = true,
                 MelhorAtivo = true,
                 Rotacao = P0.Rotacao with { Ligada = true, Criterio = CriterioRotacao.Xp },
@@ -126,7 +129,7 @@ public class ServicoAutomacaoTests
     public void Excecao_num_modulo_nao_para_os_outros()
     {
         var s = new Cenario(
-            P0 with { Ligada = true, Reposicao = Repor(), Rotacao = P0.Rotacao with { Ligada = true, ReavaliarMin = 1 } },
+            P0 with { Modo = ModoAutomacao.Automatico, Reposicao = Repor(), Rotacao = P0.Rotacao with { Ligada = true, ReavaliarMin = 1 } },
             JogadorDe(bolas: new Dictionary<string, long> { ["1"] = 0 }),
             candidatas: () => throw new InvalidOperationException("quebrou"));
         s.S.Tique();
@@ -141,7 +144,7 @@ public class ServicoAutomacaoTests
     public void Excecao_num_modulo_anterior_nao_impede_a_rotacao_que_vem_depois()
     {
         var s = new Cenario(
-            P0 with { Ligada = true, MelhorAtivo = true, Rotacao = P0.Rotacao with { Ligada = true, Criterio = CriterioRotacao.Xp, ReavaliarMin = 1 } },
+            P0 with { Modo = ModoAutomacao.Automatico, MelhorAtivo = true, Rotacao = P0.Rotacao with { Ligada = true, Criterio = CriterioRotacao.Xp, ReavaliarMin = 1 } },
             JogadorDe(level: 300),
             melhorDaHunt: _ => throw new InvalidOperationException("quebrou"),
             candidatas: () => new[] { new CandidataRotacao("h200", 200, 1, 99, 1) });
@@ -155,7 +158,7 @@ public class ServicoAutomacaoTests
     [Fact]
     public void Sem_jogador_cancela_a_viagem_e_recusa_viajar()
     {
-        var s = new Cenario(P0 with { Ligada = true });
+        var s = new Cenario(P0 with { Modo = ModoAutomacao.Automatico });
         Assert.True(s.S.Viajar("b"));
         s.S.Tique();
         s.Jogador = null;
@@ -165,4 +168,142 @@ public class ServicoAutomacaoTests
         Assert.Null(s.S.Modelo().Viagem);
         Assert.False(s.S.Viajar("b"));
     }
+
+    [Fact]
+    public void Viajar_do_usuario_funciona_em_manual_e_o_tique_nao_cancela()
+    {
+        var s = new Cenario(P0);
+        Assert.True(s.S.Viajar("b"));
+        s.Agora = 1_000;
+        s.S.Tique();
+        s.Agora = 2_000;
+        s.S.Tique();
+        var v = s.S.Modelo().Viagem;
+        Assert.NotNull(v);
+        Assert.Equal(OrigensAutomacao.Usuario, v!.Dono);
+        Assert.Equal(3, v.Tentativas);
+        Assert.All(s.Postados, c => Assert.Equal("hunt.select", c.T));
+    }
+
+    [Fact]
+    public void Hunt_select_da_rotacao_sai_com_origem_rotacao()
+    {
+        var s = new Cenario(
+            P0 with { Modo = ModoAutomacao.Automatico, Viagem = false, Rotacao = P0.Rotacao with { Ligada = true, Criterio = CriterioRotacao.Xp, ReavaliarMin = 1 } },
+            JogadorDe(level: 300, huntSlug: "a"),
+            candidatas: () => new[] { new CandidataRotacao("h200", 200, 1, 99, 1) });
+        s.S.Tique();
+        s.Agora = 120_000;
+        s.S.Tique();
+        var linha = s.S.Modelo().Comandos.First(c => c.T == "hunt.select");
+        Assert.Equal(OrigensAutomacao.Rotacao, linha.Origem);
+        Assert.Equal(SituacaoComando.Enviado, linha.Situacao);
+    }
+
+    [Fact]
+    public void Recuo_chama_MudarModo_com_o_aviso()
+    {
+        (ModoAutomacao Modo, string Aviso)? mudou = null;
+        var s = new Cenario(P0 with { Modo = ModoAutomacao.Automatico }, mudarModo: (m, a) => mudou = (m, a));
+        for (var i = 0; i < Guardiao.FalhasParaRecuar; i++)
+        {
+            s.S.Viajar("b" + i);
+            s.S.AoResultado(s.S.Emissor.ProximoId - 1, false, MotivoRecusa.Erro);
+        }
+        Assert.Equal(ModoAutomacao.Recomendar, mudou?.Modo);
+        Assert.Equal("Voltei para Recomendar depois de 5 comandos recusados seguidos; o último motivo foi erro ao enviar.", mudou?.Aviso);
+    }
+
+    [Fact]
+    public void Cura_ligada_no_automatico_configura_o_jogo_pelo_tique()
+    {
+        var s = new Cenario(
+            P0 with { Modo = ModoAutomacao.Automatico, Cura = new PreferenciasCura(true, 50, false) },
+            JogadorDe(itens: new Dictionary<string, long> { ["7"] = 3 }),
+            infoItem: id => id == 7 ? new InfoItem("heal", 10) : null);
+        s.S.Tique();
+        var auto = Assert.Single(s.Postados, c => c.T == "auto.set");
+        Assert.Contains("\"potionIds\":[7]", auto.ParaJson());
+        Assert.Equal(OrigensAutomacao.Cura, s.S.Modelo().Comandos[0].Origem);
+    }
+
+    private static ServicoAutomacao ComPasseEPrey(PreferenciasAutomacao p, Jogador j, List<Comando> postados) => new(new DependenciasAutomacao(
+        () => p, () => j, (_, c) => { postados.Add(c); return SituacaoComando.Enviado; }, (_, _) => 100, _ => null,
+        () => Array.Empty<CandidataRotacao>(), _ => null, null, null, null, () => 0, new LogMemoria(),
+        Passe: () => new EstadoPasse(1, 1, false, false, false),
+        Prey: () => new PreyDoDia("2026-12-11", [null, null], 1),
+        HuntAtual: () => null,
+        MelhoresHunts: () => []));
+
+    [Theory]
+    [InlineData(ModoAutomacao.Automatico, true, false, 2)]
+    [InlineData(ModoAutomacao.Automatico, false, false, 0)]
+    [InlineData(ModoAutomacao.Automatico, true, true, 1)]
+    [InlineData(ModoAutomacao.Automatico, false, true, 0)]
+    [InlineData(ModoAutomacao.Recomendar, true, true, 0)]
+    [InlineData(ModoAutomacao.Recomendar, true, false, 0)]
+    [InlineData(ModoAutomacao.Manual, true, false, 0)]
+    public void Passe_e_prey_so_saem_no_automatico_ligados_e_na_torre_so_o_passe(ModoAutomacao modo, bool ligados, bool naTorre, int esperados)
+    {
+        var postados = new List<Comando>();
+        var s = ComPasseEPrey(P0 with { Modo = modo, Passe = ligados, Prey = ligados }, JogadorDe(naTorre: naTorre), postados);
+        s.Tique();
+        Assert.Equal(new[] { "passe.resgatar", "prey.roletar" }.Take(esperados), postados.Select(c => c.T));
+        Assert.Equal(1, s.Modelo().Passe!.Degrau);
+        Assert.Equal(1, s.Modelo().Prey!.Dia.Liberadas);
+    }
+
+    private static readonly Hunt HuntDaConta = new("a", "A", 1, null, null, [new(1, 1)]);
+    private static readonly Hunt MelhorHunt = new("m", "M", 1, null, null, [new(2, 1)]);
+
+    private static ServicoAutomacao ComListaDoPrey(PreferenciasAutomacao p, Jogador j, List<Comando> postados, Func<long>? agora = null) => new(new DependenciasAutomacao(
+        () => p, () => j, (_, c) => { postados.Add(c); return SituacaoComando.Enviado; }, (_, _) => 100, _ => null,
+        () => Array.Empty<CandidataRotacao>(), _ => null,
+        _ => new DestinoFarm("longe", null),
+        () => "2026-12-11",
+        _ => [new PokeIdleDeck.Painel.Analise.AlvoTopCatch("a", "A", 1, [1])],
+        agora ?? (() => 0), new LogMemoria(),
+        Passe: () => new EstadoPasse(1, 1, false, false, false),
+        Prey: () => new PreyDoDia("2026-12-11", [new([1, 2], null, "dano", 1, 0), null], 1),
+        HuntAtual: () => HuntDaConta,
+        MelhoresHunts: () => [MelhorHunt]));
+
+    private static readonly PreferenciasAutomacao SoPrey = P0 with { Modo = ModoAutomacao.Automatico, Prey = true };
+
+    [Fact]
+    public void Prey_nao_escolhe_pela_hunt_que_o_farm_vai_deixar_no_mesmo_tique()
+    {
+        var postados = new List<Comando>();
+        ComListaDoPrey(SoPrey with { Farm = new PreferenciasFarm(true, "1", "Item") }, JogadorDe(), postados).Tique();
+        Assert.Contains(postados, c => c.T == "hunt.select");
+        Assert.DoesNotContain(postados, c => c.T == "prey.escolher");
+    }
+
+    [Fact]
+    public void Prey_ignora_a_hunt_temporaria_do_top_catch()
+    {
+        var postados = new List<Comando>();
+        ComListaDoPrey(SoPrey with { TopCatch = new PreferenciasTopCatch(true, 20) }, JogadorDe(automacao: Auto("""{"autoBallSemParar":true,"ballIds":[1]}""")), postados).Tique();
+        Assert.Contains("\"pk\":2", Assert.Single(postados, c => c.T == "prey.escolher").ParaJson());
+    }
+
+    [Fact]
+    public void Pedido_do_passe_recusado_tenta_de_novo_em_1_min()
+    {
+        var postados = new List<Comando>();
+        long agora = 0;
+        var s = ComListaDoPrey(P0 with { Modo = ModoAutomacao.Automatico, Passe = true }, JogadorDe(), postados, () => agora);
+        s.Tique();
+        s.AoResultado(1, false, MotivoRecusa.Timeout);
+        agora = ColetaPasse.SeguradoMs - 1;
+        s.Tique();
+        Assert.Single(postados);
+        agora = ColetaPasse.SeguradoMs;
+        s.Tique();
+        Assert.Equal(2, postados.Count);
+    }
+
+    [Fact]
+    public void Modelo_avisa_que_esta_na_torre() =>
+        Assert.True(ComListaDoPrey(SoPrey, JogadorDe(naTorre: true), []).Modelo().NaTorre);
 }

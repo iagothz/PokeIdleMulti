@@ -78,7 +78,7 @@ internal sealed class AbaEconomia : AbaRolavel
         _capturas.Visible = tem;
         Preencher(_capturas, (tem ? v!.Capturas : []).Select(c => new ListViewItem([c.Especie ? c.Nome : "   " + c.Nome, c.Chance, c.Bolas, c.GoldPorCaptura])
         {
-            ForeColor = c.Especie ? Theme.Text : c.SemEstoque ? Theme.Muted : c.Melhor ? Theme.Accent : Theme.Text,
+            ForeColor = c.Especie ? Theme.Text : c.SemEstoque ? Theme.Muted : c.Melhor ? Theme.Destaque : Theme.Text,
         }).ToList());
         var extras = tem ? new[] { v!.TaxaReal, v.Shiny }.Where(x => x is not null) : [];
         Definir(_extras, extras.Any() ? string.Join("\n", extras) : null);

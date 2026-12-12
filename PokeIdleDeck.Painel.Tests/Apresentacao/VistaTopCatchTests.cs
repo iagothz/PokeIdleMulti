@@ -83,7 +83,7 @@ public class VistaTopCatchTests
     [Fact]
     public void Ligar_caca_desliga_farm()
     {
-        var p = PreferenciasAutomacao.Padrao with { Ligada = true, Farm = new PreferenciasFarm(true, "70013", "Bike") };
+        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, Farm = new PreferenciasFarm(true, "70013", "Bike") };
         var novo = VistaTopCatch.LigarCaca(p, true);
         Assert.True(novo.TopCatch.Ligado);
         Assert.False(novo.Farm.Ligado);

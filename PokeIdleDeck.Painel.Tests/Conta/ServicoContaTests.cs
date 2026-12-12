@@ -512,6 +512,7 @@ public sealed class ServicoContaTests : IAsyncDisposable
     public async Task Consulta_roda_no_laco_da_conta_e_devolve_o_resultado()
     {
         _servico.ReceberDaPagina(Welcome("Ash"));
+        await Esperar(() => _servico.Atual.Nick == "Ash");
         var nick = await _servico.Consultar(a => a.Modelo().Nick).WaitAsync(TimeSpan.FromSeconds(3));
         Assert.Equal("Ash", nick);
     }

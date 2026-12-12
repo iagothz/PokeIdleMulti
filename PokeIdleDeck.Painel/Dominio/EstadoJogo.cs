@@ -76,6 +76,10 @@ public sealed class EstadoJogo(ILogPainel log)
 
     public JsonNode? TopCatchBruto => _bruto["topCatch"];
 
+    public EstadoPasse? Passe(long agoraDoJogo) => _bruto.Count == 0 ? null : PasseBatalha.Calcular(_bruto["passe"], agoraDoJogo);
+
+    public PreyDoDia? Prey(long agoraDoJogo) => _bruto.Count == 0 ? null : PreyDoDia.Ler(_bruto["automation"], agoraDoJogo);
+
     public JsonNode? PokedexBruto => _bruto["pokedex"];
 
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> TabelaTipos => _tabelaTipos;

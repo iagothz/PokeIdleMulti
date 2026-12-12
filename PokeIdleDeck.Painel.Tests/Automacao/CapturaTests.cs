@@ -181,7 +181,16 @@ public class CapturaTests
     {
         Assert.Equal(2, CapturaCaidos.EscolherBola(JogadorDe(bolas: Bolas(("1", 0), ("2", 5), ("4", 9))), null, Preco));
         Assert.Equal(2, CapturaCaidos.EscolherBola(JogadorDe(bolas: Bolas(("2", 5), ("4", 0))), 4, Preco));
-        Assert.Equal(7, CapturaCaidos.EscolherBola(JogadorDe(bolas: Bolas(("9", 1), ("7", 1))), null, _ => null));
+    }
+
+    [Fact]
+    public void Ignora_bola_sem_preco_em_gold_como_a_Beast_Ball()
+    {
+        double? ComBeast(long id) => id == 8 ? 0 : Preco(id);
+        Assert.Equal(2, CapturaCaidos.EscolherBola(JogadorDe(bolas: Bolas(("8", 20), ("2", 5))), null, ComBeast));
+        Assert.Equal(2, CapturaCaidos.EscolherBola(JogadorDe(bolas: Bolas(("9", 20), ("2", 5))), null, Preco));
+        Assert.Equal(2, CapturaCaidos.EscolherBola(JogadorDe(bolas: Bolas(("8", 20), ("2", 5), ("4", 0))), 4, ComBeast));
+        Assert.Null(CapturaCaidos.EscolherBola(JogadorDe(bolas: Bolas(("8", 20), ("9", 3))), null, ComBeast));
     }
 
     [Fact]

@@ -50,4 +50,11 @@ public sealed class VistaOpcoesTests
             v.Diagnostico.Select(d => (d.Rotulo, Plano(d.Valor))));
         Assert.Contains("Login capturado: sim", Plano(string.Join("\n", v.Textos())));
     }
+
+    [Fact]
+    public void Textos_da_reconexao()
+    {
+        Assert.Equal("Reconectar sozinho (todas as contas)", VistaOpcoes.TextoReconectar);
+        Assert.Equal("Se o jogo cair, recarrega a conta após 90 s e tenta de novo em 1, 2, 5 e 10 min. Se a conta for aberta em outro aparelho, retoma uma vez depois de 5 min.", VistaOpcoes.DicaReconectar);
+    }
 }

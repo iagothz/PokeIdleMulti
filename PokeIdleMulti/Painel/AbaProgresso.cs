@@ -10,7 +10,7 @@ internal sealed class AbaProgresso : AbaRolavel
     private readonly Label _vazio = Rotulo(Theme.Muted);
     private readonly Label _tituloMetas = Titulo("Metas de nível");
     private readonly Label _ritmo = Rotulo(Theme.Muted);
-    private readonly Label _bonus = Rotulo(Theme.Accent);
+    private readonly Label _bonus = Rotulo(Theme.Destaque);
     private readonly LinhaMeta _treinador = new("Treinador");
     private readonly LinhaMeta _ativo = new("Ativo");
     private readonly Label _tituloCurva = Titulo("");
@@ -19,7 +19,7 @@ internal sealed class AbaProgresso : AbaRolavel
     private readonly ListView _projecao = Tabela(("Nível", 70, HorizontalAlignment.Left), ("Golpes", 60, HorizontalAlignment.Right), ("XP/h", 80, HorizontalAlignment.Right), ("Gold/h", 80, HorizontalAlignment.Right), ("Chega em", 90, HorizontalAlignment.Right));
     private readonly Label _limite = Rotulo(Theme.Muted);
     private readonly Label _avisoCurva = Rotulo(Theme.Warn);
-    private readonly Label _evolucao = Rotulo(Theme.Accent);
+    private readonly Label _evolucao = Rotulo(Theme.Destaque);
     private readonly Label _tituloXpShare = Titulo("XP Share");
     private readonly ListView _xpShare = Tabela(("Pokémon", 200, HorizontalAlignment.Left), ("XP/h", 80, HorizontalAlignment.Right), ("Próximo nível", 120, HorizontalAlignment.Right));
     private readonly Label _notaXpShare = Rotulo(Theme.Muted);

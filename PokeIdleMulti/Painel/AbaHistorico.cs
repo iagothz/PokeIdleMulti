@@ -118,7 +118,7 @@ internal sealed class AbaHistorico : AbaRolavel
                 l.LucroH,
             ])
             {
-                ForeColor = l.Aberta ? Theme.Accent : CoresNota.De(l.LucroNota) ?? Theme.Text,
+                ForeColor = l.Aberta ? Theme.Destaque : CoresNota.De(l.LucroNota) ?? Theme.Text,
                 ToolTipText = l.XpExtra is null ? VistaHistorico.DicaLinha : $"{l.XpExtra} — {VistaHistorico.DicaLinha}",
             }).ToList());
             _mais.Visible = v?.MostrarMais is not null;

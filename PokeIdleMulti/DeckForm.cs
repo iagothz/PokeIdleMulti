@@ -83,6 +83,7 @@ internal sealed partial class DeckForm : Form
     private readonly bool[] _hasSniper = new bool[Accounts];
     private readonly ToolStripButton _fullscreenButton = new("⛶ Tela cheia");
     private readonly ToolStripButton _painelButton = new("▤ Painel");
+    private readonly ToolStripButton _pausaButton = new(TextoPausarTudo);
     private readonly PainelLateral _painel = new() { Dock = DockStyle.Right };
     private readonly Splitter _divisor = new() { Dock = DockStyle.Right, Width = 4, BackColor = Theme.Border, MinSize = PainelLateral.LarguraMinima, MinExtra = 300 };
     private readonly ServicoConta[] _servicos = new ServicoConta[Accounts];
@@ -172,6 +173,7 @@ internal sealed partial class DeckForm : Form
                 SpriteMs = _config.SpriteMs,
                 RestockConfig = _config.Restock[i],
                 PvpOn = _config.Pvp[i],
+                ReconnectOn = _config.ReconectarSozinho,
                 PvpScreen = _config.PvpScreen[i],
                 PvpSpeed = _config.PvpSpeed[i],
                 // O jogo-teste não conecta: o autoteste liga o vigia só no teste dele.
@@ -186,6 +188,7 @@ internal sealed partial class DeckForm : Form
             pane.FocusRequested += p => ToggleFocus(p.Index);
             pane.ReloadRequested += p => _ = p.ReloadCleanAsync();
             pane.FullscreenRequested += _ => ToggleFullscreen();
+            pane.PauseRequested += _ => PausarTudo();
             pane.SettingsChanged += OnPaneSettingsChanged;
             pane.Clicked += (p, click) => _ = EchoAsync(p, click);
             pane.PowerRequested += p => _ = SetPaneOffAsync(p.Index, !p.Off);
@@ -304,7 +307,11 @@ internal sealed partial class DeckForm : Form
         _painelButton.Alignment = ToolStripItemAlignment.Right;
         _painelButton.ToolTipText = "Mostra ou esconde o painel da direita, com os dados de uma conta por vez";
         _painelButton.Click += (_, _) => AlternarPainel();
+        _pausaButton.Alignment = ToolStripItemAlignment.Right;
+        _pausaButton.ToolTipText = "Para as automações da aba Automação em todas as contas por 30 min (F8). A Recompra e a fila de PvP do cabeçalho seguem como estão; os seus cliques continuam valendo.";
+        _pausaButton.Click += (_, _) => AlternarPausa();
         _bar.Items.Add(_painelButton);
+        _bar.Items.Add(_pausaButton);
         _bar.Items.Add(_fullscreenButton);
         _bar.Items.Add(_ultraButton);
         _bar.Items.Add(_extensionsButton);
@@ -724,6 +731,11 @@ internal sealed partial class DeckForm : Form
         if (e.KeyCode == Keys.F11)
         {
             ToggleFullscreen();
+            e.Handled = true;
+        }
+        else if (e.KeyCode == Keys.F8)
+        {
+            PausarTudo();
             e.Handled = true;
         }
         base.OnKeyDown(e);
@@ -3639,8 +3651,6 @@ internal sealed partial class DeckForm : Form
             await stuckPane.CheckGameOpenAsync();
             int stuckLoads = stuckPane.Loads - loadsBefore;
             await Eval(stuckPane, "document.querySelector('#login').remove(); 1");
-            // Com o aviso "conta aberta em outro lugar" por cima da tela de abertura, não recarrega (tomaria a sessão do
-            // outro aparelho): para de vigiar e avisa no cabeçalho.
             int loadsTaken = stuckPane.Loads;
             stuckPane.Reload();
             await WaitFor(() => stuckPane.Loads > loadsTaken && stuckPane.Status == PaneStatus.Ok, 15);
@@ -3657,7 +3667,7 @@ internal sealed partial class DeckForm : Form
             Check("jogo que não abre: preso na tela de abertura além do tempo, a conta recarrega sozinha; com o login à vista, para",
                 stuckReloads == 1 && stuckReloaded && stuckAfterLogin == 0 && stuckLoads == 2
                 && openingText.Contains("o jogo não abriu em 1 s (carga ?%): recarregando (1ª vez)")
-                && takenStays && takenNote.Contains("aberta em outro lugar: o deck não recarrega"),
+                && takenStays && takenNote.Contains("aberta em outro aparelho · retomo em 5 min"),
                 $"recargas={stuckReloads} recarregou={stuckReloaded} depois do login={stuckAfterLogin} cargas={stuckLoads} " +
                 $"outro lugar={takenStays}/'{takenNote}' log='{openingText.Trim()}'");
 

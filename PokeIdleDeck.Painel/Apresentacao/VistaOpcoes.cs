@@ -16,6 +16,9 @@ public sealed record VistaOpcoes(
 {
     public const string TextoSemConta = "Aguardando o jogador entrar no jogo para abrir os dados da conta.";
     public const string TituloBackup = "Backup em arquivo";
+    public const string TituloReconexao = "Reconexão";
+    public const string TextoReconectar = "Reconectar sozinho (todas as contas)";
+    public const string DicaReconectar = "Se o jogo cair, recarrega a conta após 90 s e tenta de novo em 1, 2, 5 e 10 min. Se a conta for aberta em outro aparelho, retoma uma vez depois de 5 min.";
     public const string TextoBackupAutomatico = "Backup automático";
     public const string TextoFazerBackup = "Fazer backup";
     public const string TextoImportarBackup = "Importar…";

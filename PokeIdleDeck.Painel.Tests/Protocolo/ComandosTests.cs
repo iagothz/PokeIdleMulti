@@ -116,4 +116,25 @@ public class ComandosTests
         Assert.Equal(7, env.GetProperty("id").GetInt32());
         Assert.Equal("topcatch.pedir", env.GetProperty("comando").GetProperty("t").GetString());
     }
+
+    [Theory]
+    [InlineData("""{"t":"passe.resgatar"}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"tudo","dia":"2026-12-11","n":0}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":1,"categoria":"tudo","dia":"2026-12-11","n":0}""")]
+    [InlineData("""{"t":"prey.escolher","cartela":0,"dia":"2026-12-11","pk":4}""")]
+    public void Passe_e_prey_gratis_passam(string json) => Assert.True(Aceita(json));
+
+    [Theory]
+    [InlineData("""{"t":"passe.comprarVip"}""")]
+    [InlineData("""{"t":"passe.resgatar","vip":true}""")]
+    [InlineData("""{"t":"prey.desbloquear"}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"pokemon","dia":"2026-12-11","n":0}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"bonus","dia":"2026-12-11","n":0}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"estrelas","dia":"2026-12-11","n":0}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"tudo","dia":"2026-12-11","n":1}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":2,"categoria":"tudo","dia":"2026-12-11","n":0}""")]
+    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"tudo","dia":"hoje","n":0}""")]
+    [InlineData("""{"t":"prey.escolher","cartela":0,"dia":"2026-12-11"}""")]
+    [InlineData("""{"t":"prey.escolher","cartela":0,"dia":"2026-12-11","pk":0}""")]
+    public void Passe_e_prey_pagos_ou_invalidos_nao_passam(string json) => Assert.False(Aceita(json));
 }

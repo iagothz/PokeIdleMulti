@@ -27,7 +27,15 @@ public sealed class Rotacao
         _o = o;
     }
 
-    private static double Valor(CandidataRotacao c, CriterioRotacao criterio) => criterio switch
+    public static IReadOnlyList<string> Melhores(IEnumerable<CandidataRotacao> candidatas, double nivel, CriterioRotacao criterio) =>
+        candidatas
+            .Where(c => c.Nivel <= nivel)
+            .OrderByDescending(c => Valor(c, criterio))
+            .ThenBy(c => c.Confianca == PokeIdleDeck.Painel.Analise.Confianca.Baixa ? 1 : 0)
+            .Select(c => c.Slug)
+            .ToList();
+
+    internal static double Valor(CandidataRotacao c, CriterioRotacao criterio) => criterio switch
     {
         CriterioRotacao.Xp => c.XpH,
         CriterioRotacao.Nivel => c.Nivel,

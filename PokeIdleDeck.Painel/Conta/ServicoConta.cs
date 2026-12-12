@@ -15,6 +15,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
 {
     private const string PrefixoResultado = MensagemPagina.Prefixo + "{\"tipo\":\"resultadoComando\"";
     private const string PrefixoDiagnostico = MensagemPagina.Prefixo + "{\"tipo\":\"diagnostico\"";
+    private const string PrefixoConexao = MensagemPagina.Prefixo + "{\"tipo\":\"conexao\"";
     private static readonly TimeSpan Inatividade = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan EsperaResposta = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan IntervaloEvento = TimeSpan.FromMilliseconds(250);
@@ -28,7 +29,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     private readonly ILogPainel _log;
     private readonly Func<string, Task> _postarNaPagina;
     private readonly TimeProvider _relogio;
-    private readonly Channel<(string Bruto, int Geracao)> _fila;
+    private readonly Channel<(string Bruto, int Geracao, int Conexao)> _fila;
     private readonly Channel<Action> _acoes = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
     private readonly AplicacaoConta _aplicacao;
     private readonly LimitadorComandos _limitador = new();
@@ -42,6 +43,9 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     private volatile Instantaneo _base;
     private volatile BancoConta? _banco;
     private volatile bool _estadoRecebeuWelcome;
+    private volatile bool _socketAberto;
+    private int _conexao;
+    private volatile int _conexaoDoLogin;
     private volatile TaskCompletionSource _portao = Liberado();
     private string? _nickComFalha;
     private long _ultimaMensagemTicks = -1;
@@ -67,20 +71,21 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         _postarNaPagina = postarNaPagina;
         _relogio = relogio ?? TimeProvider.System;
         _aplicacao = new AplicacaoConta(_log, config ?? ConfigPainel.Padrao, AgoraMs);
-        var postador = new PostadorSimulacao(c => EnviarAsync(c), a => _acoes.Writer.TryWrite(a), _log.ComModulo("automacao"));
-        postador.Resultado += (id, enviado, motivo) =>
+        var postador = new PostadorJogo(c => EnviarAsync(c), a => _acoes.Writer.TryWrite(a), _log.ComModulo("automacao"));
+        postador.Resultado += (id, enviado, recusa) =>
         {
-            _aplicacao.Automacao.AoResultado(id, enviado, motivo);
+            _aplicacao.Automacao.AoResultado(id, enviado, recusa);
             PublicarModelo();
         };
         postador.ResultadoPorTipo += _aplicacao.AoResultadoComandoMercado;
         _aplicacao.MercadoMudou += PublicarModelo;
         _aplicacao.DefinirPostador(postador.Postar);
+        _aplicacao.DefinirConexao(() => _socketAberto && _estadoRecebeuWelcome && _conexaoDoLogin == Volatile.Read(ref _conexao));
         _base = new Instantaneo(conta, false, null, null, null, null, null, null, 0, 0);
         _ultimoCheckpoint = _relogio.GetUtcNow();
         _ultimoBackup = _ultimoCheckpoint;
         _aplicacao.SessaoEncerrada += BackupAutomatico;
-        _fila = Channel.CreateBounded<(string, int)>(
+        _fila = Channel.CreateBounded<(string, int, int)>(
             new BoundedChannelOptions(capacidadeFila) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true },
             _ => Interlocked.Increment(ref _descartadas));
         _laco = Task.Run(() => ProcessarAsync(_cancelamento.Token));
@@ -164,9 +169,14 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
             ResolverResultado(bruto);
             return;
         }
+        if (bruto.StartsWith(PrefixoConexao, StringComparison.Ordinal))
+        {
+            LerConexao(bruto);
+            return;
+        }
         if (!bruto.StartsWith(PrefixoDiagnostico, StringComparison.Ordinal))
             Interlocked.Exchange(ref _ultimaMensagemTicks, _relogio.GetUtcNow().UtcTicks);
-        _fila.Writer.TryWrite((bruto, Volatile.Read(ref _geracao)));
+        _fila.Writer.TryWrite((bruto, Volatile.Read(ref _geracao), Volatile.Read(ref _conexao)));
     }
 
     public void DefinirCatalogos(CatalogoEspecies especies, CatalogoItens itens) =>
@@ -232,7 +242,35 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
             PublicarModelo();
         });
 
-    public async Task<ResultadoComando> EnviarAsync(Comando? comando, CancellationToken ct = default)
+    public Task<ResultadoComando> EnviarLeituraAsync(Comando? comando, CancellationToken ct = default) =>
+        comando is not null && Comandos.DeLeitura.Contains(comando.T)
+            ? EnviarAsync(comando, ct)
+            : Task.FromResult(Registrar(new ResultadoComando(0, comando?.T ?? "", false, MotivoRecusa.Invalido)));
+
+    public void PausarAutomacao(DateTimeOffset ate) => NoLaco(() => _aplicacao.PausarAutomacao(ate.ToUnixTimeMilliseconds()));
+
+    public void RetomarAutomacao() => NoLaco(_aplicacao.RetomarAutomacao);
+
+    private void LerConexao(string bruto)
+    {
+        try
+        {
+            var dados = JsonNode.Parse(bruto.AsSpan(MensagemPagina.Prefixo.Length).ToString())?["dados"];
+            var aberta = dados?["aberta"]?.GetValue<bool>() == true;
+            var nova = aberta && dados?["nova"]?.GetValue<bool>() == true;
+            if (nova || (_socketAberto && !aberta))
+                Interlocked.Increment(ref _conexao);
+            if (aberta != _socketAberto)
+                _log.Info(aberta ? "Conexão com o jogo aberta" : "Conexão com o jogo fechada");
+            _socketAberto = aberta;
+        }
+        catch (Exception erro) when (erro is System.Text.Json.JsonException or InvalidOperationException or FormatException)
+        {
+            _log.Warn("Aviso de conexão inválido da página", null, erro);
+        }
+    }
+
+    internal async Task<ResultadoComando> EnviarAsync(Comando? comando, CancellationToken ct = default)
     {
         if (comando is null)
             return Registrar(new ResultadoComando(0, "", false, MotivoRecusa.Invalido));
@@ -465,7 +503,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
                     continue;
                 try
                 {
-                    Processar(item.Bruto);
+                    Processar(item.Bruto, item.Conexao);
                 }
                 catch (Exception erro)
                 {
@@ -503,7 +541,7 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         return !_encerrado;
     }
 
-    private void Processar(string bruto)
+    private void Processar(string bruto, int conexao)
     {
         var msg = MensagemPagina.Ler(bruto);
         if (msg is null)
@@ -522,6 +560,8 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         EncerrarSeTrocouDeConta(dados);
         var resultado = _aplicacao.Receber(dados, AgoraMs());
         Interlocked.Increment(ref _processadas);
+        if (AplicacaoConta.TrazEstadoCheio(dados))
+            _conexaoDoLogin = conexao;
         if (resultado is ResultadoAplicacao.Welcome or ResultadoAplicacao.Estado)
             Atualizar();
     }

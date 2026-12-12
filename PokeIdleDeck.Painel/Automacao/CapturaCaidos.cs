@@ -35,8 +35,12 @@ public sealed class CapturaCaidos
             .ToList();
         if (preferida is long p && comEstoque.Contains(p))
             return p;
-        double Custo(long id) => precoBola(id) ?? double.PositiveInfinity;
-        return comEstoque.OrderBy(Custo).ThenBy(id => id).Select(id => (long?)id).FirstOrDefault();
+        return comEstoque
+            .Where(id => precoBola(id) is > 0)
+            .OrderBy(id => precoBola(id))
+            .ThenBy(id => id)
+            .Select(id => (long?)id)
+            .FirstOrDefault();
     }
 
     public void AoEventos(IEnumerable<JsonNode?> eventos)

@@ -124,4 +124,28 @@ public class VistaSessaoTests
             VistaSessao.TextoAvisoSazonal(m, EfeitoSazonal.Ganhou, null));
         Assert.Equal("O dia sazonal mudou de FIRE para WATER." + Cauda, VistaSessao.TextoAvisoSazonal(m, null, "Charmander"));
     }
+
+    [Fact]
+    public void Faixa_mostra_o_modo_e_Pausado_ganha()
+    {
+        var m = new ModeloConta(null, null, null, null, new ResumoFaixa(false, null, null, null, null), 0, 0, [])
+        {
+            Automacao = new PokeIdleDeck.Painel.Automacao.ModeloAutomacao(true, false, null, null, [], null, null, Modo: PokeIdleDeck.Painel.Automacao.ModoAutomacao.Automatico),
+        };
+        Assert.Contains(VistaSessao.Faixa(m), i => i.Rotulo == "Automação" && i.Valor == "Ligada");
+        m = m with { Automacao = m.Automacao! with { Modo = PokeIdleDeck.Painel.Automacao.ModoAutomacao.Recomendar } };
+        Assert.Contains(VistaSessao.Faixa(m), i => i.Rotulo == "Automação" && i.Valor == "Sugere");
+        m = m with { Automacao = m.Automacao! with { PausaAte = 1 } };
+        Assert.Contains(VistaSessao.Faixa(m), i => i.Rotulo == "Automação" && i.Valor == "Pausada");
+    }
+
+    [Fact]
+    public void Faixa_nao_mostra_automacao_em_manual()
+    {
+        var m = new ModeloConta(null, null, null, null, new ResumoFaixa(false, null, null, null, null), 0, 0, [])
+        {
+            Automacao = new PokeIdleDeck.Painel.Automacao.ModeloAutomacao(false, false, null, null, [], null, null),
+        };
+        Assert.DoesNotContain(VistaSessao.Faixa(m), i => i.Rotulo == "Automação");
+    }
 }

@@ -89,7 +89,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     public void Sem_jogador_nao_decide_nem_grava()
     {
         var app = Criar();
-        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Ligada = true, BolaSemParar = true });
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, BolaSemParar = true });
         app.TiqueAutomacao();
         Assert.Empty(app.Automacao.Modelo().Comandos);
         Assert.Null(app.Modelo().TopCatch);
@@ -99,7 +99,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     public void Preferencias_vao_para_o_meta_e_voltam_ao_reabrir()
     {
         var app = Criar();
-        var p = PreferenciasAutomacao.Padrao with { Ligada = true, Rotacao = PreferenciasAutomacao.Padrao.Rotacao with { MargemPct = 12 } };
+        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Rotacao = PreferenciasAutomacao.Padrao.Rotacao with { MargemPct = 12 } };
         app.SalvarPreferenciasAutomacao(p);
         Assert.Equal(p.ParaJson().ToJsonString(), _banco.LerMeta(PreferenciasAutomacao.ChaveMeta));
         var outra = Criar();
@@ -118,7 +118,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     public void Salvar_sem_nick_nao_grava()
     {
         var app = Criar(comRepositorio: false);
-        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Ligada = true });
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico });
         Assert.True(app.PreferenciasAutomacao.Ligada);
         Assert.Null(_banco.LerMeta(PreferenciasAutomacao.ChaveMeta));
     }
@@ -128,7 +128,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     {
         var app = Criar();
         app.Receber(Welcome(), _agora);
-        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Ligada = true });
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico });
         Assert.True(app.Automacao.Viajar("geodude"));
         Assert.Equal(SituacaoComando.Simulado, app.Automacao.Modelo().Comandos[0].Situacao);
         Assert.Equal("hunt.select", app.Automacao.Modelo().Comandos[0].T);
@@ -147,7 +147,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
         }), _agora);
         app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with
         {
-            Ligada = true,
+            Modo = ModoAutomacao.Automatico,
             Rotacao = new PreferenciasRotacao(true, CriterioRotacao.Nivel, 1, 5),
         });
         app.TiqueAutomacao();
@@ -170,7 +170,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
         app.Receber(Welcome(), _agora);
         app.Automacao.PedirTopCatch();
         Assert.NotEqual(antigo, ids[^1]);
-        app.Automacao.AoResultado(antigo, false, "limite");
+        app.Automacao.AoResultado(antigo, false, MotivoRecusa.Limite);
         Assert.Equal(SituacaoComando.Enviado, app.Automacao.Modelo().Comandos[0].Situacao);
     }
 
@@ -230,7 +230,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     {
         var app = Criar();
         app.Receber(Welcome(), _agora);
-        Assert.False(app.AlterarPreferenciasAutomacao(p => p with { Ligada = true }, "Misty"));
+        Assert.False(app.AlterarPreferenciasAutomacao(p => p with { Modo = ModoAutomacao.Automatico }, "Misty"));
         Assert.False(app.PreferenciasAutomacao.Ligada);
         Assert.Null(_banco.LerMeta(PreferenciasAutomacao.ChaveMeta));
         Assert.Contains(_log.Linhas, l => l.Nivel == NivelLog.Warn && l.Msg.Contains("outra conta"));
@@ -241,7 +241,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     {
         var app = Criar();
         app.Receber(Welcome(), _agora);
-        Assert.True(app.AlterarPreferenciasAutomacao(p => p with { Ligada = true }, "iagoths"));
+        Assert.True(app.AlterarPreferenciasAutomacao(p => p with { Modo = ModoAutomacao.Automatico }, "iagoths"));
         Assert.True(app.AlterarPreferenciasAutomacao(p => p with { Rotacao = p.Rotacao with { MargemPct = 12 } }, "Iagoths"));
         Assert.True(app.PreferenciasAutomacao.Ligada);
         Assert.Equal(12, app.PreferenciasAutomacao.Rotacao.MargemPct);
@@ -254,5 +254,97 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
         var regra = PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 1) with { Alvo = 5_000_000 };
         app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Reposicao = PreferenciasAutomacao.Padrao.Reposicao with { Regras = [regra] } });
         Assert.Equal(Criar().PreferenciasAutomacao.ParaJson().ToJsonString(), app.PreferenciasAutomacao.ParaJson().ToJsonString());
+    }
+
+    [Fact]
+    public void Pausa_sobrevive_a_troca_de_conta()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), _agora);
+        app.PausarAutomacao(_agora + 1000);
+        using var outro = BancoConta.Abrir(_pasta, "Misty");
+        app.UsarRepositorio(new RepositorioSessoes(outro, _log));
+        app.Receber(Welcome(), _agora);
+        Assert.Equal(_agora + 1000, app.Automacao.Modelo().PausaAte);
+        app.RetomarAutomacao();
+        Assert.Null(app.Automacao.Modelo().PausaAte);
+    }
+
+    [Fact]
+    public void Recuo_volta_para_recomendar_e_mostra_o_aviso_ate_escolher_o_modo_de_novo()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), _agora);
+        app.DefinirPostador((_, _) => SituacaoComando.Enviado);
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico });
+        for (var i = 0; i < Guardiao.FalhasParaRecuar; i++)
+        {
+            app.Automacao.Viajar("h" + i);
+            app.Automacao.AoResultado(app.Automacao.Emissor.ProximoId - 1, false, MotivoRecusa.Timeout);
+        }
+        Assert.Equal(ModoAutomacao.Recomendar, app.PreferenciasAutomacao.Modo);
+        Assert.StartsWith("Voltei para Recomendar", app.Modelo().Automacao!.Aviso);
+        app.SalvarPreferenciasAutomacao(app.PreferenciasAutomacao with { Modo = ModoAutomacao.Automatico });
+        Assert.Null(app.Modelo().Automacao!.Aviso);
+    }
+
+    [Fact]
+    public void Passe_e_prey_usam_o_relogio_do_jogo_e_nao_o_do_computador()
+    {
+        var app = Criar();
+        _agora = DateTimeOffset.Parse("2026-12-12T00:05:00-03:00").ToUnixTimeMilliseconds();
+        var servidor = DateTimeOffset.Parse("2026-12-11T17:58:00-03:00").ToUnixTimeMilliseconds();
+        var ontem = PokeIdleDeck.Painel.Dominio.PasseBatalha.Dia(servidor);
+        app.Receber(Welcome(e =>
+        {
+            e["servidorAgora"] = servidor;
+            e["passe"] = new JsonObject { ["ultimo"] = ontem, ["degrau"] = 4 };
+        }), _agora);
+        var m = app.Modelo().Automacao!;
+        Assert.True(m.Passe!.JaPegouHoje);
+        Assert.Equal("2026-12-11", m.Prey!.Dia.Dia);
+        _agora += 3 * 60_000;
+        Assert.Equal("2026-12-12", app.Modelo().Automacao!.Prey!.Dia.Dia);
+    }
+
+    [Fact]
+    public void Prey_escolhe_da_hunt_atual_no_automatico()
+    {
+        var app = Criar();
+        var postados = new List<string>();
+        app.DefinirPostador((_, c) => { postados.Add(c.ParaJson()); return SituacaoComando.Enviado; });
+        app.Receber(Welcome(e =>
+        {
+            e["servidorAgora"] = _agora;
+            e["huntSlug"] = "oddish";
+            e["automation"] = JsonNode.Parse("""{"prey":{"dia":"2026-11-29","cartelas":[{"lista":[1,43],"bonus":"dano","est":1,"n":[0,0,0]}]}}""");
+        }, w => w["hunts"] = JsonNode.Parse("""[{"slug":"oddish","nome":"Oddish","nivel":1,"especies":[{"pokeId":43,"pontos":1}]}]""")), _agora);
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Prey = true });
+        app.TiqueAutomacao();
+        Assert.Contains("""{"t":"prey.escolher","cartela":0,"dia":"2026-11-29","pk":43}""", postados);
+    }
+
+    [Fact]
+    public void Sem_o_catalogo_de_especies_o_prey_nao_escolhe_pelo_ranking()
+    {
+        var app = new AplicacaoConta(_log, ConfigPainel.Padrao with { SessaoMinimaMs = 0 }, () => _agora);
+        app.UsarRepositorio(new RepositorioSessoes(_banco, _log));
+        var postados = new List<string>();
+        app.DefinirPostador((_, c) => { postados.Add(c.T); return SituacaoComando.Enviado; });
+        app.Receber(Welcome(e =>
+        {
+            e["servidorAgora"] = _agora;
+            e["huntSlug"] = null;
+            e["automation"] = JsonNode.Parse("""{"prey":{"dia":"2026-11-29","cartelas":[{"lista":[1,43],"bonus":"dano","est":1,"n":[0,0,0]}]}}""");
+        }, w => w["hunts"] = JsonNode.Parse("""[{"slug":"oddish","nome":"Oddish","nivel":1,"especies":[{"pokeId":43,"pontos":1}]}]""")), _agora);
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Prey = true });
+        app.TiqueAutomacao();
+        Assert.DoesNotContain("prey.escolher", postados);
+        Assert.Equal(PreyAutomatico.MotivoSemRanking, app.Modelo().Automacao!.Prey!.Motivos[0]);
+        var (especies, itens) = CatalogoTests.Catalogos();
+        app.DefinirCatalogos(especies, itens);
+        _agora += 60_000;
+        app.TiqueAutomacao();
+        Assert.Contains("prey.escolher", postados);
     }
 }

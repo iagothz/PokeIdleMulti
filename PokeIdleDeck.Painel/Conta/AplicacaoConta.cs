@@ -111,6 +111,7 @@ public sealed partial class AplicacaoConta
             _aguardandoEstadoCheio = false;
             Invalidar();
         }
+        AcertarRelogioDoJogo(dados, recebidoEm);
         var resultado = _estado.AplicarMensagem(dados);
         if (resultado == ResultadoAplicacao.Batalha && dados?["ev"] is JsonArray ev)
         {
@@ -141,7 +142,7 @@ public sealed partial class AplicacaoConta
         Invalidar();
     }
 
-    private static bool TrazEstadoCheio(JsonNode? dados)
+    internal static bool TrazEstadoCheio(JsonNode? dados)
     {
         var t = Json.Texto(Json.Campo(dados as JsonObject, "t"));
         return t == "welcome" || (t == "estado" && dados?["estado"]?["cheio"] is JsonValue v && v.TryGetValue<bool>(out var cheio) && cheio);
@@ -299,7 +300,7 @@ public sealed partial class AplicacaoConta
             HuntDasAnalises(atual, jogador),
             ativo is not null)
         {
-            Automacao = Automacao.Modelo(),
+            Automacao = Automacao.Modelo() with { Aviso = _avisoAutomacao },
             TopCatch = MontarTopCatchMemo(jogador),
             Shinies = _estado.RecebeuWelcome ? MontarShiniesMemo(agora) : null,
             PreferenciasAutomacao = _preferenciasAutomacao,

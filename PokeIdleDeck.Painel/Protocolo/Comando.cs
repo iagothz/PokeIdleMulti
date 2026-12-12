@@ -59,6 +59,14 @@ public sealed class Comando
 
     public static Comando RankingPedir() => Montar("ranking.pedir", ("aba", "capturas"))!;
 
+    public static Comando PasseResgatar() => Montar("passe.resgatar")!;
+
+    public static Comando? PreyRoletarGratis(int cartela, string dia) =>
+        Montar("prey.roletar", ("cartela", cartela), ("categoria", "tudo"), ("dia", dia), ("n", 0));
+
+    public static Comando? PreyEscolher(int cartela, string dia, int pk) =>
+        Montar("prey.escolher", ("cartela", cartela), ("dia", dia), ("pk", pk));
+
     public static Comando? MarketHistoricoGlobal(int pagina, int seq, string? busca = null) =>
         Montar("market.historicoGlobal", ("pagina", pagina), ("seq", seq), ("tipo", "pokemon"), ("moeda", "gold"), ("busca", busca));
 

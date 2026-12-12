@@ -154,7 +154,7 @@ internal sealed class AbaTopCatch : UserControl
         _rotuloLimite.Text = c?.RotuloLimite ?? "";
         Definir(_avisoLigar, c?.AvisoLigar);
         Definir(_status, c?.Status);
-        _status.ForeColor = c?.Destaque == true ? Theme.Accent : Theme.Warn;
+        _status.ForeColor = c?.Destaque == true ? Theme.Destaque : Theme.Warn;
         _alvo = c?.AlvoSlug;
         _pular.Visible = _alvo is not null;
         Definir(_pulados, c?.Pulados);
@@ -165,7 +165,7 @@ internal sealed class AbaTopCatch : UserControl
         var visivel = o is { Visivel: true };
         _tituloOnde.Visible = visivel;
         Definir(_resumoOnde, visivel ? o!.Resumo : null);
-        Preencher(_alvos, visivel ? o!.Linhas.Select(l => new ListViewItem([l.Hunt + (l.Alvo ? " · alvo" : l.Pulada ? " · pulada" : ""), l.Nivel, l.Faltam]) { ForeColor = l.Pulada ? Theme.Muted : l.Alvo ? Theme.Accent : Theme.Text }).ToList() : []);
+        Preencher(_alvos, visivel ? o!.Linhas.Select(l => new ListViewItem([l.Hunt + (l.Alvo ? " · alvo" : l.Pulada ? " · pulada" : ""), l.Nivel, l.Faltam]) { ForeColor = l.Pulada ? Theme.Muted : l.Alvo ? Theme.Destaque : Theme.Text }).ToList() : []);
         Definir(_maisAlvos, visivel ? o!.Mais : null);
     }
 
@@ -206,7 +206,7 @@ internal sealed class AbaTopCatch : UserControl
             Encaixar(c, largura);
     }
 
-    private static Button Botao(string texto) => new() { Text = texto, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text, Margin = new Padding(2, 4, 2, 2) };
+    private static Button Botao(string texto) => ControlesPainel.Botao(texto);
 
     private static ListView Tabela(params (string Titulo, int Largura, HorizontalAlignment Alinhamento)[] colunas)
     {

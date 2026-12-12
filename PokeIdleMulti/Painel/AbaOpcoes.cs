@@ -9,13 +9,16 @@ internal sealed class AbaOpcoes : AbaRolavel
 {
     private readonly Label _vazio = Rotulo(Theme.Muted);
     private readonly Label _tituloBackup = Titulo(VistaOpcoes.TituloBackup);
-    private readonly CheckBox _automatico = new() { Text = VistaOpcoes.TextoBackupAutomatico, AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(2, 4, 2, 2) };
+    private readonly Label _tituloReconexao = Titulo(VistaOpcoes.TituloReconexao);
+    private readonly CheckBox _reconectar = new UiSwitch(VistaOpcoes.TextoReconectar) { Margin = new Padding(2, 4, 2, 2) };
+    private readonly Label _dicaReconectar = Rotulo(Theme.Muted);
+    private readonly CheckBox _automatico = new UiSwitch(VistaOpcoes.TextoBackupAutomatico) { Margin = new Padding(2, 4, 2, 2) };
     private readonly FlowLayoutPanel _botoesBackup = Linha();
     private readonly Button _fazerBackup = Botao(VistaOpcoes.TextoFazerBackup);
     private readonly Button _importarBackup = Botao(VistaOpcoes.TextoImportarBackup);
     private readonly Button _abrirPasta = Botao(VistaOpcoes.TextoAbrirPastaBackup);
     private readonly Label _explicacao = Rotulo(Theme.Muted);
-    private readonly Label _mensagem = Rotulo(Theme.Accent);
+    private readonly Label _mensagem = Rotulo(Theme.Destaque);
     private readonly Label _tituloImportacao = Titulo(VistaOpcoes.TituloImportacao);
     private readonly Label _importacao = Rotulo();
     private readonly Label _explicacaoImportacao = Rotulo(Theme.Muted);
@@ -43,12 +46,18 @@ internal sealed class AbaOpcoes : AbaRolavel
         _limpar.ForeColor = Theme.Warn;
         _explicacaoImportacao.Text = VistaOpcoes.TextoExplicacaoImportacao;
         MostrarConfirmacao(false);
-        foreach (var c in new Control[] { _vazio, _tituloBackup, _automatico, _botoesBackup, _explicacao, _mensagem, _erroLocal, _tituloImportacao, _importacao, _explicacaoImportacao, _reimportar, _tituloHistorico, _limpeza, _tituloDiagnostico, _diagnostico, _abrirLogs })
+        foreach (var c in new Control[] { _vazio, _tituloBackup, _automatico, _botoesBackup, _explicacao, _mensagem, _erroLocal, _tituloImportacao, _importacao, _explicacaoImportacao, _reimportar, _tituloHistorico, _limpeza, _tituloReconexao, _reconectar, _dicaReconectar, _tituloDiagnostico, _diagnostico, _abrirLogs })
             Fluxo.Empilhado(c);
         _automatico.CheckedChanged += (_, _) =>
         {
             if (!_ignorarCaixa)
                 BackupAutomaticoAlterado?.Invoke(_automatico.Checked);
+        };
+        _dicaReconectar.Text = VistaOpcoes.DicaReconectar;
+        _reconectar.CheckedChanged += (_, _) =>
+        {
+            if (!_ignorarCaixa)
+                ReconectarAlterado?.Invoke(_reconectar.Checked);
         };
         _fazerBackup.Click += (_, _) => FazerBackupPedido?.Invoke();
         _importarBackup.Click += (_, _) => EscolherBackup();
@@ -70,6 +79,19 @@ internal sealed class AbaOpcoes : AbaRolavel
     public static string RaizBackup { get; set; } = "Downloads";
 
     public event Action<bool>? BackupAutomaticoAlterado;
+
+    public event Action<bool>? ReconectarAlterado;
+
+    public bool Reconectar
+    {
+        get => _reconectar.Checked;
+        set
+        {
+            _ignorarCaixa = true;
+            _reconectar.Checked = value;
+            _ignorarCaixa = false;
+        }
+    }
 
     public event Action? FazerBackupPedido;
 

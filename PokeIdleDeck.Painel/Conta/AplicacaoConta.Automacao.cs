@@ -34,6 +34,8 @@ public sealed partial class AplicacaoConta
     private Postar _postar = (_, _) => SituacaoComando.Simulado;
     private ServicoAutomacao? _automacao;
     private int _primeiroIdComando = 1;
+    private long? _pausaAte;
+    private string? _avisoAutomacao;
     private int _versaoSessoes;
     private readonly Memo<ModeloTopCatch?> _memoTopCatch = new();
     private readonly Memo<ModeloShinies> _memoShinies = new();
@@ -48,6 +50,8 @@ public sealed partial class AplicacaoConta
     public void SalvarPreferenciasAutomacao(PreferenciasAutomacao p)
     {
         p = PreferenciasAutomacao.Ler(p.ParaJson());
+        if (p.Modo != _preferenciasAutomacao.Modo)
+            _avisoAutomacao = null;
         _preferenciasAutomacao = p;
         _logAutomacao.Info("Preferências de automação alteradas", new Dictionary<string, object?> { ["ligada"] = p.Ligada });
         if (_repositorio is null)
@@ -71,6 +75,29 @@ public sealed partial class AplicacaoConta
         }
         SalvarPreferenciasAutomacao(mudar(_preferenciasAutomacao));
         return true;
+    }
+
+    public long? PausaAutomacao => _pausaAte;
+
+    public void PausarAutomacao(long ateMs)
+    {
+        _pausaAte = ateMs;
+        _logAutomacao.Info("Automação pausada", Ctx.De(("ate", DateTimeOffset.FromUnixTimeMilliseconds(ateMs).ToString("O"))));
+    }
+
+    public void RetomarAutomacao()
+    {
+        if (_pausaAte is null)
+            return;
+        _pausaAte = null;
+        _logAutomacao.Info("Automação retomada");
+    }
+
+    private void MudarModoAutomacao(ModoAutomacao modo, string aviso)
+    {
+        SalvarPreferenciasAutomacao(_preferenciasAutomacao with { Modo = modo });
+        _avisoAutomacao = aviso;
+        _logAutomacao.Warn("Modo da automação mudado sozinho", Ctx.De(("modo", PreferenciasAutomacao.NomeModo(modo)), ("aviso", aviso)));
     }
 
     public void TiqueAutomacao()
@@ -134,7 +161,47 @@ public sealed partial class AplicacaoConta
         AlvosTopCatch,
         _agora,
         _logAutomacao,
-        _primeiroIdComando));
+        _primeiroIdComando,
+        () => _conectado(),
+        () => _pausaAte,
+        MudarModoAutomacao,
+        InfoItemAutomacao,
+        () => _estado.Passe(AgoraDoJogo()),
+        () => _estado.Prey(AgoraDoJogo()),
+        () => _estado.HuntPorSlug(_estado.Jogador()?.HuntSlug),
+        MelhoresHunts,
+        id => _especies.Obter(id)?.Nome));
+
+    private long _adiantamentoDoRelogio;
+
+    private long AgoraDoJogo() => _agora() - _adiantamentoDoRelogio;
+
+    private void AcertarRelogioDoJogo(JsonNode? dados, long recebidoEm)
+    {
+        if (Json.Campo(Json.Campo(dados, "estado"), "servidorAgora") is { } s && Json.NumeroFinito(s) is double servidor && servidor > 0)
+            _adiantamentoDoRelogio = recebidoEm - (long)servidor;
+    }
+
+    private IReadOnlyList<Hunt> MelhoresHunts()
+    {
+        if (_especies.Tamanho == 0)
+            return [];
+        return Rotacao.Melhores(CandidatasRotacao(), _estado.Jogador()?.Level ?? 0, _preferenciasAutomacao.Rotacao.Criterio)
+            .Select(_estado.HuntPorSlug)
+            .OfType<Hunt>()
+            .Take(PreyAutomatico.MaximoHunts)
+            .ToList();
+    }
+
+    private Func<bool> _conectado = () => true;
+
+    public void DefinirConexao(Func<bool> conectado) => _conectado = conectado;
+
+    private InfoItem? InfoItemAutomacao(long id)
+    {
+        var item = (_estado.ItensJogo.TryGetValue(id, out var i) ? i : null) ?? _itens.Obter(id);
+        return item is null ? null : new InfoItem(item.Category, item.NpcPrice);
+    }
 
     private double? PrecoAutomacao(KindCompra kind, long id) => kind == KindCompra.Ball
         ? _estado.Bolas.TryGetValue(id, out var b) ? b.PriceGold : null

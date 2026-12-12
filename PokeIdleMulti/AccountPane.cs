@@ -15,7 +15,7 @@ internal sealed class AccountPane : UserControl
 {
     // F11 dentro da página não chega na janela do deck; o script avisa por mensagem.
     private const string KeyScript =
-        "addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); chrome.webview.postMessage('F11'); } }, true);";
+        "addEventListener('keydown', e => { if ((e.key === 'F11' || e.key === 'F8') && !e.repeat) { e.preventDefault(); chrome.webview.postMessage(e.key); } }, true);";
 
     private readonly ToolStrip _header = new ClickThroughToolStrip();
     private readonly ToolStripLabel _dot = new("●");
@@ -25,6 +25,9 @@ internal sealed class AccountPane : UserControl
     private readonly ToolStripButton _reload = new(Theme.ReloadGlyph) { Font = Theme.Symbols };
     private readonly ToolStripButton _mute = new(Theme.SoundGlyph) { Font = Theme.Symbols };
     private readonly ToolStripButton _vote = new("🗳 Votar") { Visible = false };
+    private readonly ToolStripButton _retomarSessao = new("Retomar sessão") { Visible = false };
+    private readonly PokeIdleDeck.Painel.Conta.VigiaReconexao _vigia = new();
+    private string? _statusVigia;
     private readonly ToolStripDropDownButton _lives = new("lives") { Enabled = false };
     private readonly ToolStripButton _power = new(Theme.PowerGlyph) { Font = Theme.Symbols };
     private readonly ToolStripButton _restock = new(Theme.CartGlyph) { Font = Theme.Symbols };
@@ -100,8 +103,9 @@ internal sealed class AccountPane : UserControl
         _lives.DropDownItems.Add("…");
         _header.DoubleClick += (_, _) => FocusRequested?.Invoke(this);
         _header.SizeChanged += (_, _) => FitHeader();
-        _header.Items.AddRange(new ToolStripItem[] { _dot, _name, _info, _power, _focus, _reload, _mute, _lives, _restock, _pvp, _vote });
-        foreach (var item in new ToolStripItem[] { _power, _focus, _reload, _mute, _lives, _restock, _pvp, _vote })
+        _header.Items.AddRange(new ToolStripItem[] { _dot, _name, _info, _power, _focus, _reload, _mute, _lives, _restock, _pvp, _retomarSessao, _vote });
+        _retomarSessao.Click += (_, _) => RetomarSessao();
+        foreach (var item in new ToolStripItem[] { _power, _focus, _reload, _mute, _lives, _restock, _pvp, _retomarSessao, _vote })
             Roomy(item);
 
         _offNote.Font = new Font(Font.FontFamily, 11f);
@@ -121,6 +125,8 @@ internal sealed class AccountPane : UserControl
     public event Action<AccountPane>? FocusRequested;
     public event Action<AccountPane>? ReloadRequested;
     public event Action<AccountPane>? FullscreenRequested;
+
+    public event Action<AccountPane>? PauseRequested;
     public event Action<AccountPane>? SettingsChanged;
     public event Action<AccountPane, ExtensionInfo, Point>? PopupRequested;
     public event Action<AccountPane>? VoteRequested;
@@ -282,6 +288,8 @@ internal sealed class AccountPane : UserControl
                 Diag?.Page(message);
             else if (message == "F11")
                 FullscreenRequested?.Invoke(this);
+            else if (message == "F8")
+                PauseRequested?.Invoke(this);
             else if (message is not null && Echo.Parse(message) is Echo.Click click)
                 Clicked?.Invoke(this, click);
         };
@@ -302,6 +310,59 @@ internal sealed class AccountPane : UserControl
             await prepare(core);
         _url = url;
         core.Navigate(url);
+    }
+
+    public bool ReconnectOn
+    {
+        get => _vigia.Ligado;
+        set => _vigia.Ligado = value;
+    }
+
+    private void RetomarSessao()
+    {
+        _vigia.Retomar();
+        _retomarSessao.Visible = false;
+        _statusVigia = null;
+        Diag?.Write("vigia: retomar sessão pedido");
+        Reload();
+    }
+
+    private void AplicarVigia(string state)
+    {
+        var d = _vigia.Avaliar(state, DateTimeOffset.Now);
+        _retomarSessao.Visible = _vigia.AguardandoClique;
+        if (d.Status is { } status && status != _statusVigia)
+            Note(status);
+        _statusVigia = d.Status;
+        if (d.Acao != PokeIdleDeck.Painel.Conta.AcaoVigia.Recarregar)
+            return;
+        Diag?.Write("vigia: reconexão, " + d.Status);
+        Reload();
+    }
+
+    private async Task VigiarConexaoAsync()
+    {
+        _checkingOpen = true;
+        try
+        {
+            string state;
+            try
+            {
+                state = JsonSerializer.Deserialize<string>(await WebView.ExecuteScriptAsync(OpenScript)) ?? "";
+            }
+            catch (Exception erro) when (erro is JsonException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                Diag?.Write("vigia: falha ao ler o estado do jogo: " + erro.Message);
+                return;
+            }
+            if (Core is null || Off || _openSince is not null)
+                return;
+            AplicarVigia(state);
+        }
+        finally
+        {
+            _checkingOpen = false;
+        }
     }
 
     public void Reload()
@@ -501,6 +562,11 @@ internal sealed class AccountPane : UserControl
             Stuck($"a página não carregou em {(wait / 2).TotalSeconds:0} s", () => Core.Navigate(_url));
             return;
         }
+        if (_status == PaneStatus.Ok && _openSince is null)
+        {
+            await VigiarConexaoAsync();
+            return;
+        }
         if (_status != PaneStatus.Ok || _openSince is not DateTime since)
             return;
         _checkingOpen = true;
@@ -522,10 +588,10 @@ internal sealed class AccountPane : UserControl
             {
                 _openSince = null;
                 StuckReloads = 0;
-                // Aberta em outro lugar, ou um aviso da conta: o deck não recarrega (tomaria a sessão de volta, ou não
-                // adiantaria); fica o aviso no cabeçalho.
-                if (state == "aberta em outro lugar" || state.StartsWith("aviso do jogo"))
+                if (state.StartsWith("aviso do jogo"))
                     Note($"{state}: o deck não recarrega");
+                else
+                    AplicarVigia(state);
                 return;
             }
             // Da 2ª tentativa em diante, recarrega limpo (o cache e os service workers do site podem ser o que prende).

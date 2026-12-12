@@ -8,6 +8,7 @@
   const TIPOS_COMANDO = new Set([
     'hunt.select', 'auto.set', 'shop.buy', 'ball.throw', 'team.active', 'outland.tier',
     'topcatch.pedir', 'ranking.pedir', 'market.listar', 'market.historicoGlobal',
+    'passe.resgatar', 'prey.roletar', 'prey.escolher',
   ]);
   const PREFIXO_IGNORADO = /^\{\s*"t"\s*:\s*"(campo|chat|pong|vivo|praca\.salas)"/;
   const SENSIVEIS = /^(token|tokens?Sessao|email|e-?mail|senha|password|cpf|carteira|wallet|endereco|enderecoSolana|ip|dispositivo|idDispositivo|cookie|segredo|secret)$/i;
@@ -76,6 +77,12 @@
 
   const acompanhar = (ws) => {
     socket = ws;
+    const avisarConexao = (aberta, nova = false) => {
+      if (socket === ws) publicar('conexao', { aberta, nova });
+    };
+    ws.addEventListener('open', () => avisarConexao(true, true));
+    ws.addEventListener('close', () => avisarConexao(false));
+    ws.addEventListener('error', () => avisarConexao(false));
     ws.addEventListener('message', (ev) => {
       if (typeof ev.data === 'string') enfileirar(ev.data);
     });
@@ -120,7 +127,11 @@
     }
   });
 
-  setInterval(() => publicar('diagnostico', { ...stats }), 30000);
+  setInterval(() => {
+    const conectado = !!socket && socket.readyState === 1;
+    publicar('diagnostico', { ...stats, conectado });
+    publicar('conexao', { aberta: conectado });
+  }, 30000);
 
   Object.defineProperty(window, '__deckPainel', {
     value: Object.freeze({ versao: 1, estatisticas: () => ({ ...stats }) }),

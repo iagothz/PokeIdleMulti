@@ -12,7 +12,7 @@ public enum FimViagem
     Simulada,
 }
 
-public sealed record StatusViagem(string Alvo, long Desde, int Tentativas);
+public sealed record StatusViagem(string Alvo, long Desde, int Tentativas, string Dono = OrigensAutomacao.Viagem);
 
 public sealed record ResultadoViagem(string Alvo, FimViagem Fim, long Em, int Tentativas);
 
@@ -33,17 +33,17 @@ public sealed class Viagem
         _limiteMs = limiteMs;
     }
 
-    public StatusViagem? Status => _andamento is { } a ? new StatusViagem(a.Alvo, a.Desde, a.Tentativas) : null;
+    public StatusViagem? Status => _andamento is { } a ? new StatusViagem(a.Alvo, a.Desde, a.Tentativas, a.Dono) : null;
 
     public ResultadoViagem? Ultimo { get; private set; }
 
-    public void Iniciar(string alvo)
+    public void Iniciar(string alvo, string dono = OrigensAutomacao.Viagem)
     {
         var j = _ctx.Jogador();
         if (_andamento is { } atual)
             Terminar(atual, FimViagem.Cancelada);
-        _andamento = new Andamento(alvo, _ctx.Agora(), j?.HuntSlug);
-        _ctx.Log.Info("Viagem iniciada", Ctx.De(("alvo", alvo)));
+        _andamento = new Andamento(alvo, _ctx.Agora(), j?.HuntSlug, dono);
+        _ctx.Log.Info("Viagem iniciada", Ctx.De(("alvo", alvo), ("dono", dono)));
         Tique();
     }
 
@@ -79,7 +79,7 @@ public sealed class Viagem
         if (a.Simulada || (a.UltimaTentativa is long u && agora - u < _intervaloMs))
             return;
         a.UltimaTentativa = agora;
-        if (_ctx.Enviar(Comando.HuntSelect(a.Alvo), "viagem"))
+        if (_ctx.Enviar(Comando.HuntSelect(a.Alvo), a.Dono))
         {
             a.Tentativas++;
             a.Simulada = _ctx.UltimoEnvioSimulado;
@@ -97,8 +97,10 @@ public sealed class Viagem
             _ctx.Log.Warn("Viagem interrompida", contexto);
     }
 
-    private sealed class Andamento(string alvo, long desde, string? slugVisto)
+    private sealed class Andamento(string alvo, long desde, string? slugVisto, string dono)
     {
+        public string Dono { get; } = dono;
+
         public string Alvo { get; } = alvo;
 
         public long Desde { get; } = desde;

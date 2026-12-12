@@ -11,14 +11,14 @@ internal sealed class AbaSessao : UserControl
     private readonly Label _hunt = Rotulo(negrito: true);
     private readonly Label _resumo = Rotulo(Theme.Muted);
     private readonly Label _sazonal = Rotulo(Theme.Muted);
-    private readonly Label _dicaTipo = Rotulo(Theme.Accent);
+    private readonly Label _dicaTipo = Rotulo(Theme.Destaque);
     private readonly Label _farm = Rotulo(Theme.Muted);
     private readonly Label _vazio = Rotulo(Theme.Muted);
     private readonly Label[] _alertas = Enumerable.Range(0, MaxAlertas).Select(_ => Rotulo()).ToArray();
     private readonly TableLayoutPanel _placar = new() { ColumnCount = 2, RowCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
     private readonly CartaoKpi[] _kpis = [new(), new(), new()];
     private readonly CartaoKpi _meta = new();
-    private readonly NumericUpDown _nivelMeta = new() { Minimum = 0, Maximum = 1_000_000, Width = 64, BackColor = Theme.Bar, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
+    private readonly UiStepper _nivelMeta = new() { Minimum = 0, Maximum = 1_000_000, Size = new Size(92, 28) };
     private readonly CheckBox _botaoDetalhes = new() { Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, Text = "▸ Detalhes da sessão", AutoSize = true, ForeColor = Theme.Text };
     private readonly Pilha _detalhes = new();
     private readonly TableLayoutPanel _grade = new() { ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
@@ -45,7 +45,7 @@ internal sealed class AbaSessao : UserControl
         AutoScroll = true;
         BackColor = Theme.Back;
         ForeColor = Theme.Text;
-        _botaoDetalhes.FlatAppearance.BorderColor = Theme.Border;
+        ControlesPainel.Alternavel(_botaoDetalhes);
         _placar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         _placar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         _placar.Controls.Add(_kpis[0], 0, 0);
@@ -53,7 +53,7 @@ internal sealed class AbaSessao : UserControl
         _placar.Controls.Add(_kpis[2], 0, 1);
         _placar.Controls.Add(_meta, 1, 1);
         var linhaMeta = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        linhaMeta.Controls.Add(new Label { Text = "até o nv", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 6, 2, 0) });
+        linhaMeta.Controls.Add(new Label { Text = "até o nv", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 7, 6, 0) });
         linhaMeta.Controls.Add(_nivelMeta);
         _meta.TrocarDetalhe(linhaMeta);
         _meta.Definir("Meta do treinador", Formatar.Vazio, null);
@@ -134,7 +134,7 @@ internal sealed class AbaSessao : UserControl
                 var a = i < v.Alertas.Count ? v.Alertas[i] : null;
                 Definir(_alertas[i], a?.Texto);
                 if (a is not null)
-                    _alertas[i].ForeColor = a.Aviso ? Theme.Warn : Theme.Accent;
+                    _alertas[i].ForeColor = a.Aviso ? Theme.Warn : Theme.Destaque;
             }
             _placar.Visible = _botaoDetalhes.Visible = temSessao;
             _detalhes.Visible = temSessao && _botaoDetalhes.Checked;
@@ -148,7 +148,7 @@ internal sealed class AbaSessao : UserControl
             if (v.Meta is { } meta)
             {
                 _meta.Definir(meta.Proximo ? "Meta do treinador (próximo)" : "Meta do treinador", meta.Valor, null);
-                if (!_nivelMeta.Focused)
+                if (!_nivelMeta.ContainsFocus)
                 {
                     _preenchendo = true;
                     try

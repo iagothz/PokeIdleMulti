@@ -84,20 +84,26 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
 
     private static readonly PreferenciasAutomacao Tudo = PreferenciasAutomacao.Padrao with
     {
-        Ligada = true,
+        Modo = ModoAutomacao.Automatico,
         BolaSemParar = true,
         Rotacao = new PreferenciasRotacao(true, CriterioRotacao.Nivel, 1, 5),
         Reposicao = new PreferenciasReposicao(true, 0, new[] { PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 1) }),
         TopCatch = new PreferenciasTopCatch(true, 20),
     };
 
+    private static string Conexao(bool aberta) =>
+        "painel:" + new JsonObject { ["tipo"] = "conexao", ["recebidoEm"] = 1, ["dados"] = new JsonObject { ["aberta"] = aberta } }.ToJsonString();
+
+    private IEnumerable<string> TiposPostados() => _postados.Select(f => JsonNode.Parse(f)!["comando"]!["t"]!.GetValue<string>());
+
     [Fact]
-    public async Task Modo_simulacao_nunca_posta_comando_de_acao()
+    public async Task Recomendar_nunca_posta_comando_de_acao()
     {
         var s = Novo();
         s.ReceberDaPagina(Welcome("Ana"));
+        s.ReceberDaPagina(Conexao(true));
         await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(Tudo);
+        s.SalvarPreferenciasAutomacao(Tudo with { Modo = ModoAutomacao.Recomendar });
         s.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"batalha","ev":[{"k":"morte","quem":"selvagem","slot":7,"nome":"Bellsprout"}]}""")!));
         s.PedirTopCatch(true);
         await Tiques(5);
@@ -133,7 +139,7 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         var s = Novo();
         s.ReceberDaPagina(Welcome("Ana"));
         await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Ligada = true });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico });
         s.Viajar("geodude");
         await Esperar(() => s.Atual.Modelo?.Automacao?.Viagem is not null);
         s.ReceberDaPagina(Welcome("Bia"));
@@ -148,7 +154,7 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     public async Task Salvar_sem_nick_nao_grava()
     {
         var s = Novo();
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Ligada = true });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico });
         await Tiques(2);
         Assert.False(Directory.Exists(_pasta) && Directory.EnumerateFiles(_pasta, "*.db").Any());
         s.ReceberDaPagina(Welcome("Ana"));
@@ -174,5 +180,108 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
             ["dados"] = new JsonObject { ["id"] = id, ["t"] = "topcatch.pedir", ["enviado"] = true },
         }.ToJsonString());
         await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.FirstOrDefault()?.Situacao == SituacaoComando.Confirmado);
+    }
+
+    [Fact]
+    public async Task Conexao_da_pagina_libera_e_bloqueia_a_automacao()
+    {
+        var s = Novo();
+        s.ReceberDaPagina(Welcome("Ana"));
+        s.ReceberDaPagina(Conexao(true));
+        await Esperar(() => s.Atual.Nick == "Ana");
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        await Tiques(3);
+        await Esperar(() => TiposPostados().Contains("shop.buy"));
+        while (_postados.TryDequeue(out _))
+        {
+        }
+        s.ReceberDaPagina(Conexao(false));
+        await Tiques(32);
+        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true);
+        Assert.DoesNotContain("shop.buy", TiposPostados());
+    }
+
+    [Fact]
+    public async Task EnviarLeituraAsync_recusa_escrita_como_invalido()
+    {
+        var s = Novo();
+        var r = await s.EnviarLeituraAsync(Comando.HuntSelect("geodude"));
+        Assert.False(r.Enviado);
+        Assert.Equal(MotivoRecusa.Invalido, r.Motivo);
+        Assert.Empty(_postados);
+    }
+
+    [Fact]
+    public async Task Pausa_do_servico_segura_a_automacao()
+    {
+        var s = Novo();
+        s.ReceberDaPagina(Welcome("Ana"));
+        s.ReceberDaPagina(Conexao(true));
+        await Esperar(() => s.Atual.Nick == "Ana");
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        s.PausarAutomacao(_relogio.GetUtcNow().AddMinutes(30));
+        await Tiques(3);
+        await Esperar(() => s.Atual.Modelo?.Automacao?.PausaAte is not null);
+        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado) == true);
+        Assert.DoesNotContain("shop.buy", TiposPostados());
+        s.RetomarAutomacao();
+        await Esperar(() => s.Atual.Modelo?.Automacao?.PausaAte is null);
+    }
+
+    private static string ConexaoNova() => Conexao(true).Replace("\"aberta\":true", "\"aberta\":true,\"nova\":true");
+
+    private async Task<ServicoConta> ComReposicaoLigada()
+    {
+        var s = Novo();
+        s.ReceberDaPagina(Conexao(true));
+        s.ReceberDaPagina(Welcome("Ana"));
+        await Esperar(() => s.Atual.Nick == "Ana");
+        return s;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Reconexao_so_libera_a_automacao_depois_de_um_login_novo(bool avisouFechamento)
+    {
+        var s = await ComReposicaoLigada();
+        if (avisouFechamento)
+            s.ReceberDaPagina(Conexao(false));
+        s.ReceberDaPagina(ConexaoNova());
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        s.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"estado","estado":{"gold":999999}}""")!));
+        await Esperar(() => s.Atual.Gold == 999999);
+        await Tiques(3);
+        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true);
+        Assert.DoesNotContain("shop.buy", TiposPostados());
+        s.ReceberDaPagina(Welcome("Ana"));
+        await Tiques(32);
+        await Esperar(() => TiposPostados().Contains("shop.buy"));
+    }
+
+    [Fact]
+    public async Task Login_da_conexao_anterior_ainda_na_fila_nao_vale_para_a_nova()
+    {
+        var s = Novo();
+        s.ReceberDaPagina(ConexaoNova());
+        s.PausarLaco();
+        s.ReceberDaPagina(Welcome("Ana"));
+        s.ReceberDaPagina(ConexaoNova());
+        s.SoltarLaco();
+        await Esperar(() => s.Atual.Nick == "Ana");
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        await Tiques(3);
+        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Motivo == "sem conexão") == true);
+        Assert.DoesNotContain("shop.buy", TiposPostados());
+    }
+
+    [Fact]
+    public async Task Aviso_periodico_de_conexao_aberta_nao_derruba_o_login()
+    {
+        var s = await ComReposicaoLigada();
+        s.ReceberDaPagina(Conexao(true));
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        await Tiques(3);
+        await Esperar(() => TiposPostados().Contains("shop.buy"));
     }
 }

@@ -31,7 +31,7 @@ internal sealed class AbaTime : AbaRolavel
     private readonly ListView _sugerido = Tabela(("Pokémon", 240, HorizontalAlignment.Left), ("Cobre", 140, HorizontalAlignment.Left));
     private readonly Label _nenhumSugerido = Rotulo(Theme.Muted);
     private readonly Label _semCobertura = Rotulo(Theme.Warn);
-    private readonly Label _todosCobertos = Rotulo(Theme.Accent);
+    private readonly Label _todosCobertos = Rotulo(Theme.Destaque);
     private readonly Label _tituloCobertura = Titulo("Cobertura por elemento");
     private readonly ListView _cobertura = Tabela(("Elemento", 90, HorizontalAlignment.Left), ("Seu melhor contra ele", 240, HorizontalAlignment.Left), ("Opções", 60, HorizontalAlignment.Right));
     private readonly Label _tituloCapturas = Titulo("Bom pra capturar");
@@ -111,7 +111,7 @@ internal sealed class AbaTime : AbaRolavel
         Definir(_calibracao, v.Calibracao);
         Preencher(_linhas, v.Linhas.Select(l => new ListViewItem([$"{l.Nome} nv {l.Nivel} · {l.Detalhes}", l.Valor, l.Coluna3])
         {
-            ForeColor = l.Ativo ? Theme.Accent : CoresNota.De(l.Nota) ?? Theme.Text,
+            ForeColor = l.Ativo ? Theme.Destaque : CoresNota.De(l.Nota) ?? Theme.Text,
             ToolTipText = l.ValorCompleto,
         }).ToList());
         Definir(_semEspecies, v.SemEspecies);

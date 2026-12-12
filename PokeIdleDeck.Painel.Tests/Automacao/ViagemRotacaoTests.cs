@@ -219,4 +219,18 @@ public class ViagemRotacaoTests
         Assert.Equal(FimViagem.Simulada, v.Ultimo!.Fim);
         Assert.DoesNotContain(c.Memoria.Linhas, l => l.Nivel == PokeIdleDeck.Painel.Registro.NivelLog.Warn);
     }
+
+    [Fact]
+    public void Melhores_ordena_pelo_valor_e_usa_a_confianca_so_no_empate()
+    {
+        CandidataRotacao[] todas =
+        [
+            new("fraca-medida", 20, 100, 1, 1, Confianca.Alta),
+            new("empate-baixa", 90, 500, 1, 1, Confianca.Baixa),
+            new("empate-alta", 80, 500, 1, 1, Confianca.Alta),
+            new("otima-sem-medicao", 250, 9_000, 1, 1, Confianca.Baixa),
+            new("acima-do-nivel", 400, 99_000, 1, 1, Confianca.Alta),
+        ];
+        Assert.Equal(new[] { "otima-sem-medicao", "empate-alta", "empate-baixa", "fraca-medida" }, Rotacao.Melhores(todas, 300, CriterioRotacao.Lucro));
+    }
 }

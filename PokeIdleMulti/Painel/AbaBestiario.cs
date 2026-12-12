@@ -67,7 +67,7 @@ internal sealed class AbaBestiario : AbaRolavel
         Definir(_vazio, AvisoConsulta(_pedidos, _nick is not null) ?? v.Vazio);
         Definir(_explicacao, temDados ? v.Explicacao : null);
         _tituloTipos.Visible = _tituloProximos.Visible = _controles.Visible = _notaRitmo.Visible = temDados;
-        Preencher(_tipos, v.Tipos.Select(t => new ListViewItem([t.Tipo, t.Bonus, t.Especies]) { ForeColor = t.ComBonus ? Theme.Accent : Theme.Text }).ToList());
+        Preencher(_tipos, v.Tipos.Select(t => new ListViewItem([t.Tipo, t.Bonus, t.Especies]) { ForeColor = t.ComBonus ? Theme.Destaque : Theme.Text }).ToList());
         Preencher(_proximos, v.Proximos.Select(p => new[] { $"{p.Especie} · {p.Tipos}", p.Abates, p.Proximo, p.Faltam, p.Ritmo, p.Tempo }));
         Definir(_semProximos, temDados ? v.SemProximos : null);
     }

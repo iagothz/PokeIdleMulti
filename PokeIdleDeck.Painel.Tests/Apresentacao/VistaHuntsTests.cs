@@ -219,17 +219,17 @@ public class VistaHuntsTests
         var m = Modelo(new[] { Linha("a", 1, 1000), Linha("b", 1, 800) }, huntAtual: "b");
         Assert.False(VistaHunts.Montar(m, Xp).PodeViajar);
         Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao), Xp).PodeViajar);
-        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true, Viagem = false }), Xp).PodeViajar);
-        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true }, naTorre: true), Xp).PodeViajar);
+        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, Viagem = false }), Xp).PodeViajar);
+        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }, naTorre: true), Xp).PodeViajar);
     }
 
     [Fact]
     public void Ir_agora_habilitado_com_automacao_e_viagem()
     {
         var m = Modelo(new[] { Linha("a", 1, 1000), Linha("b", 1, 800) }, huntAtual: "b");
-        var v = VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true }, viagem: new StatusViagem("a", T0, 3)), Xp);
+        var v = VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }, viagem: new StatusViagem("a", T0, 3)), Xp);
         Assert.True(v.PodeViajar);
         Assert.Equal("Indo para a · tentativa 3", v.TextoViagem);
-        Assert.Null(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Ligada = true }), Xp).TextoViagem);
+        Assert.Null(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }), Xp).TextoViagem);
     }
 }

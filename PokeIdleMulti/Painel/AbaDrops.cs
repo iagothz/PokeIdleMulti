@@ -125,7 +125,7 @@ internal sealed class AbaDrops : AbaRolavel
             _dicas.SetToolTip(_farmar, v.FarmHabilitado ? null : VistaDrops.DicaLigar);
             Definir(_avisoFarm, v.AvisoFarm);
             Definir(_avisoDesligada, v.AvisoDesligada);
-            Preencher(_onde, v.Onde.Select(o => new ListViewItem([o.Nome, o.Chance, o.ACada, o.PorHora]) { ForeColor = o.Grupo ? Theme.Accent : o.Travada ? Theme.Muted : Theme.Text }).ToList());
+            Preencher(_onde, v.Onde.Select(o => new ListViewItem([o.Nome, o.Chance, o.ACada, o.PorHora]) { ForeColor = o.Grupo ? Theme.Destaque : o.Travada ? Theme.Muted : Theme.Text }).ToList());
             _hunt.Visible = temDados && visao == VisaoDrops.Hunt;
             Opcoes(_hunt, v.Hunts, v.Hunt);
             Definir(_resumoHunt, v.ResumoHunt);

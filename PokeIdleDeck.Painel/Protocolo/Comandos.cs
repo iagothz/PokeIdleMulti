@@ -12,6 +12,7 @@ public static partial class Comandos
     {
         "hunt.select", "auto.set", "shop.buy", "ball.throw", "team.active", "outland.tier",
         "topcatch.pedir", "ranking.pedir", "market.listar", "market.historicoGlobal",
+        "passe.resgatar", "prey.roletar", "prey.escolher",
     };
 
     public static IReadOnlySet<string> DeLeitura { get; } =
@@ -36,6 +37,9 @@ public static partial class Comandos
     [GeneratedRegex(@"^\d{1,15}(\.\d{1,4})?$")]
     private static partial Regex NumeroTexto();
 
+    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}\z")]
+    private static partial Regex DiaTexto();
+
     public static Comando? Ler(JsonNode? no)
     {
         if (no is not JsonObject o || Texto(o["t"]) is not string t)
@@ -52,12 +56,18 @@ public static partial class Comandos
             "ranking.pedir" => So(o, "aba") && Texto(o["aba"]) == "capturas",
             "market.listar" => LerMarketListar(o),
             "market.historicoGlobal" => LerHistoricoGlobal(o),
+            "passe.resgatar" => So(o),
+            "prey.roletar" => So(o, "cartela", "categoria", "dia", "n") && CartelaDoDia(o) && Texto(o["categoria"]) == "tudo" && Inteiro(o["n"], 0, 0),
+            "prey.escolher" => So(o, "cartela", "dia", "pk") && CartelaDoDia(o) && IdPositivo(o["pk"]),
             _ => false,
         };
         return valido ? new Comando(t, o.DeepClone().AsObject()) : null;
     }
 
     public static Comando? Ler(JsonElement elemento) => Ler(JsonNode.Parse(elemento.GetRawText()));
+
+    private static bool CartelaDoDia(JsonObject o) =>
+        Inteiro(o["cartela"], 0, 1) && Texto(o["dia"]) is string dia && DiaTexto().IsMatch(dia);
 
     private static bool LerAutoSet(JsonObject o)
     {

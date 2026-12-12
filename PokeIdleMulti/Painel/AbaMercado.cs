@@ -118,7 +118,7 @@ internal sealed class AbaMercado : AbaRolavel
             o.Celulas[9],
         ])
         {
-            ForeColor = o.MargemPct >= 50 ? Theme.Accent : Theme.Text,
+            ForeColor = o.MargemPct >= 50 ? Theme.Destaque : Theme.Text,
             ToolTipText = string.Join("\n", VistaMercado.Colunas.Zip(o.Celulas, (c, t) => $"{c}: {t}")),
         }).ToList());
         Definir(_semOportunidades, v.SemOportunidades);

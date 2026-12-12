@@ -13,17 +13,17 @@ internal sealed class AbaHunts : UserControl
     private const string DicaLinha = "Duplo clique para viajar para esta hunt";
     private readonly Pilha _fluxo = new() { Location = new Point(0, 0) };
     private readonly Label _vazio = Rotulo(Theme.Muted);
-    private readonly Label _viagem = Rotulo(Theme.Accent);
+    private readonly Label _viagem = Rotulo(Theme.Destaque);
     private VistaHunts? _vista;
     private readonly CardRecomendacao _card = new();
     private readonly FlowLayoutPanel _controles = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(2, 6, 2, 2) };
     private readonly RadioButton _xp = Segmento("XP/h");
     private readonly RadioButton _lucro = Segmento("Lucro/h");
-    private readonly CheckBox _soLiberadas = new() { AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(8, 5, 2, 2) };
+    private readonly CheckBox _soLiberadas = new UiSwitch { Margin = new Padding(8, 5, 2, 2) };
     private readonly CheckBox _botaoAvancado = new() { Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(2, 6, 2, 2) };
     private readonly Pilha _avancado = new() { Padding = new Padding(8, 0, 0, 0) };
-    private readonly ComboBox _base = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 220, BackColor = Theme.Bar, ForeColor = Theme.Text };
-    private readonly CheckBox _comBonus = new() { AutoSize = true, ForeColor = Theme.Text, Text = "simular com bônus ativos atualmente", Margin = new Padding(2, 4, 2, 2) };
+    private readonly ComboBox _base = new UiSelect { Width = 220, Margin = new Padding(2, 2, 2, 2) };
+    private readonly CheckBox _comBonus = new UiSwitch("simular com bônus ativos atualmente") { Margin = new Padding(2, 4, 2, 2) };
     private readonly Label[] _textosAvancado = Enumerable.Range(0, MaxTextosAvancado).Select(_ => Rotulo(Theme.Muted)).ToArray();
     private readonly Label _avisoNivel = Rotulo(Theme.Warn);
     private readonly ListView _tabela = TabelaHunts();
@@ -40,7 +40,7 @@ internal sealed class AbaHunts : UserControl
         AutoScroll = true;
         BackColor = Theme.Back;
         ForeColor = Theme.Text;
-        _botaoAvancado.FlatAppearance.BorderColor = Theme.Border;
+        ControlesPainel.Alternavel(_botaoAvancado);
         _controles.Controls.AddRange([_xp, _lucro, _soLiberadas]);
         var linhaBase = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(2, 4, 2, 2) };
         linhaBase.Controls.Add(new Label { Text = "Base", AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(0, 6, 4, 0) });
@@ -225,7 +225,10 @@ internal sealed class AbaHunts : UserControl
         AutoSize = true,
         ForeColor = Theme.Text,
         Margin = new Padding(0, 2, 0, 2),
-        FlatAppearance = { BorderColor = Theme.Border, CheckedBackColor = Theme.Accent },
+        BackColor = Ui.Control,
+        Cursor = Cursors.Hand,
+        Padding = new Padding(8, 2, 8, 2),
+        FlatAppearance = { BorderColor = Theme.Border, CheckedBackColor = Theme.AccentDim, MouseOverBackColor = Theme.Hover },
     };
 
     private static ListView TabelaHunts()
@@ -321,7 +324,7 @@ internal sealed class AbaHunts : UserControl
             Empilhado(IrAgora);
         }
 
-        public Button IrAgora { get; } = new() { Text = "Ir agora", Enabled = false, AutoSize = true, FlatStyle = FlatStyle.Flat, Margin = new Padding(2, 4, 2, 2) };
+        public Button IrAgora { get; } = ControlesPainel.Botao("Ir agora", UiLook.Primary);
 
         public void Mostrar(CardRecomendacaoVista? c)
         {
@@ -331,7 +334,7 @@ internal sealed class AbaHunts : UserControl
             Definir(_valores, temCard ? $"{c!.Valores} · {c.Confianca}" : null);
             Definir(_motivos, temCard ? c!.Motivos : null);
             IrAgora.Visible = temCard && c!.Vale;
-            _titulo.ForeColor = temCard && c!.Vale ? Theme.Accent : Theme.Ok;
+            _titulo.ForeColor = temCard && c!.Vale ? Theme.Destaque : Theme.Ok;
             Empilhar();
         }
 

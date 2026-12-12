@@ -46,7 +46,7 @@ internal abstract class AbaRolavel : UserControl
             Encaixar(c, largura);
     }
 
-    protected static Button Botao(string texto) => new() { Text = texto, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text, Margin = new Padding(2, 4, 2, 2) };
+    protected static Button Botao(string texto) => ControlesPainel.Botao(texto);
 
     protected static TextBox Campo(int largura = 60) => new() { Width = largura, BackColor = Theme.Bar, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle };
 

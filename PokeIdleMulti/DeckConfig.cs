@@ -119,6 +119,8 @@ internal sealed class DeckConfig
     /// <summary>Pegar sozinho o baú de bônus da Twitch (+50 a cada ~15 min, que só vem para quem clica).</summary>
     public bool ClaimTwitchBonus { get; set; } = true;
 
+    public bool ReconectarSozinho { get; set; } = true;
+
     /// <summary>
     /// A Twitch leve em cada conta: o player das lives da Twitch abre parado, sem vídeo, e quem assiste é o deck, sem
     /// navegador (<see cref="TwitchWatcher"/>). Sempre ligada desde 12/11 (saiu de Lives → Config…, e o deck.json com
