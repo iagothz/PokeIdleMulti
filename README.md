@@ -283,6 +283,21 @@ Já estão prontos a base, a sessão de caça e a aba Hunts:
 - **Aviso do dia sazonal:** quando o tipo do dia muda, um aviso entre o status e a faixa explica o efeito no
   pokémon ativo; "Entendi" esconde o aviso e grava isso no banco da conta.
 - **Ainda não:** o "caçando X" do Top Catch na faixa e o botão "Ver na aba Time" da dica do tipo do dia.
+- **Aba Automação:** o seletor do topo escolhe o modo da conta. **Manual** não decide nada; **Recomendar** decide
+  e registra em "Últimas ações", sem enviar; **Automático** envia ao jogo as ações marcadas na aba (viagem,
+  captura, rotação, reposição, cura), no máximo uma por segundo de cada tipo. Uma ação que não pode sair agora
+  aparece como "segurado: motivo" (sem conexão, na Torre, pausado, ação desligada). Depois de 5 recusas
+  seguidas a conta volta para Recomendar, com um aviso. A **Cura** liga a poção automática do jogo com a poção
+  mais barata que você tiver, o limite de HP escolhido e, se marcado, o revive.
+- **Passe e Prey** (aba Automação): "Coletar o Passe todo dia" resgata o prêmio do dia (vira à meia-noite de
+  Brasília) e o VIP, se a conta tiver, inclusive com a conta na Torre; o jogo abre a janela do prêmio na hora.
+  "Prey do dia" faz só a roleta grátis (vira às 18h) e escolhe um pokémon da hunt atual; se nenhum dos sorteados
+  aparecer nela, usa uma das 10 melhores hunts do ranking; se nem assim, avisa e deixa a escolha com você. Nenhum dos dois gasta Coins ou diamantes.
+- **⏸ Pausar tudo / F8:** para a automação de todas as contas por 30 min. O segundo clique (ou o "Retomar" da
+  aba) volta antes. Os seus cliques continuam valendo.
+- **Reconectar sozinho** (aba Opções): se o jogo cair, a conta recarrega após 90 s e tenta de novo em 1, 2, 5 e
+  10 min. Se a conta for aberta em outro aparelho, o deck retoma uma vez depois de 5 min; na segunda vez espera o
+  botão "Retomar sessão" no cabeçalho da conta.
 - **Leitura do jogo:** o `painel.js` lê as mensagens que o jogo recebe, sem mudar nada no que o jogo ou as
   extensões veem, e manda para o deck só o que o painel usa, já sem token, e-mail e outros dados sensíveis.
 - **Banco por conta:** cada nick ganha um banco SQLite em `%LOCALAPPDATA%\PokeIdleMulti\painel\conta-<nick>.db`,

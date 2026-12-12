@@ -9,6 +9,27 @@ de data do repositório (`vAAAA.MM.DD`).
 
 ### Adicionado
 
+- Automação com envio real e segurança:
+  - modos **Manual**, **Recomendar** e **Automático** na aba Automação. Só o Automático envia ao jogo, e só as
+    ações marcadas; a primeira vez pede confirmação. O seu clique em Viajar vale em qualquer modo;
+  - **guardião** central: segura a ação sem conexão com o jogo, na Torre (os caídos, a captura da
+    pokédex e o Passe seguem), com a ação desmarcada ou durante a pausa, e mostra "segurado: motivo" em Últimas ações;
+  - **⏸ Pausar tudo** e **F8** param todas as contas por 30 min; "Retomar" na aba volta antes;
+  - depois de uma reconexão, a automação só volta com o login novo do jogo, para nunca agir com os dados da
+    conta anterior;
+  - depois de 5 recusas seguidas (comando inválido, sem resposta ou erro), a conta volta para Recomendar e avisa;
+  - **Cura:** liga a poção automática do próprio jogo com a poção mais barata do estoque, o limite de HP e o
+    revive; sem poção e sem conseguir comprar em 60 s, volta para Recomendar;
+  - a faixa de resumo mostra "Automação: Ligada / Sugere / Pausada".
+- **Passe e Prey automáticos** (aba Automação, desligados de fábrica, só enviam no Automático):
+  - coleta o prêmio do dia do Passe, e o VIP se a conta tiver, para a sequência não zerar;
+  - faz a roleta grátis de cada cartela liberada do Prey e escolhe um pokémon da hunt atual ou, se não houver, de
+    uma das 10 melhores do ranking; lista roletada pelo jogador fica como está;
+  - nunca gasta Coins nem diamantes: o validador só aceita a roleta grátis, e os dias seguem o relógio do jogo;
+  - a aba mostra o dia da trilha e, por cartela, o pokémon, o bônus e as estrelas.
+- **Reconectar sozinho** (aba Opções, ligado por padrão): se o jogo cair, recarrega a conta após 90 s e tenta de
+  novo em 1, 2, 5 e 10 min. Aberta em outro aparelho, retoma uma vez depois de 5 min; na segunda vez espera o
+  botão "Retomar sessão" no cabeçalho. Aviso do jogo e tela de login não recarregam.
 - Barra lateral: os botões do deck saem de cima e ficam numa barra à esquerda, com o botão novo **▤ Painel**.
 - Painel da direita: uma conta por vez, com seletor no topo, linha de status (conectado, nick, hunt e nível) e as
   abas do painel nativo, ainda vazias. A largura, a conta e a aba ficam salvas no `deck.json`.
@@ -110,6 +131,9 @@ de data do repositório (`vAAAA.MM.DD`).
 - Na barra, "💰 Pontos da Kick" e "💰 Pontos da Twitch" viraram "💰 Kick" e "💰 Twitch" (a dica continua completa).
 
 ### Corrigido
+
+- Caídos: "A mais barata que você tiver" e a troca quando a bola acaba não usam mais bolas sem preço em gold,
+  como a Beast Ball (comprada com diamantes).
 
 - Automação no modo simulação: a viagem tenta uma vez e encerra como "simulada", e o Auto Ball Dex e a caça do
   Top Catch não repetem a mesma decisão simulada a cada tique.
