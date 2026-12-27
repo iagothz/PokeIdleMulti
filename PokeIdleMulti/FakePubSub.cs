@@ -150,7 +150,9 @@ internal sealed class FakePubSub : IDisposable
                         }
                         await SendAsync(socket, JsonSerializer.Serialize(new
                         {
-                            type = "RESPONSE", nonce = root.GetProperty("nonce").GetString(), error = token == "recusado" ? "ERR_BADAUTH" : "",
+                            type = "RESPONSE",
+                            nonce = root.GetProperty("nonce").GetString(),
+                            error = token == "recusado" ? "ERR_BADAUTH" : "",
                         }));
                         break;
                 }
@@ -257,7 +259,9 @@ internal sealed class FakePubSub : IDisposable
                     Note($"kick info {slug} {auth}");
                     text = JsonSerializer.Serialize(new
                     {
-                        id = KickChannelId(slug), slug, livestream = new { id = KickLivestreamId(slug), is_live = true, vod_id = "vod-" + slug },
+                        id = KickChannelId(slug),
+                        slug,
+                        livestream = new { id = KickLivestreamId(slug), is_live = true, vod_id = "vod-" + slug },
                     });
                 }
                 else

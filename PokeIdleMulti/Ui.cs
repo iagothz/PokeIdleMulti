@@ -586,7 +586,7 @@ internal sealed class UiStepper : Control
     private void Write()
     {
         _writing = true;
-        _box.Text = _thousands ? Restock.N((double)_value) : _value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _box.Text = _thousands ? _value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) : _value.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _writing = false;
         _typed = false;
     }

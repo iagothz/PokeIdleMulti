@@ -9,6 +9,7 @@ internal static class Theme
     public static readonly Color Border = Color.FromArgb(48, 48, 62);
     public static readonly Color Accent = Color.FromArgb(124, 92, 255);
     public static readonly Color AccentDim = Color.FromArgb(58, 48, 110);
+    public static readonly Color Destaque = Color.FromArgb(181, 163, 255);
     public static readonly Color Text = Color.FromArgb(228, 228, 238);
     public static readonly Color Muted = Color.FromArgb(138, 138, 158);
     public static readonly Color Ok = Color.FromArgb(46, 204, 113);
@@ -32,9 +33,6 @@ internal static class Theme
     public const string ReloadGlyph = "";
     public const string SoundGlyph = "";
     public const string MutedGlyph = "";
-
-    /// <summary>O carrinho dos ícones do Windows (a recompra).</summary>
-    public const string CartGlyph = "";
 
     /// <summary>O ícone do deck (o mesmo do exe), na barra de título e na barra de tarefas.</summary>
     public static Icon AppIcon { get; } = new(typeof(Theme).Assembly.GetManifestResourceStream("deck.ico")!);

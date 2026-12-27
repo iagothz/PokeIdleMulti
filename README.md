@@ -21,15 +21,22 @@ Várias contas do [pokeidle.io](https://pokeidle.io/app) numa janela só, gastan
 O deck é um programa para Windows que abre 4 contas do jogo lado a lado. Cada uma roda num perfil próprio
 do navegador embutido (Microsoft Edge WebView2), com login, cookies e extensões separados, como se fossem 4
 navegadores diferentes. Por cima disso ele traz o que ajuda a caçar com várias contas: as lives da
-Twitch/Kick para o bônus de XP, a recompra automática de pokebolas, revives e poções, o voto no TopIdle, o
+Twitch/Kick para o bônus de XP, a análise da caça, a troca de hunt, o voto no TopIdle, o
 eco de cliques e o Modo ULTRA Economia em todas as contas de uma vez.
 
 > Projeto de fã, não oficial, sem ligação com o pokeidle.io. As automações usam os mesmos pedidos dos
 > botões do próprio jogo, mas use por sua conta e respeite as regras do jogo.
+>
+> Desde a v1.588.9 do jogo, o deck não faz mais o que a janela **Automações** do jogo já faz: pokébola, poção,
+> revive, repor itens, Torre Eterna, fila de PvP e o Rotom Sniper.
+
+Esta versão é mantida por **iagothz**, a partir do [PokeIdleMulti](https://github.com/artbruno35/PokeIdleMulti) de
+Artur Bruno (licença MIT).
 
 ## Baixar e abrir
 
-1. Em [**Releases**](https://github.com/artbruno35/PokeIdleMulti/releases/latest), baixe o `PokeIdleDeck.exe` da versão mais nova.
+1. Gere o `PokeIdleDeck.exe` (veja [Compilar](#compilar)). As
+   [Releases do projeto original](https://github.com/artbruno35/PokeIdleMulti/releases/latest) não têm as mudanças desta versão.
 2. Ponha numa pasta qualquer e abra. Não precisa instalar nem do .NET: o exe já leva tudo.
 3. Precisa do **WebView2 Runtime** da Microsoft, que já vem no Windows 10/11 atualizado. Se faltar, o deck
    avisa e dá o link para baixar.
@@ -45,7 +52,7 @@ configurações continuam, porque não ficam no exe.
 
 1. **Entre no jogo em cada conta.** As 4 abrem na tela de login do pokeidle.io; cada uma guarda o próprio
    login.
-2. **Dê nome às contas.** Na barra de cima, clique com o botão direito no botão da conta → **Renomear…**
+2. **Dê nome às contas.** Na barra lateral, clique com o botão direito no botão da conta → **Renomear…**
    (o nick do jogo, por exemplo).
 3. **Desligue o que não usa.** O ⏻ no canto direito do cabeçalho de cada conta desliga a conta inteira (jogo,
    extensões, lives e voto), e ela não gasta nada até ligar de novo. Uma conta parada na tela de login gasta
@@ -53,10 +60,7 @@ configurações continuam, porque não ficam no exe.
 4. **Lives (opcional).** Em **Lives**, marque a conta vinculada à sua Twitch/Kick (normalmente a main). Em
    **Lives → Mostrar as lives**, entre na Twitch e na Kick uma vez. Em **Lives → Config…** ficam os canais e
    quantas lives da Kick abrir.
-5. **Recompra (opcional).** O 🛒 no cabeçalho de cada conta abre a recompra dela. Confira os valores antes de
-   ligar.
-6. **Extensões (opcional).** Em **🧩 Extensões**, instale as extensões de cada conta (o Rotom Sniper, por
-   exemplo).
+5. **Extensões (opcional).** Em **🧩 Extensões**, instale as extensões de cada conta.
 
 ## Funcionalidades
 
@@ -65,19 +69,18 @@ configurações continuam, porque não ficam no exe.
 - **Layouts:** grade 2×2, colunas ou uma conta ampliada (as outras continuam rodando escondidas, no ritmo
   normal). **F11** é tela cheia; duplo clique no cabeçalho amplia ou volta.
 - **Cabeçalho de cada conta:** ⏻ desligar, ampliar, ⟳ recarregar, som, **kick** (lives da Kick da conta),
-  🛒 recompra, ⚔ fila de PvP, 🗳 voto no TopIdle e os botões das extensões. Ao lado do nome aparece há quanto tempo a conta
+  🗳 voto no TopIdle e os botões das extensões. Ao lado do nome aparece há quanto tempo a conta
   está rodando e os avisos (por exemplo, "na tela de login"). Com as contas em colunas, o cabeçalho se aperta
-  para nenhum botão sumir; se ainda faltar espaço, o ⚔ e o 🛒 desligados saem dele (os dois ficam no botão
-  direito da conta, na barra de cima).
+  para nenhum botão sumir.
 - **Jogo que não abre:** se a página carrega mas o jogo fica na tela de abertura (o logo com a barra de carga),
   sem conectar nem mostrar o login, em 60 s o deck recarrega a conta sozinho; se de novo não abrir, espera mais a
   cada vez (2 min, 3 min… até 5 min). Página que nem carregou (sem internet, site fora do ar) também é tentada de
   novo. Cada recarga vai para `aberturas.log`, na pasta do deck, com onde o jogo parou (a % da carga).
-- **Janelas no tema do deck:** as de configuração (Lives → Config…, recompra,
+- **Janelas no tema do deck:** as de configuração (Lives → Config…,
   registro dos resgates, extensões, resgate em lote) e as caixas de aviso são escuras, com cantos arredondados e
   botões em português com o verbo (os que apagam ou gastam em vermelho). O registro de cada janela fica recolhido:
   abre no **▸ Registro**. As explicações ficam nas dicas (passe o mouse no ⓘ).
-- **Zoom:** **− Zoom 100% +** na barra de cima muda todas as contas juntas (na setinha, de 50% a 150%).
+- **Zoom:** **− Zoom 100% +** na barra lateral muda todas as contas juntas (na setinha, de 50% a 150%).
   Ampliar uma conta põe o zoom em 100%; voltar para a grade ou as colunas devolve o zoom de antes (por
   exemplo, 50% para as 4 contas caberem na tela).
 - **⇄ Eco:** ligado, um clique numa conta se repete nas outras, no mesmo botão (pelo caminho e pelo texto
@@ -95,54 +98,6 @@ configurações continuam, porque não ficam no exe.
   ser desenhada.
 - A barra de baixo mostra a **RAM** separada em jogo · lives · navegador, para ver o que está pesando.
 
-### 🛒 Recompra de pokebolas, revives e poções
-
-A cada segundo o deck confere quanto a conta tem. Quando um item fica abaixo de "quando tiver menos de", compra
-o lote de "Comprar" no **Market do NPC**, uma vez, e só volta a comprar quando cair abaixo de novo (comprar 30.000
-quando tiver menos de 5.000 fica com uns 35.000). Os valores de fábrica são pequenos, para quem está começando
-(Poke Ball 500 abaixo de 100, revive 10 abaixo de 3, poção 100 abaixo de 30, ouro mínimo 10.000): aumente conforme
-o ouro. O deck.json de antes ("Manter") passa sozinho: a recompra nunca configurada fica com os de fábrica; a
-configurada compra o que levava ao "Manter" (Manter − abaixo de).
-
-- **Pokebola:** a que você escolher (Poke Ball de fábrica).
-- **Revives:** contados juntos; compra sempre o mais barato.
-- **Poções:** contadas juntas; compra a de **melhor custo-benefício** de fábrica (o ouro por HP que ela cura de verdade
-  no pokémon ativo: como a automação "Usar Poções" do jogo só usa a poção abaixo do limiar, 30% de fábrica, cura além
-  do que falta se perde), ou a que você escolher. A recompra nunca configurada (desligada, com a Ultimate Potion, a de
-  fábrica de antes) passa para o custo-benefício. A Golden Potion (cura % do HP) está na lista e conta com as poções.
-- Opcional: pôr a poção escolhida em 1º na fila do "Usar Poções", para ela ser gasta primeiro.
-- **Automações do jogo:** ligada, a recompra marca nas Automações do jogo o que ela compra: "Usar Poções", "Usar
-  Revive" (com o revive dela entre os escolhidos) e, com VIP (o jogo só lança sozinho para VIP), "Lançar sem parar"
-  com a pokebola dela em 1º. Desmarcou no jogo com a recompra ligada: ela marca de novo.
-- **Ouro mínimo:** nunca compra a ponto de o ouro ficar abaixo dele. Sem ouro para o lote inteiro, espera juntar
-  (não compra aos poucos); a exceção é poção ou revive zerado, que compra o que o ouro deixar. Se o ouro não der
-  para tudo, primeiro poção, depois revive, depois pokebola.
-- O jogo aceita até 9.999 por pedido: um lote maior sai em pedidos seguidos, um a cada 4 s, pelo mesmo pedido do
-  botão Comprar do jogo. Se o jogo recusar,
-  espera 30 s; 3 compras seguidas sem resposta dão 2 min de pausa.
-- Cada conta tem a sua configuração. A janela mostra o estoque, o ouro e o registro das compras; o carrinho
-  do cabeçalho fica verde quando está ligada e com o jogo conectado.
-
-### ⚔ Fila de PvP
-
-O ⚔ no cabeçalho de cada conta (e no clique direito da conta na barra) liga a fila do PvP ranqueado: a conta entra na
-fila e volta depois de cada partida, esperando o tempo que o jogo pede entre elas; desligar tira da fila. Conta VIP: o
-deck liga também a auto-fila do próprio jogo (que segue com a página fechada). O ⚔ fica verde na fila, amarelo
-esperando e apagado desligado; a dica tem há quanto tempo está na fila, as partidas desde que ligou (vitórias e
-derrotas) e, se não conectar, o motivo. Sem VIP quem volta para a fila é o deck: o jogo reserva a auto-fila para VIP.
-
-**Botão direito no ⚔** (ou "⚔ Fila de PvP" no menu da conta): como as partidas da fila aparecem — **mostrada** (o
-replay na tela), **minimizada** (a janelinha do canto) ou **escondida** (de fábrica: o jogo só avisa o resultado) — e,
-para mostrada e minimizada, a **velocidade**: a do jogo (acelera só para caber até a próxima) ou 1×, 2×, 4×, 8×, 16×,
-32×. Vale por conta (deck.json `PvpScreen`/`PvpSpeed`; "Usar nas outras contas" copia), com a fila ligada, a partir da
-próxima partida. A tela é a "Tela da batalha" do PvP do jogo, que o deck mantém na escolhida. A velocidade: o replay do
-jogo não guarda nenhuma, então o deck pega as classes dele (`/replay.mjs`, `/replay-tabuleiro.mjs`, com um `import` do
-mesmo endereço que o jogo já baixou, que devolve o mesmo módulo) e, no primeiro play do replay aberto junto com uma
-partida da fila, põe a velocidade; os botões de velocidade do replay seguem valendo. Replays que a pessoa abre no jogo
-não mudam. O Battery Saver (Modo Economia) do jogo esconde as partidas de qualquer jeito: com a fila ligada e a luta
-mostrada ou minimizada, o deck desliga ele pelo "Sair" do próprio jogo e, ao voltar para Escondida ou desligar a fila,
-religa (só se foi o deck que desligou; localStorage `deckPvpSemEconomia`). A tela ULTRA também esconde: o deck só avisa.
-
 ### ⟳ Recarregar limpo
 
 O ⟳ no cabeçalho de cada conta (e "Recarregar limpo" no clique direito dela) apaga o cache de disco do perfil da conta
@@ -156,7 +111,7 @@ próxima vez que a página carregar.
 ### Apagar os dados da conta
 
 Para a conta que continua travada depois da carga mesmo com o ⟳: o jogo guarda o login e o id do aparelho no
-localStorage, e o recarregar limpo deixa os dois. No clique direito da conta (barra de cima), **Apagar os dados da conta
+localStorage, e o recarregar limpo deixa os dois. No clique direito da conta (barra lateral), **Apagar os dados da conta
 (entrar de novo)…** sai do jogo, apaga e abre o jogo na tela de login:
 
 - **Apagar o jogo:** tudo o que o site do jogo guarda na conta (localStorage, IndexedDB, cookies, os do Cloudflare
@@ -164,7 +119,7 @@ localStorage, e o recarregar limpo deixa os dois. No clique direito da conta (ba
 - **Apagar tudo:** o mesmo e os cookies de todos os sites: sai também da Twitch e da Kick (as lives da conta reabrem
   pedindo o login).
 
-As extensões, as configurações delas e as do deck (nome, recompra, fila de PvP) ficam.
+As extensões, as configurações delas e as do deck (nome, zoom, lives) ficam.
 
 ### 🩺 Diagnóstico: o jogo que não carrega
 
@@ -179,7 +134,7 @@ tem a abertura do deck (Windows e WebView2) e os erros que derrubaram o deck.
 **🩺 Gerar diagnóstico** (no canto direito da barra de baixo, ou no clique direito da conta) junta tudo num .zip na Área
 de trabalho, com um relatório do PC (Windows, memória, placa de vídeo, proxy, arquivo hosts, antivírus, WebView2), da
 rede fora do navegador (o DNS e o site do jogo) e de cada conta agora (status, extensões, um retrato e um print). É
-esse arquivo que a pessoa manda. Nada de senha, token, cookie ou valor do localStorage (só os nomes das chaves), e os
+esse arquivo (`PokeIdleDeck-iagothz-diagnostico-….zip`) que a pessoa manda para iagothz. Nada de senha, token, cookie ou valor do localStorage (só os nomes das chaves), e os
 endereços vão sem o `?…`.
 
 ### Lives para o bônus de XP
@@ -249,8 +204,86 @@ página; o deck percebe quando o voto entra. A barra de baixo diz quais contas p
   do IdleDeck. A cópia entra quando o deck abre de novo.
 - Cada extensão com popup ganha um botão no cabeçalho da conta. Extensão nova só entra na página depois de
   recarregar a conta (⟳).
-- **🎯 Sniper:** com o Rotom Sniper instalado, liga e desliga ele em todas as contas (ou uma por uma) pela
-  barra de cima.
+
+### ▤ Painel nativo (em construção)
+
+O painel da direita vai substituir a extensão pokeidle-helper: tudo o que ela faz passa a ser do próprio deck.
+Já estão prontos a base, a sessão de caça e a aba Hunts:
+
+- **Barra lateral:** a barra de botões fica à esquerda, e o **▤ Painel** mostra ou esconde o painel.
+- **Painel da direita:** uma conta por vez, escolhida no seletor do topo. Embaixo dele, a linha de status
+  ("● conectado · nick · hunt · Nv"). As outras abas (Top Catch, Progresso, Time, Economia, Drops,
+  Bestiário, Histórico, Automação, Mercado, Opções) ainda estão vazias e ganham conteúdo nas próximas fases.
+  A largura se ajusta arrastando a divisória, e a largura, a conta e a aba ficam salvas no `deck.json`.
+- **Faixa de resumo:** logo abaixo do status, XP/h, Lucro/h, Autonomia e a Meta do treinador (nível-alvo e
+  tempo até ele). Com menos de 2 min ativos, XP/h e Lucro/h mostram "medindo…", e a meta usa o ritmo simulado
+  até a sessão ter 5 min. Quando outra hunt rende pelo menos 5% a mais, aparece o 5º item, "Melhor hunt".
+  Clicar na faixa abre a Sessão.
+- **Aba Sessão:** mede a caça da conta como a extensão: hunt, tempo ativo e abates; dia sazonal, bike e XP Share;
+  alertas de tipo, de dano recebido e a dica de outro pokémon do time (pela simulação de combate); a dica do
+  pokémon do tipo do dia sazonal; o placar com Lucro/h, XP/h, Autonomia e a
+  Meta do treinador, com o nível-alvo editável. Em "Detalhes da sessão" ficam a grade de métricas, onde vai o
+  tempo, o próximo nível, os consumíveis, a autonomia e os drops. As sessões são gravadas no banco da conta,
+  no mesmo formato da extensão, com checkpoint a cada 30 s, ao trocar de hunt, ao ir ao centro, ao trocar de
+  conta e ao fechar o deck. Recarregar a página na mesma hunt continua a mesma sessão.
+  As notas do placar comparam a sessão com as outras hunts e com a sua média.
+- **Aba Hunts:** o ranking das hunts para o pokémon ativo, como na extensão: simulação de combate calibrada pelo
+  seu ritmo real, projeção do histórico e a estimativa combinada das duas. Mostra o card de recomendação ("Vá
+  para…", "Você já está na melhor hunt" ou empate), XP/h ou Lucro/h, "só as liberadas" e, em "Avançado", a base
+  do ranking e os bônus de agora. Os filtros ficam salvos no `deck.json`. O botão "Ir agora" chega com a
+  Automação. A análise roda no laço da conta e é refeita no welcome, ao salvar uma sessão, ao trocar de hunt, ao
+  vencer um bônus ou, nos deltas de estado, no máximo a cada 10 s.
+- **Aviso do dia sazonal:** quando o tipo do dia muda, um aviso entre o status e a faixa explica o efeito no
+  pokémon ativo; "Entendi" esconde o aviso e grava isso no banco da conta.
+- **Ainda não:** o "caçando X" do Top Catch na faixa e o botão "Ver na aba Time" da dica do tipo do dia.
+- **Aba Automação:** o seletor do topo escolhe o modo da conta. **Manual** não decide nada; **Recomendar** decide
+  e registra em "Últimas ações", sem enviar; **Automático** envia ao jogo as ações marcadas na aba (viagem,
+  Pokémon ativo, rotação, Passe, Prey), no máximo uma por segundo de cada tipo. Uma ação que não pode sair agora
+  aparece como "segurado: motivo" (sem conexão, na Torre, pausado, ação desligada). Depois de 5 recusas
+  seguidas a conta volta para Recomendar, com um aviso. Pokébola, poção, revive e
+  reposição ficam na janela Automações do jogo.
+- **Potencial de nível** (aba Time, em "Time por elementos"): com "Considerar potencial" ligado, quem está abaixo do
+  nível-alvo entra na comparação com a força que terá nele. Deixe o alvo vazio para usar o segundo nível mais alto da
+  equipe, ou escolha outro até treinador + 5. "Treinar até o nv…" lista quem do time sugerido falta treinar e o XP.
+  A simulação da hunt, o XP/h e a automação continuam no nível real.
+- **Passe e Prey** (aba Automação): "Coletar o Passe todo dia" resgata o prêmio do dia (vira à meia-noite de
+  Brasília) e o VIP, se a conta tiver, inclusive com a conta na Torre; o jogo abre a janela do prêmio na hora.
+  "Prey do dia" faz só a roleta grátis (vira às 18h) e escolhe um pokémon da hunt atual; se nenhum dos sorteados
+  aparecer nela, usa uma das 10 melhores hunts do ranking; se nem assim, avisa e deixa a escolha com você. Nenhum dos dois gasta Coins ou diamantes.
+- **⏸ Pausar tudo / F8:** para a automação de todas as contas por 30 min. O segundo clique (ou o "Retomar" da
+  aba) volta antes. Os seus cliques continuam valendo.
+- **Compra no Mercado** (aba Mercado): cada oportunidade tem o botão "Comprar", que pede confirmação e só exige Coins
+  suficientes. "Comprar sozinho as oportunidades" só age no Automático e exige os três limites preenchidos: preço
+  máximo por compra, gasto máximo por dia (últimas 24 h, contando as compras do botão) e reserva de Coins. Só compra
+  pokémon por Coins, um de cada vez. Se o jogo pedir 2FA, a compra para até você desligar e ligar a chave.
+- **Lives** (aba Lives): o que o menu Lives faz, para a conta mostrada no painel. Mostra o tempo de cada bônus no jogo, o
+  vínculo com a Twitch e a Kick, e cada canal com foto, espectadores, saldo, preço do pacote e pontos na última hora.
+  O bônus, a guarda e as vagas mudam na hora e só nesta conta; o baú da Twitch vale para todas.
+  - "⋯" (ou o clique direito) no canal abre **Resgatar agora**, que gasta pontos: confere o saldo, mostra o custo e
+    quanto sobra, e pede confirmação. Se o preço mudar ou a conta for trocada, não resgata. Se o site não
+    responder, não repete: confere o saldo e avisa.
+  - O saldo dos canais offline ou sem vaga só é lido com a aba visível, no máximo a cada 30 min por canal. As fotos
+    vêm dos servidores de imagem da Twitch e da Kick e ficam 7 dias no computador.
+- **Auto Venda do jogo** (aba Automação): é a chave do próprio jogo, que vende ao NPC na captura o que iria para o
+  Depot. O Deck só liga e desliga, e mostra o estado que o jogo informa.
+- **Limite de pokémon:** o jogo guarda até 5.000 no Depot e 5.000 na Coleção, com anunciados e lances na conta. O
+  painel avisa a partir de 95%. Depot cheio para a captura; Coleção cheia segura as compras do Mercado no Deck.
+- **Bandeja e avisos** (aba Opções): "Minimizar para a bandeja" tira o Deck da barra de tarefas ao minimizar (dois
+  cliques no ícone abrem; o X continua fechando). "Avisos do Windows" manda no máximo um aviso de cada tipo por conta
+  a cada 10 min.
+- **Reconectar sozinho** (aba Opções): se o jogo cair, a conta recarrega após 90 s e tenta de novo em 1, 2, 5 e
+  10 min. Se a conta for aberta em outro aparelho, o deck retoma uma vez depois de 5 min; na segunda vez espera o
+  botão "Retomar sessão" no cabeçalho da conta.
+- **Leitura do jogo:** o `painel.js` lê as mensagens que o jogo recebe, sem mudar nada no que o jogo ou as
+  extensões veem, e manda para o deck só o que o painel usa, já sem token, e-mail e outros dados sensíveis.
+- **Banco por conta:** cada nick ganha um banco SQLite em `%LOCALAPPDATA%\PokeIdleMulti\painel\conta-<nick>.db`,
+  aberto quando o jogo informa o nick.
+- **Log do painel:** `%LOCALAPPDATA%\PokeIdleMulti\painel\logs\painel.log`, em JSON por linha, com rotação
+  (5 MB por arquivo, 3 arquivos). Não grava token, e-mail nem senha.
+
+A configuração do painel é opcional: copie o `painel.example.json` para `%LOCALAPPDATA%\PokeIdleMulti\painel.json`
+e mude o que precisar: `logLevel` (`DEBUG`, `INFO`, `WARN` ou `ERROR`) e os tempos da sessão em ms
+(`sessaoMinimaMs`, `pausaMaximaMs`, `amostraMinimaMs`). Um campo inválido faz o painel usar o padrão inteiro, e o motivo vai para o log.
 
 ## Configurar
 
@@ -259,11 +292,9 @@ Quase tudo se configura pelas janelas do deck, e fica salvo sozinho em
 
 | Onde | O quê |
 |---|---|
-| Botão direito na conta, na barra de cima | Renomear, apagar os dados (entrar de novo), recarregar, som, desligar, lives nesta conta, diagnóstico, recompra, fila de PvP |
+| Botão direito na conta, na barra lateral | Renomear, apagar os dados (entrar de novo), recarregar, som, desligar, lives nesta conta, diagnóstico |
 | **Lives** | Quais contas abrem lives; mostrar a janela das lives |
 | **Lives → Config…** | Canais da Twitch e da Kick (em ordem de prioridade), quantas lives da Twitch e da Kick abrir por conta, o resgate automático dos pontos (qual bônus cada conta resgata em cada site) e o baú da Twitch |
-| **🛒** no cabeçalho | Recompra da conta: pokebola, revives, poções, ouro mínimo |
-| **⚔** no cabeçalho | Fila de PvP da conta (clique); botão direito: como as partidas aparecem e a velocidade |
 | **⚡ ULTRA** (setinha) | ULTRA em todas as contas e o menos animações |
 | **− Zoom +** | Zoom de todas as contas |
 | **🧩 Extensões** | Extensões de cada conta |
@@ -289,8 +320,6 @@ levar o deck para outro PC, copie essa pasta inteira (com o deck fechado) ou ent
   Marque em Lives só a conta vinculada.
 - **Kick:** os pontos só contam com o vídeo tocando; o deck confere e recarrega, mas acompanhe o ▶ na barra de
   baixo.
-- **Recompra gasta ouro de verdade.** Confira "Comprar", "quando tiver menos de" e o ouro mínimo antes de ligar, e
-  comece por uma conta só, olhando o registro. Ela só compra com a conta ligada no deck e dentro do jogo.
 - **Login com o Google** pode não funcionar dentro do deck (o Google bloqueia alguns navegadores embutidos).
   Entre com e-mail e senha.
 - **Antivírus/SmartScreen** podem estranhar um exe novo e sem assinatura. O código está todo aqui, e dá para
@@ -307,6 +336,8 @@ dotnet publish PokeIdleMulti.csproj -c Release -r win-x64 --self-contained true 
 O exe sai em `publish\PokeIdleMulti.exe` (renomeie para `PokeIdleDeck.exe`). Com `--self-contained false` ele
 fica com ~1,5 MB, mas aí o PC precisa do .NET 8 Desktop Runtime.
 
+**Testes do painel:** na raiz do repositório, `dotnet test PokeIdleMulti.sln -c Release`.
+
 **Autoteste:** `PokeIdleDeck.exe --self-test` abre contas de teste (em `%LOCALAPPDATA%\PokeIdleMulti\selftest`,
 sem mexer nas suas), confere tudo e grava o resultado em `%TEMP%\PokeIdleDeck-selftest.txt`. A janela dele
 abre no monitor principal. Apague a pasta `selftest` antes de cada rodada.
@@ -315,18 +346,21 @@ abre no monitor principal. Apague a pasta `selftest` antes de cada rodada.
 
 | Arquivo | O quê |
 |---|---|
-| `DeckForm.cs` | A janela, a barra de cima e a de baixo, os layouts, lives, voto e o autoteste |
+| `DeckForm.cs` | A janela, a barra lateral e a de baixo, os layouts, lives, voto e o autoteste |
+| `DeckForm.Painel.cs`, `PainelLateral.cs`, `Painel.cs`, `painel.js` | O painel da direita: a ligação com cada conta, o controle e o script que lê as mensagens do jogo |
+| `Painel\` | Os controles do painel: a faixa de resumo (`FaixaResumo`), a aba Sessão (`AbaSessao`) e as cores das notas |
+| `..\PokeIdleDeck.Painel` | A biblioteca do painel nativo (protocolo, estado do jogo, catálogos, banco por conta, log, sessão de caça, análises e textos), sem WinForms |
+| `..\PokeIdleDeck.Painel.Tests` | Os testes da biblioteca (xUnit) |
 | `AccountPane.cs` | Uma conta: o cabeçalho e a página do jogo |
 | `DeckConfig.cs` | O `deck.json` |
 | `LivesWindow.cs`, `TwitchLive.cs`, `KickLive.cs`, `VideoQuality.cs`, `AdBlock.cs` | As lives da Twitch e da Kick |
+| `DeckForm.Lives.cs`, `Painel/AbaLives.cs`, `Painel/ListaCanais.cs`, `FotosCanais.cs`, `ImagemWic.cs` | A aba Lives do painel: dados, ações, desenho e fotos dos canais |
 | `ConsumptionTest.cs` | O teste de consumo das lives (`PokeIdleMulti.exe --consumo`) |
-| `Restock.cs`, `RestockWindow.cs`, `recompra.js` | A recompra (o script roda na página do jogo) |
-| `Pvp.cs`, `pvp.js` | A fila de PvP, a tela e a velocidade das partidas (o script roda na página do jogo) |
 | `BonusGuard.cs`, `bonus.js` | A guarda do bônus das lives (o bonus.js lê no jogo o tempo que falta do bônus) |
 | `Diag.cs` | O 🩺 diagnóstico do jogo que não carrega (os logs por conta e o .zip para mandar) |
 | `Echo.cs` | O eco de cliques |
 | `TopIdle.cs` | O voto no TopIdle |
-| `ExtensionStore.cs`, `ExtensionsDialog.cs`, `StorageImport.cs`, `RotomSniper.cs` | As extensões |
+| `ExtensionStore.cs`, `ExtensionsDialog.cs`, `StorageImport.cs` | As extensões |
 | `Theme.cs` | Cores e ícones |
 
 ## Licença

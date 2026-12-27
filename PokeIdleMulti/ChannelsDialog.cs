@@ -15,9 +15,10 @@ internal sealed class ChannelsDialog : Form
     private static readonly object[] Rewards = { "Não resgatar", "+15% XP · 300", "+15% Captura · 500", "+15% Shiny · 1000" };
 
     private const string ListTip =
-        "Um canal por linha, como aparece no endereço (twitch.tv/rodil → rodil). Use os streamers oficiais do painel de bônus " +
-        "do jogo.\n\nO deck abre o player das primeiras da lista que estiverem no ar, até o número de \"Lives abertas por conta\" " +
-        "(a primeira tem prioridade), e não deixa live offline aberta. Ao salvar, as lives abertas reabrem com os canais novos." +
+        "Um canal por linha, como aparece no endereço (twitch.tv/rodil → rodil). Os streamers oficiais com o bônus ligado vêm " +
+        "sozinhos do painel de bônus do jogo, na ordem dele, e esta lista entra depois deles como extra (e vale sozinha enquanto " +
+        "nenhuma conta está no jogo).\n\nO deck abre o player das primeiras que estiverem no ar, até o número de \"Lives abertas " +
+        "por conta\" (a primeira tem prioridade), e não deixa live offline aberta. Ao salvar, as lives abertas reabrem com os canais novos." +
         "\n\nAs lives abrem leves: o player da Twitch fica parado e o da Kick em branco (só para o baú e os resgates), e quem " +
         "assiste é o deck, sem navegador. Gasta quase nada e rende igual.";
 
@@ -90,8 +91,15 @@ internal sealed class ChannelsDialog : Form
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             var name = new Label
             {
-                Text = accounts[i], AutoSize = false, Width = 100, Height = 20, AutoEllipsis = true, UseMnemonic = false,
-                TextAlign = ContentAlignment.MiddleLeft, Anchor = AnchorStyles.Left, Margin = new Padding(10, 0, 0, 0),
+                Text = accounts[i],
+                AutoSize = false,
+                Width = 100,
+                Height = 20,
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(10, 0, 0, 0),
             };
             _tips.SetToolTip(name, accounts[i]);
             var kickCombo = NewReward(i < redeemKick.Count ? redeemKick[i] : null);
@@ -190,8 +198,12 @@ internal sealed class ChannelsDialog : Form
     {
         var cell = new FlowLayoutPanel
         {
-            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Ui.Head,
-            Anchor = AnchorStyles.Left, Margin = new Padding(10, 0, 0, 0),
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            BackColor = Ui.Head,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(10, 0, 0, 0),
         };
         var label = Ui.Label(text, muted: true, small: true, bold: true);
         label.Margin = new Padding(0, 0, 0, 0);

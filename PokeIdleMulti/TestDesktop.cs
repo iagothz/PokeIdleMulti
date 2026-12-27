@@ -8,7 +8,7 @@ namespace PokeIdleMulti;
 /// Os testes (<c>--self-test</c> e <c>--consumo</c>) abrem na Área de trabalho 2 do Windows (Win+Ctrl+→), longe da tela
 /// onde o usuário joga, e ninguém minimiza a janela no meio do teste. Usa a API documentada (IVirtualDesktopManager),
 /// que só move janelas do próprio processo: um gancho de eventos pega cada janela de primeiro nível que aparece e
-/// manda para lá. As com dono (Recompra, Registro, Resgate em lote, popups) vão junto com o
+/// manda para lá. As com dono (Registro, Resgate em lote, popups) vão junto com o
 /// deck. A janela das lives não tem área nenhuma (sem barra de tarefas, o WinForms dá a ela um dono escondido, e
 /// janela assim aparece em qualquer área): o Windows não move, então no autoteste ela fica escondida pelo DWM
 /// (DWMWA_CLOAK, o mesmo estado de uma janela de outra área: continua sendo desenhada e tocando, só não aparece); no

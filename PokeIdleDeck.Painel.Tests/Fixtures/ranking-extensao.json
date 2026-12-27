@@ -1,0 +1,126 @@
+{
+  "agora": 1795730230000,
+  "diaSazonal": {
+    "tipo": "WATER",
+    "fim": 1795740800000
+  },
+  "nivelTreinador": 12,
+  "amostraMinimaMs": 900000,
+  "ranking": [
+    {
+      "slug": "bellsprout",
+      "fonte": "simulado",
+      "xpH": 6480,
+      "xpTimeH": 6480,
+      "goldH": 33210,
+      "lucroH": 30510,
+      "abatesH": 810,
+      "sessoes": 1,
+      "medido": {
+        "fonte": "real",
+        "msAtivo": 3600000,
+        "abatesH": 900
+      },
+      "projecao": {
+        "abatesH": 897.8998181104596,
+        "sessoes": 2,
+        "reconstruidas": 2
+      }
+    },
+    {
+      "slug": "oddish",
+      "fonte": "simulado",
+      "xpH": 6381.43227750551,
+      "xpTimeH": 6381.43227750551,
+      "goldH": 30242.439923830458,
+      "lucroH": 30242.439923830458,
+      "abatesH": 277.45357728284824,
+      "sessoes": 1,
+      "medido": {
+        "fonte": "real",
+        "msAtivo": 1800000,
+        "abatesH": 600
+      },
+      "projecao": {
+        "abatesH": 391.158265601117,
+        "sessoes": 1,
+        "reconstruidas": 1
+      }
+    },
+    {
+      "slug": "geodude",
+      "fonte": "simulado",
+      "xpH": 1313.6636628575627,
+      "xpTimeH": 1313.6636628575627,
+      "goldH": 3206.8848240346383,
+      "lucroH": 3090.9733243707356,
+      "abatesH": 19.3185832773171,
+      "sessoes": 1,
+      "medido": {
+        "fonte": "real",
+        "msAtivo": 2400000,
+        "abatesH": 300
+      },
+      "projecao": {
+        "abatesH": 14.037482544158257,
+        "sessoes": 1,
+        "reconstruidas": 1
+      }
+    }
+  ],
+  "fatorEficiencia": 0.7277777777777779,
+  "calibracao": {
+    "fator": 0.885726686544715,
+    "sessoes": 4
+  },
+  "sessao": {
+    "huntSlug": "bellsprout",
+    "outras": {
+      "xp": [
+        6381.43227750551,
+        1313.6636628575627
+      ],
+      "lucro": [
+        30242.439923830458,
+        3090.9733243707356
+      ],
+      "gold": [
+        30242.439923830458,
+        3206.8848240346383
+      ],
+      "abates": [
+        277.45357728284824,
+        19.3185832773171
+      ]
+    },
+    "sugestao": null
+  },
+  "sazonal": {
+    "tipo": "WATER",
+    "mudanca": {
+      "de": "FIRE",
+      "para": "WATER",
+      "desde": 1795654400000
+    },
+    "efeitoAtivo": "perdeu",
+    "doTipo": {
+      "pokemon": "2",
+      "huntSlug": "geodude",
+      "xpH": 28074.77035982313,
+      "ativoXpH": 6480,
+      "ativoHuntNome": "Bellsprout"
+    }
+  },
+  "recomendacao": {
+    "melhor": "oddish",
+    "ganho": 0.03308514693660314,
+    "vale": false,
+    "jaEsta": false,
+    "motivos": [
+      "6,7 golpes por abate",
+      "vantagem de tipo",
+      "30 min medidos nela",
+      "histórico e simulação diferem 29%"
+    ]
+  }
+}

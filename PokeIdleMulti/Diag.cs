@@ -777,7 +777,7 @@ internal static class Diag
     public static async Task<string> CreateReportAsync(string outputFolder, CoreWebView2Environment? env, IReadOnlyList<AccountPane> panes,
         IEnumerable<string> deckLines, string root, bool outside)
     {
-        var report = new List<string> { $"PokeIdle Deck: diagnóstico de {DateTime.Now:dd/MM/yyyy HH:mm:ss}", "" };
+        var report = new List<string> { $"PokeIdle Deck: diagnóstico de {DateTime.Now:dd/MM/yyyy HH:mm:ss}", $"Responsável: {DeckForm.Autor}", "" };
         report.Add("== PC ==");
         // O WebView2 só se lê na thread da janela: antes de ir para o fundo.
         string? version = env?.BrowserVersionString, userData = env?.UserDataFolder;
@@ -826,7 +826,7 @@ internal static class Diag
             pane.Diag?.Flush();
 
         Directory.CreateDirectory(outputFolder);
-        string zip = Path.Combine(outputFolder, $"PokeIdleDeck-diagnostico-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
+        string zip = Path.Combine(outputFolder, $"PokeIdleDeck-{DeckForm.Autor}-diagnostico-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
         await Task.Run(() =>
         {
             using var archive = ZipFile.Open(zip, ZipArchiveMode.Create);

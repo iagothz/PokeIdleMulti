@@ -1,0 +1,47 @@
+{
+  "t0": 1795730000000,
+  "passos": [
+    { "op": "hunt", "slug": "bellsprout", "nome": "Bellsprout", "em": 0 },
+    { "op": "sazonal", "tipo": "FIRE", "escudo": true },
+    { "op": "bicicleta", "valor": "rara" },
+    { "op": "bonus", "xpTreinador": 0.5, "xpPokemon": 0.25, "lootPct": 10, "ativos": ["vip", "guild"] },
+    { "op": "pokemon", "id": "9", "speciesId": 6, "level": 207 },
+    {
+      "op": "ficha",
+      "ficha": {
+        "id": "9", "speciesId": 6, "level": 207, "ivs": { "atk": 31, "hp": 20 }, "quality": 88.5,
+        "stats": { "atk": 900 }, "maxHp": 5000, "tmElemental": "FIRE", "tmFisico": false
+      }
+    },
+    { "op": "fixture", "indices": [0, 1, 2, 3] },
+    { "op": "pokemon", "id": "9", "speciesId": 6, "level": 208 },
+    { "op": "fixture", "indices": [4, 5, 6] },
+    {
+      "op": "eventos", "em": 235000,
+      "ev": [
+        { "k": "bossEntrou" },
+        { "k": "bossEntrou", "entrada": { "itemId": 70011, "qtd": 3 } },
+        { "k": "xpPerdido", "qtd": 150 },
+        { "k": "fugiu" },
+        { "k": "morte", "quem": "jogador" },
+        { "k": "ataque", "por": "selvagem", "dano": 120, "ef": 2 },
+        { "k": "capturado", "pokemon": { "shiny": true, "speciesId": 69, "level": 5, "quality": 70 }, "vendidoAuto": 1500 },
+        { "k": "spawn", "speciesId": 70 }
+      ]
+    },
+    { "op": "aoVivo", "em": 236500 },
+    { "op": "checkpoint" },
+    { "op": "bonus", "xpTreinador": 0.75, "xpPokemon": 0.25, "lootPct": 10, "ativos": ["vip", "guild", "evento"] },
+    {
+      "op": "eventos", "em": 240000,
+      "ev": [
+        { "k": "ataque", "por": "jogador", "dano": 500, "ef": 1 },
+        { "k": "morte", "quem": "selvagem", "xp": 10.5, "ouro": 7, "drops": [{ "itemId": 70000, "qtd": 2 }, { "nome": "Seed" }] }
+      ]
+    },
+    { "op": "sazonal", "tipo": null, "escudo": false },
+    { "op": "eventos", "em": 250000, "ev": [{ "k": "spawn", "speciesId": 69 }, { "k": "bola", "ballId": "3" }] },
+    { "op": "aoVivo", "em": 270000 },
+    { "op": "encerrar", "motivo": "teste", "em": 400000 }
+  ]
+}

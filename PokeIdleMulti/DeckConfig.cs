@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PokeIdleDeck.Painel.Apresentacao;
 using System.Text.Json.Serialization;
 
 namespace PokeIdleMulti;
@@ -69,6 +70,26 @@ internal sealed class DeckConfig
 
     public bool Maximized { get; set; } = true;
 
+    public bool PainelVisivel { get; set; } = true;
+
+    public int PainelLargura { get; set; } = 380;
+
+    public int PainelConta { get; set; }
+
+    public string PainelAba { get; set; } = PainelLateral.AbaPadrao;
+
+    public bool PainelSessaoDetalhes { get; set; }
+
+    public string PainelHuntsCriterio { get; set; } = "lucro";
+
+    public bool PainelHuntsSoLiberadas { get; set; }
+
+    public bool PainelHuntsComBonus { get; set; }
+
+    public string PainelHuntsFonte { get; set; } = FiltrosHunts.Estimativa;
+
+    public bool PainelHuntsAvancado { get; set; }
+
     /// <summary>
     /// Contas (1 a 4) que mantêm as lives abertas. O bônus só vale para a conta do jogo vinculada
     /// à Twitch/Kick logada nas lives dela, então normalmente é só a main.
@@ -97,6 +118,12 @@ internal sealed class DeckConfig
 
     /// <summary>Pegar sozinho o baú de bônus da Twitch (+50 a cada ~15 min, que só vem para quem clica).</summary>
     public bool ClaimTwitchBonus { get; set; } = true;
+
+    public bool ReconectarSozinho { get; set; } = true;
+
+    public bool MinimizarParaBandeja { get; set; }
+
+    public bool AvisosWindows { get; set; }
 
     /// <summary>
     /// A Twitch leve em cada conta: o player das lives da Twitch abre parado, sem vídeo, e quem assiste é o deck, sem
@@ -159,21 +186,6 @@ internal sealed class DeckConfig
     /// <summary>Os canais de <paramref name="site"/>, em ordem de prioridade.</summary>
     public List<string> Channels(LiveSite site) => site == LiveSite.Kick ? KickChannels : TwitchChannels;
 
-    /// <summary>A recompra de pokebolas, revives e poções de cada conta (o carrinho no cabeçalho dela).</summary>
-    public RestockConfig[] Restock { get; set; } = Enumerable.Range(0, Accounts).Select(_ => new RestockConfig()).ToArray();
-
-    /// <summary>A fila de PvP de cada conta (⚔ no cabeçalho): ligada, a conta entra na fila do ranqueado e volta depois de cada partida.</summary>
-    public bool[] Pvp { get; set; } = new bool[Accounts];
-
-    /// <summary>
-    /// Como as partidas da fila de PvP aparecem em cada conta (botão direito no ⚔): "completa" (o replay do jogo na tela),
-    /// "mini" (a janelinha do canto) ou "off" (só o aviso do resultado). De fábrica, "off".
-    /// </summary>
-    public string[] PvpScreen { get; set; } = Enumerable.Range(0, Accounts).Select(_ => PvpScreens.Off).ToArray();
-
-    /// <summary>A velocidade das partidas mostradas (completa ou mini) em cada conta: 0 = a do jogo (acelera para caber até a próxima).</summary>
-    public double[] PvpSpeed { get; set; } = new double[Accounts];
-
     /// <summary>Da versão em que o kick só fechava a 2ª live: lido uma vez e convertido em <see cref="Kick"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool[]? KickSingle { get; set; }
@@ -213,11 +225,12 @@ internal sealed class DeckConfig
             .Select(t => t is { Closed: not null } ? t : new LiveLimit()).ToArray();
         foreach (var twitch in config.Twitch)
             twitch.Fit(config.TwitchLives);
-        config.Restock = Fill(config.Restock, _ => new RestockConfig()).Select(r => (r ?? new RestockConfig()).Normalized()).ToArray();
-        config.Pvp = Fill(config.Pvp, _ => false);
-        config.PvpScreen = Fill(config.PvpScreen, _ => PvpScreens.Off).Select(PvpScreens.Normalized).ToArray();
-        config.PvpSpeed = Fill(config.PvpSpeed, _ => 0d).Select(PvpScreens.NormalizedSpeed).ToArray();
         config.Focused = Math.Clamp(config.Focused, 0, Accounts - 1);
+        config.PainelLargura = Math.Clamp(config.PainelLargura, PainelLateral.LarguraMinima, PainelLateral.LarguraMaxima);
+        config.PainelConta = Math.Clamp(config.PainelConta, 0, Accounts - 1);
+        config.PainelAba = PainelLateral.Abas.Any(a => a.Chave == config.PainelAba) ? config.PainelAba : PainelLateral.AbaPadrao;
+        config.PainelHuntsCriterio = config.PainelHuntsCriterio == "xp" ? "xp" : "lucro";
+        config.PainelHuntsFonte = FiltrosHunts.Fontes.Contains(config.PainelHuntsFonte) ? config.PainelHuntsFonte : FiltrosHunts.Estimativa;
         config.GameFps = Math.Clamp(config.GameFps, 5, 60);
         config.SpriteMs = Math.Clamp(config.SpriteMs, 220, 10000);
         config.KickPointsHeight = Math.Clamp(config.KickPointsHeight, 300, 3000);

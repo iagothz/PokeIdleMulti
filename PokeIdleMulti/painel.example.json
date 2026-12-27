@@ -1,0 +1,6 @@
+{
+  "logLevel": "INFO",
+  "sessaoMinimaMs": 180000,
+  "pausaMaximaMs": 60000,
+  "amostraMinimaMs": 900000
+}

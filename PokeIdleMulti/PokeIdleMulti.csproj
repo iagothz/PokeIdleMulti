@@ -19,10 +19,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <ProjectReference Include="..\PokeIdleDeck.Painel\PokeIdleDeck.Painel.csproj" />
     <EmbeddedResource Include="deck.ico" LogicalName="deck.ico" />
-    <EmbeddedResource Include="recompra.js" LogicalName="recompra.js" />
-    <EmbeddedResource Include="pvp.js" LogicalName="pvp.js" />
     <EmbeddedResource Include="bonus.js" LogicalName="bonus.js" />
+    <EmbeddedResource Include="painel.js" LogicalName="painel.js" />
   </ItemGroup>
 
 </Project>

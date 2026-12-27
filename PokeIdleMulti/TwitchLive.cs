@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using PokeIdleDeck.Painel.Dominio;
 
 namespace PokeIdleMulti;
 
@@ -36,15 +37,15 @@ internal static class TwitchLive
     public const string Still = "autoplay=false";
 
     /// <summary>Cada canal: true = no ar, false = offline ou não existe, null = não deu para saber agora.</summary>
-    public static async Task<Dictionary<string, bool?>> LiveAsync(IReadOnlyList<string> channels)
+    public static async Task<IReadOnlyDictionary<string, DetalheCanal>> LiveAsync(IReadOnlyList<string> channels)
     {
         if (channels.Count == 0)
-            return new();
+            return new Dictionary<string, DetalheCanal>();
         try
         {
             var body = JsonSerializer.Serialize(new
             {
-                query = "query($l:[String!]){users(logins:$l){login stream{id}}}",
+                query = "query($l:[String!]){users(logins:$l){login displayName profileImageURL(width:70) stream{id viewersCount}}}",
                 variables = new { l = channels },
             });
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://gql.twitch.tv/gql")
@@ -54,38 +55,19 @@ internal static class TwitchLive
             request.Headers.TryAddWithoutValidation("Client-Id", ClientId);
             using var response = await Http.SendAsync(request);
             if (response.IsSuccessStatusCode)
-                return ParseLive(channels, await response.Content.ReadAsStringAsync());
+                return LeituraLives.Twitch(channels, await response.Content.ReadAsStringAsync());
         }
-        catch
+        catch (Exception erro) when (erro is HttpRequestException or TaskCanceledException or IOException)
         {
             // Sem internet ou a Twitch não respondeu: fica tudo como "não deu para saber".
         }
-        return channels.ToDictionary(c => c, _ => (bool?)null);
+        return channels.Distinct().ToDictionary(c => c, _ => DetalheCanal.Desconhecido);
     }
 
     /// <summary>
     /// A resposta: "users" vem na ordem dos canais pedidos, null para o canal que não existe, e "stream" é null
     /// com o canal offline.
     /// </summary>
-    public static Dictionary<string, bool?> ParseLive(IReadOnlyList<string> channels, string json)
-    {
-        var result = channels.ToDictionary(c => c, _ => (bool?)null);
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("data", out var data) || !data.TryGetProperty("users", out var users)
-                || users.ValueKind != JsonValueKind.Array)
-                return result;
-            var found = new Dictionary<string, bool>();
-            foreach (var user in users.EnumerateArray())
-                if (user.ValueKind == JsonValueKind.Object && user.TryGetProperty("login", out var login) && login.GetString() is string name)
-                    found[name.ToLowerInvariant()] = user.TryGetProperty("stream", out var stream) && stream.ValueKind == JsonValueKind.Object;
-            foreach (var channel in channels)
-                result[channel] = found.GetValueOrDefault(channel.ToLowerInvariant());
-        }
-        catch (JsonException)
-        {
-        }
-        return result;
-    }
+    public static Dictionary<string, bool?> ParseLive(IReadOnlyList<string> channels, string json) =>
+        LeituraLives.Twitch(channels, json).ToDictionary(c => c.Key, c => c.Value.NoAr);
 }

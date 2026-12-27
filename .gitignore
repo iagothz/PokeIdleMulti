@@ -1,6 +1,7 @@
 # Builds: o exe vai nas Releases. O zip do notebook leva os logins das contas: nunca no repositório.
 bin/
 obj/
+publish/
 .vs/
 *.user
 *.exe
@@ -14,3 +15,4 @@ node_modules/
 test-results/
 .superdesign/
 *.part
+.superpowers/
