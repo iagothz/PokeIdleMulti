@@ -16,7 +16,10 @@ public sealed record ModeloMercado(
     long? UltimaVarreduraEm,
     TotaisMercado Totais,
     string? Aviso,
-    PreferenciasMercado Prefs);
+    PreferenciasMercado Prefs)
+{
+    public StatusCompra? Compra { get; init; }
+}
 
 public sealed record DepsServicoMercado(
     RepositorioMercado Repo,

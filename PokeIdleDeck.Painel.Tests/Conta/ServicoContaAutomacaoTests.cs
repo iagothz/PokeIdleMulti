@@ -85,9 +85,8 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     private static readonly PreferenciasAutomacao Tudo = PreferenciasAutomacao.Padrao with
     {
         Modo = ModoAutomacao.Automatico,
-        BolaSemParar = true,
+        Passe = true,
         Rotacao = new PreferenciasRotacao(true, CriterioRotacao.Nivel, 1, 5),
-        Reposicao = new PreferenciasReposicao(true, 0, new[] { PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 1) }),
         TopCatch = new PreferenciasTopCatch(true, 20),
     };
 
@@ -104,7 +103,6 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         s.ReceberDaPagina(Conexao(true));
         await Esperar(() => s.Atual.Nick == "Ana");
         s.SalvarPreferenciasAutomacao(Tudo with { Modo = ModoAutomacao.Recomendar });
-        s.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"batalha","ev":[{"k":"morte","quem":"selvagem","slot":7,"nome":"Bellsprout"}]}""")!));
         s.PedirTopCatch(true);
         await Tiques(5);
         await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Simulado) == true);
@@ -189,16 +187,17 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         s.ReceberDaPagina(Welcome("Ana"));
         s.ReceberDaPagina(Conexao(true));
         await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
         await Tiques(3);
-        await Esperar(() => TiposPostados().Contains("shop.buy"));
+        await Esperar(() => TiposPostados().Contains("passe.resgatar"));
         while (_postados.TryDequeue(out _))
         {
         }
         s.ReceberDaPagina(Conexao(false));
-        await Tiques(32);
+        s.Viajar("geodude");
+        await Tiques(3);
         await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true);
-        Assert.DoesNotContain("shop.buy", TiposPostados());
+        Assert.Empty(TiposPostados());
     }
 
     [Fact]
@@ -218,19 +217,19 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         s.ReceberDaPagina(Welcome("Ana"));
         s.ReceberDaPagina(Conexao(true));
         await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
         s.PausarAutomacao(_relogio.GetUtcNow().AddMinutes(30));
         await Tiques(3);
         await Esperar(() => s.Atual.Modelo?.Automacao?.PausaAte is not null);
         await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado) == true);
-        Assert.DoesNotContain("shop.buy", TiposPostados());
+        Assert.DoesNotContain("passe.resgatar", TiposPostados());
         s.RetomarAutomacao();
         await Esperar(() => s.Atual.Modelo?.Automacao?.PausaAte is null);
     }
 
     private static string ConexaoNova() => Conexao(true).Replace("\"aberta\":true", "\"aberta\":true,\"nova\":true");
 
-    private async Task<ServicoConta> ComReposicaoLigada()
+    private async Task<ServicoConta> ComLogin()
     {
         var s = Novo();
         s.ReceberDaPagina(Conexao(true));
@@ -244,19 +243,19 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     [InlineData(false)]
     public async Task Reconexao_so_libera_a_automacao_depois_de_um_login_novo(bool avisouFechamento)
     {
-        var s = await ComReposicaoLigada();
+        var s = await ComLogin();
         if (avisouFechamento)
             s.ReceberDaPagina(Conexao(false));
         s.ReceberDaPagina(ConexaoNova());
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
         s.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"estado","estado":{"gold":999999}}""")!));
         await Esperar(() => s.Atual.Gold == 999999);
         await Tiques(3);
         await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true);
-        Assert.DoesNotContain("shop.buy", TiposPostados());
+        Assert.DoesNotContain("passe.resgatar", TiposPostados());
         s.ReceberDaPagina(Welcome("Ana"));
-        await Tiques(32);
-        await Esperar(() => TiposPostados().Contains("shop.buy"));
+        await Tiques(62);
+        await Esperar(() => TiposPostados().Contains("passe.resgatar"));
     }
 
     [Fact]
@@ -269,19 +268,19 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         s.ReceberDaPagina(ConexaoNova());
         s.SoltarLaco();
         await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
         await Tiques(3);
         await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Motivo == "sem conexão") == true);
-        Assert.DoesNotContain("shop.buy", TiposPostados());
+        Assert.DoesNotContain("passe.resgatar", TiposPostados());
     }
 
     [Fact]
     public async Task Aviso_periodico_de_conexao_aberta_nao_derruba_o_login()
     {
-        var s = await ComReposicaoLigada();
+        var s = await ComLogin();
         s.ReceberDaPagina(Conexao(true));
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Reposicao = Tudo.Reposicao });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
         await Tiques(3);
-        await Esperar(() => TiposPostados().Contains("shop.buy"));
+        await Esperar(() => TiposPostados().Contains("passe.resgatar"));
     }
 }

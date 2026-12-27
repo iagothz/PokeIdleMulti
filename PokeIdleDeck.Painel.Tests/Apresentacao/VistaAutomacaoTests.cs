@@ -15,20 +15,17 @@ public class VistaAutomacaoTests
         {
             PreferenciasAutomacao = p,
             Automacao = new ModeloAutomacao(p.Ligada, vip, viagem, null, comandos ?? [], null, null),
-            ItensCompraveis = new[]
-            {
-                new ItemCompravel(KindCompra.Ball, 1, "Poke Ball", 50, 150),
-                new ItemCompravel(KindCompra.Item, 3, "Potion", 100, 4),
-            },
         };
 
     private static string Tudo(VistaAutomacao v) => string.Join("\n", v.Textos());
 
     [Fact]
-    public void Sem_vip_aparece_quando_nao_e_vip()
+    public void Explica_o_que_agora_e_do_proprio_jogo()
     {
-        Assert.Contains("Sem VIP", VistaAutomacao.Montar(Modelo(P0), Agora).TextoCaptura);
-        Assert.Contains("VIP:", VistaAutomacao.Montar(Modelo(P0, vip: true), Agora).TextoCaptura);
+        var texto = Tudo(VistaAutomacao.Montar(Modelo(P0), Agora));
+        Assert.Contains(VistaAutomacao.TextoNoJogo, texto);
+        foreach (var chave in new[] { "autoBallDex", "bolaSemParar", "reposicao", "cura", "curaRevive", "torre" })
+            Assert.ThrowsAny<ArgumentException>(() => VistaAutomacao.Alternar(P0, chave, true));
     }
 
     [Fact]
@@ -36,24 +33,6 @@ public class VistaAutomacaoTests
     {
         Assert.True(VistaAutomacao.Alternar(P0, "ligada", true).Ligada);
         Assert.False(VistaAutomacao.Alternar(P0 with { Modo = ModoAutomacao.Recomendar }, "ligada", false).Ligada);
-    }
-
-    [Fact]
-    public void Sem_parar_explica_o_modo_economia()
-    {
-        var p = VistaAutomacao.Alternar(P0, "bolaSemParar", true);
-        Assert.True(p.BolaSemParar);
-        var texto = Tudo(VistaAutomacao.Montar(Modelo(p), Agora));
-        Assert.Contains("Lançar sem Parar", texto);
-        Assert.Contains("modo economia", texto);
-    }
-
-    [Fact]
-    public void Opcoes_da_bola_dos_caidos()
-    {
-        var v = VistaAutomacao.Montar(Modelo(P0), Agora);
-        Assert.Equal(new[] { "A mais barata que você tiver", "Poke Ball (150)" }, v.OpcoesBolaCaidos.Select(o => o.Texto));
-        Assert.Equal(new long?[] { null, 1 }, v.OpcoesBolaCaidos.Select(o => o.Id));
     }
 
     [Theory]
@@ -69,7 +48,7 @@ public class VistaAutomacaoTests
     [Fact]
     public void Segurado_aparece_com_o_motivo_e_como_recusado()
     {
-        var c = new RegistroComando(1, Agora, "shop.buy", "3× ball 1", "reposicao", SituacaoComando.Segurado, "sem conexão");
+        var c = new RegistroComando(1, Agora, "passe.resgatar", "", "passe", SituacaoComando.Segurado, "sem conexão");
         var linha = Assert.Single(VistaAutomacao.Montar(Modelo(P0 with { Modo = ModoAutomacao.Automatico }, comandos: new[] { c }), Agora).Comandos);
         Assert.Equal("segurado: sem conexão", linha.Situacao);
         Assert.True(linha.Recusado);
@@ -124,17 +103,6 @@ public class VistaAutomacaoTests
     }
 
     [Fact]
-    public void Alternar_regra_acrescenta_padrao_e_remove()
-    {
-        var com = VistaAutomacao.AlternarRegra(P0, KindCompra.Ball, 1, true);
-        Assert.Equal(new[] { PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 1) }, com.Reposicao.Regras);
-        Assert.Empty(VistaAutomacao.AlternarRegra(com, KindCompra.Ball, 1, false).Reposicao.Regras);
-        var linha = VistaAutomacao.Montar(Modelo(com), Agora).LinhasReposicao.First(l => l.Id == 1);
-        Assert.True(linha.Ligada);
-        Assert.Equal("200", linha.Minimo);
-    }
-
-    [Fact]
     public void Viagem_em_andamento_mostra_tentativas()
     {
         var v = VistaAutomacao.Montar(Modelo(P0 with { Modo = ModoAutomacao.Recomendar }, viagem: new StatusViagem("geodude", Agora, 2)), Agora);
@@ -175,44 +143,10 @@ public class VistaAutomacaoTests
         Assert.Equal(esperado, VistaAutomacao.DefinirTier(PreferenciasAutomacao.Padrao with { OutlandTier = 120 }, texto).OutlandTier);
 
     [Fact]
-    public void Regra_nao_passa_do_limite_que_o_banco_aceita()
-    {
-        var com = VistaAutomacao.AlternarRegra(P0, KindCompra.Ball, 1, true);
-        var r = VistaAutomacao.DefinirRegra(com, KindCompra.Ball, 1, 2_000_000, 5_000_000).Reposicao.Regras[0];
-        Assert.Equal(PreferenciasAutomacao.MaximoQuantidadeRegra, r.Alvo);
-        Assert.True(r.Minimo < r.Alvo);
-    }
-
-    [Fact]
-    public void Assinatura_das_regras_ignora_o_estoque()
-    {
-        var a = new LinhaReposicaoVista(KindCompra.Ball, 1, "Poke Ball", "50", "150", true, "100", "300");
-        Assert.Equal(VistaAutomacao.AssinaturaRegras([a], true), VistaAutomacao.AssinaturaRegras([a with { Estoque = "149" }], true));
-        Assert.NotEqual(VistaAutomacao.AssinaturaRegras([a], true), VistaAutomacao.AssinaturaRegras([a with { Alvo = "400" }], true));
-    }
-
-    [Fact]
     public void Viagem_simulada_tem_rotulo_proprio()
     {
         Assert.Equal("simulada", VistaAutomacao.TextoFim(FimViagem.Simulada));
         Assert.Equal("cancelada (troca manual)", VistaAutomacao.TextoFim(FimViagem.TrocaManual));
-    }
-
-    [Fact]
-    public void Alternar_cura_e_revive()
-    {
-        Assert.True(VistaAutomacao.Alternar(P0, "cura", true).Cura.Ligada);
-        Assert.False(VistaAutomacao.Alternar(P0, "curaRevive", false).Cura.Revive);
-    }
-
-    [Theory]
-    [InlineData("30", 30)]
-    [InlineData("2", 5)]
-    [InlineData("99", 95)]
-    [InlineData("abc", 50)]
-    public void DefinirLimiarCura_limita_entre_5_e_95(string texto, int esperado)
-    {
-        Assert.Equal(esperado, VistaAutomacao.DefinirLimiarCura(P0, texto).Cura.HpLimiarPct);
     }
 
     private static VistaAutomacao ComDiario(PokeIdleDeck.Painel.Dominio.EstadoPasse? passe, StatusPrey? prey)
@@ -236,7 +170,7 @@ public class VistaAutomacaoTests
     {
         var dia = new PokeIdleDeck.Painel.Dominio.PreyDoDia("2026-12-11", [new([4, 7], 4, "captura", 2, 0), new([1], null, "spawn", 3, 0)], 2);
         var v = ComDiario(null, new StatusPrey(dia, ["Charmander", null], [null, PreyAutomatico.MotivoNenhumServe]));
-        Assert.Equal("Cartela 1: Charmander · +4% de captura · 2★\nCartela 2: +3 pokémon extras · 3★ · " + PreyAutomatico.MotivoNenhumServe, v.TextoPrey);
+        Assert.Equal("Cartela 1: Charmander · +6% de captura · 2★\nCartela 2: +3 pokémon extras · 3★ · " + PreyAutomatico.MotivoNenhumServe, v.TextoPrey);
         var vazia = new PokeIdleDeck.Painel.Dominio.PreyDoDia("2026-12-11", [null, null], 1);
         Assert.Equal("Cartela 1: roleta grátis disponível", ComDiario(null, new StatusPrey(vazia, [null, null], [null, null])).TextoPrey);
     }

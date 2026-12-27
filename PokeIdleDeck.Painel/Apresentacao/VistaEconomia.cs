@@ -1,5 +1,6 @@
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Conta;
+using PokeIdleDeck.Painel.Dominio;
 
 namespace PokeIdleDeck.Painel.Apresentacao;
 
@@ -8,6 +9,8 @@ public sealed record LinhaCapturaEconomiaVista(string Nome, string Chance, strin
 public sealed record LinhaChanceVista(string Bola, string Formula, string Medida, string Usada, string BolasPorCaptura, bool TemMedida);
 
 public sealed record LinhaParVista(string Rotulo, string Valor);
+
+public sealed record LinhaLimiteVista(string Item, string Hoje, bool Esgotado);
 
 public sealed record VistaAutocatch(string? Veredito, double? NotaGold, IReadOnlyList<LinhaParVista> Linhas, IReadOnlyList<string> Pendencias);
 
@@ -21,13 +24,17 @@ public sealed record VistaEconomia(
     string? TaxaReal,
     string? Shiny,
     IReadOnlyList<LinhaParVista> Pedras,
-    string? OvoShiny)
+    string? OvoShiny,
+    IReadOnlyList<LinhaLimiteVista>? Limites = null,
+    string? NotaLimites = null)
 {
     public const string TextoSemHunt = "Entre numa hunt para ver captura, shiny e drops dela.";
     public const string TituloAutocatch = "Vale ligar o autocatch e vender?";
     public const string TituloChances = "Chance real de captura nesta hunt";
     public const string TituloCaptura = "Captura (corpo caído, sem boosts)";
     public const string TituloPedras = "Pedras de evolução por hora";
+    public const string TituloLimites = "Limite de drops de hoje";
+    public const string TextoEsperandoLimites = "Esperando o jogo informar o limite de hoje.";
     private const double HoraMs = 3_600_000;
 
     public IEnumerable<string> Textos()
@@ -66,6 +73,40 @@ public sealed record VistaEconomia(
             yield return $"{p.Rotulo} {p.Valor}";
         if (OvoShiny is not null)
             yield return OvoShiny;
+        yield return TituloLimites;
+        foreach (var l in Limites ?? [])
+            yield return $"{l.Item} {l.Hoje}";
+        if (NotaLimites is not null)
+            yield return NotaLimites;
+    }
+
+    private static string NomeDoItem(long id) => id switch
+    {
+        Drops.FragmentoOvoShinyId => "Fragmento de ovo shiny",
+        Drops.FragmentoChaveId => "Fragmento de chave",
+        Drops.FragmentoBicicletaId => "Fragmento de bicicleta",
+        Drops.FragmentoShinyStoneId => "Fragmento de Shiny Stone",
+        Drops.BossTokenId => "Boss Token",
+        _ => $"Item {id}",
+    };
+
+    private static LinhaLimiteVista LinhaLimite(LimiteDrop l) => new(
+        NomeDoItem(l.ItemId),
+        l.Esgotado
+            ? $"acabou por hoje ({Formatar.Numero(l.Teto)})"
+            : $"{Formatar.Numero(l.Hoje)} de {Formatar.Numero(l.Teto)} · {Math.Floor(100d * l.Hoje / l.Teto)}%",
+        l.Esgotado);
+
+    private static string TextoOvo(OvoShiny o, long zeraEmMs)
+    {
+        var texto = $"Fragmento de ovo shiny: 1 a cada {Formatar.Numero(Math.Round(1 / o.ChancePorAbate, MidpointRounding.AwayFromZero))} abates. Você tem {Formatar.Numero(o.Fragmentos)}; faltam {Formatar.Numero(o.Faltam)} para o próximo ovo ({Tempo(o.MsAte)}).";
+        if (o.Limite is not { } l)
+            return texto;
+        if (l.Esgotado)
+            return $"{texto} O limite do servidor acabou: volta a cair em {Formatar.Duracao(zeraEmMs)}. O tempo já conta isso.";
+        return l.ParcelaDoDia < 1
+            ? $"{texto} No ritmo do servidor, o limite acaba antes do fim do dia; o tempo conta só {Math.Max(1, Math.Round(l.ParcelaDoDia * 100))}% do dia."
+            : texto;
     }
 
     public static string Pct(double v) => double.IsFinite(v) ? $"{Formatar.Fracao(v * 100)}%" : Formatar.Vazio;
@@ -152,7 +193,7 @@ public sealed record VistaEconomia(
             : null;
         var pedras = e.PedrasH.Select(p => new LinhaParVista(p.Nome, $"{Formatar.Fracao(p.PorHora)}/h · {(p.PorHora > 0 ? $"1 a cada {Formatar.Duracao(HoraMs / p.PorHora)}" : Formatar.Vazio)}")).ToList();
         var ovo = e.OvoShiny is { } o && o.ChancePorAbate > 0
-            ? $"Fragmento de ovo shiny: 1 a cada {Formatar.Numero(Math.Round(1 / o.ChancePorAbate, MidpointRounding.AwayFromZero))} abates. Você tem {Formatar.Numero(o.Fragmentos)}; faltam {Formatar.Numero(o.Faltam)} para o próximo ovo ({Tempo(o.MsAte)})."
+            ? TextoOvo(o, e.ZeraEmMs)
             : null;
         return new VistaEconomia(
             null,
@@ -164,6 +205,10 @@ public sealed record VistaEconomia(
             e.TaxaRealCaptura is double tr ? $"Sua taxa real nesta sessão: {Pct(tr)} dos arremessos." : null,
             shiny,
             pedras,
-            ovo);
+            ovo,
+            (e.Limites ?? []).Select(LinhaLimite).ToList(),
+            e.Limites is null
+                ? TextoEsperandoLimites
+                : $"Vale para o servidor inteiro e zera em {Formatar.Duracao(e.ZeraEmMs)}. A chance por abate não muda até o limite acabar.");
     }
 }

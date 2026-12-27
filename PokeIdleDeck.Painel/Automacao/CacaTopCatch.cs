@@ -24,7 +24,6 @@ public sealed record OpcoesCaca(
 
 public sealed class CacaTopCatch
 {
-    public const long EsperaReenvioBolaMs = 5_000;
     public const int FalhasParaPular = 2;
 
     private readonly IContextoAutomacao _ctx;
@@ -36,8 +35,6 @@ public sealed class CacaTopCatch
     private long? _desde;
     private int _falhas;
     private ResultadoViagem? _viagemVista;
-    private long _bolaEnviadaEm = long.MinValue / 2;
-    private bool _bolaSimulada;
 
     public CacaTopCatch(IContextoAutomacao ctx, OpcoesCaca o)
     {
@@ -57,7 +54,6 @@ public sealed class CacaTopCatch
         _alvoSlug = null;
         _desde = null;
         _falhas = 0;
-        _bolaSimulada = false;
         Status = null;
     }
 
@@ -109,7 +105,6 @@ public sealed class CacaTopCatch
         if (j.HuntSlug == alvo.Slug && !j.NoCentro)
         {
             _desde ??= agora;
-            GarantirBola();
             var limite = _o.LimiteMs();
             if (limite > 0 && agora - _desde >= limite)
             {
@@ -147,27 +142,6 @@ public sealed class CacaTopCatch
             return;
         _ctx.Log.Warn("Top Catch: não consegui chegar na hunt, pulando", Ctx.De(("slug", slug)));
         Pular(slug);
-    }
-
-    private void GarantirBola()
-    {
-        var j = _ctx.Jogador();
-        if (j is null)
-            return;
-        var a = j.Automacao;
-        if (_bolaSimulada || a.AutoBallSemParar || (a.AutoBall && !a.AutoBallAteCapturar))
-            return;
-        var agora = _ctx.Agora();
-        if (agora - _bolaEnviadaEm < EsperaReenvioBolaMs)
-            return;
-        var ballIds = a.BallIds.Count > 0 ? a.BallIds : AutoBallDex.BolasComEstoque(j);
-        if (ballIds.Count == 0)
-            return;
-        if (!_ctx.Enviar(AutoBallDex.PacoteAutoSet(a with { AutoBallSemParar = true, AutoBallAteCapturar = false, BallIds = ballIds }), "top-catch"))
-            return;
-        _bolaEnviadaEm = agora;
-        _bolaSimulada = _ctx.UltimoEnvioSimulado;
-        _ctx.Log.Info("Top Catch: lançar sem parar ligado para capturar");
     }
 
     private void Definir(FaseCaca fase, AlvoTopCatch? alvo, int restantes = 0) =>

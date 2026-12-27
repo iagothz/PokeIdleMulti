@@ -89,7 +89,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     public void Sem_jogador_nao_decide_nem_grava()
     {
         var app = Criar();
-        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, BolaSemParar = true });
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
         app.TiqueAutomacao();
         Assert.Empty(app.Automacao.Modelo().Comandos);
         Assert.Null(app.Modelo().TopCatch);
@@ -175,7 +175,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     }
 
     [Fact]
-    public void Modelo_reaproveita_top_catch_shinies_e_itens_enquanto_nada_muda()
+    public void Modelo_reaproveita_top_catch_e_shinies_enquanto_nada_muda()
     {
         var app = Criar();
         app.Receber(Welcome(e =>
@@ -187,13 +187,10 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
         var b = app.Modelo();
         Assert.Same(a.TopCatch, b.TopCatch);
         Assert.Same(a.Shinies, b.Shinies);
-        Assert.Same(a.ItensCompraveis, b.ItensCompraveis);
         app.Receber(JsonNode.Parse("""{"t":"topCatch","s":"2026-11-29","n":3,"e":[["69",5]]}"""), _agora);
         var c = app.Modelo();
         Assert.NotSame(b.TopCatch, c.TopCatch);
         Assert.Equal(3, c.TopCatch!.N);
-        app.Receber(JsonNode.Parse("""{"t":"estado","estado":{"gold":1}}"""), _agora);
-        Assert.NotSame(c.ItensCompraveis, app.Modelo().ItensCompraveis);
     }
 
     [Fact]
@@ -251,8 +248,7 @@ public sealed class AplicacaoContaAutomacaoTests : IDisposable
     public void Preferencias_salvas_ficam_iguais_as_que_voltam_do_banco()
     {
         var app = Criar();
-        var regra = PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 1) with { Alvo = 5_000_000 };
-        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Reposicao = PreferenciasAutomacao.Padrao.Reposicao with { Regras = [regra] } });
+        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Rotacao = PreferenciasAutomacao.Padrao.Rotacao with { MargemPct = 7.5 }, Prey = true });
         Assert.Equal(Criar().PreferenciasAutomacao.ParaJson().ToJsonString(), app.PreferenciasAutomacao.ParaJson().ToJsonString());
     }
 

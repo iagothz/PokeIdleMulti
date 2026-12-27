@@ -134,18 +134,14 @@ public class CacaTopCatchTests
     }
 
     [Fact]
-    public void Liga_lancar_sem_parar_quando_chega_sem_bola_automatica()
+    public void Nunca_mexe_na_bola_automatica_do_jogo()
     {
         var s = new Cenario(Jg("geodude", auto: """{"autoBallAteCapturar":true}"""));
         s.Caca.Tique();
-        Assert.Single(s.C.Enviados);
-        var o = s.C.Enviados[0].Comando.Corpo();
-        Assert.Equal("auto.set", s.C.Enviados[0].Comando.T);
-        Assert.True(o["autoBallSemParar"]!.GetValue<bool>());
-        Assert.False(o["autoBallAteCapturar"]!.GetValue<bool>());
-        Assert.Equal("[1]", o["ballIds"]!.ToJsonString());
+        s.C.AgoraMs = 6000;
         s.Caca.Tique();
-        Assert.Single(s.C.Enviados);
+        Assert.Empty(s.C.Enviados);
+        Assert.Equal(FaseCaca.Cacando, s.Caca.Status!.Fase);
     }
 
     [Fact]
@@ -162,16 +158,5 @@ public class CacaTopCatchTests
         s.Semana = "2026-12-06";
         s.Caca.Tique();
         Assert.Empty(s.Caca.Status!.Pulados);
-    }
-
-    [Fact]
-    public void Na_simulacao_liga_lancar_sem_parar_uma_vez_so()
-    {
-        var s = new Cenario(Jg("geodude", auto: """{"autoBallAteCapturar":true}"""));
-        s.C.Simulando = true;
-        s.Caca.Tique();
-        s.C.AgoraMs = 6000;
-        s.Caca.Tique();
-        Assert.Single(s.C.Enviados);
     }
 }

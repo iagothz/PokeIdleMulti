@@ -24,13 +24,10 @@ public static class OrigensAutomacao
     public const string Rotacao = "rotacao";
     public const string Farm = "farm";
     public const string TopCatch = "top-catch";
-    public const string Caidos = "caidos";
-    public const string AutoBallDex = "auto-ball-dex";
-    public const string Reposicao = "reposicao";
     public const string MelhorAtivo = "melhor-ativo";
-    public const string Cura = "cura";
     public const string Passe = "passe";
     public const string Prey = "prey";
+    public const string Compra = "mercado-compra";
 
     public static bool AcaoLigada(PreferenciasAutomacao p, string origem) => origem switch
     {
@@ -38,13 +35,10 @@ public static class OrigensAutomacao
         Rotacao => p.Rotacao.Ligada,
         Farm => p.Farm.Ligado,
         TopCatch => p.TopCatch.Ligado,
-        Caidos => p.AutoBallDex || p.BolaSemParar,
-        AutoBallDex => p.AutoBallDex,
-        Reposicao => p.Reposicao.Ligada,
         MelhorAtivo => p.MelhorAtivo,
-        Cura => p.Cura.Ligada,
         Passe => p.Passe,
         Prey => p.Prey,
+        Compra => true,
         _ => false,
     };
 }
@@ -109,5 +103,5 @@ public sealed class Guardiao
     private DecisaoGuardiao? Conexao() => _conectado() ? null : new(false, RazaoBloqueio.SemConexao, "sem conexão");
 
     private DecisaoGuardiao? Torre(string origem) =>
-        _naTorre() && origem is not (OrigensAutomacao.Caidos or OrigensAutomacao.AutoBallDex or OrigensAutomacao.Passe) ? new(false, RazaoBloqueio.NaTorre, "na Torre") : null;
+        _naTorre() && origem != OrigensAutomacao.Passe ? new(false, RazaoBloqueio.NaTorre, "na Torre") : null;
 }

@@ -26,12 +26,14 @@ internal sealed class PainelLateral : UserControl
         ("historico", "Histórico"),
         ("automacao", "Automação"),
         ("mercado", "Mercado"),
+        ("lives", "Lives"),
         ("opcoes", "Opções"),
     };
 
     private readonly UiSelect _contas = new() { Dock = DockStyle.Top };
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 26, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 4, 0), AutoEllipsis = true };
     private readonly AbasSemCabecalho _abas = new() { Dock = DockStyle.Fill };
+    private readonly Label _teto = new() { Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 4, 4), AutoEllipsis = true, Visible = false };
     private readonly BarraAbas _barraAbas = new() { Dock = DockStyle.Top };
     private readonly FaixaResumo _faixa = new() { Dock = DockStyle.Top };
     private readonly AbaSessao _abaSessao = new() { Dock = DockStyle.Fill };
@@ -45,6 +47,7 @@ internal sealed class PainelLateral : UserControl
     private readonly AbaHistorico _abaHistorico = new() { Dock = DockStyle.Fill };
     private readonly AbaEconomia _abaEconomia = new() { Dock = DockStyle.Fill };
     private readonly AbaMercado _abaMercado = new() { Dock = DockStyle.Fill };
+    private readonly AbaLives _abaLives = new() { Dock = DockStyle.Fill };
     private readonly AbaOpcoes _abaOpcoes = new() { Dock = DockStyle.Fill };
     private readonly Panel _aviso = new() { Dock = DockStyle.Top, BackColor = Theme.Bar, Padding = new Padding(10, 8, 8, 8), Visible = false };
     private readonly Label _textoAviso = new() { Dock = DockStyle.Fill, ForeColor = Theme.Warn, Padding = new Padding(0, 2, 8, 0) };
@@ -60,7 +63,7 @@ internal sealed class PainelLateral : UserControl
         get => _abaTime.Log;
         set
         {
-            foreach (var aba in new AbaRolavel[] { _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado, _abaOpcoes })
+            foreach (var aba in new AbaRolavel[] { _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado, _abaLives, _abaOpcoes })
                 aba.Log = value;
         }
     }
@@ -90,7 +93,7 @@ internal sealed class PainelLateral : UserControl
             if (!_preenchendo && _abas.SelectedTab is { } aba)
                 AbaEscolhida?.Invoke(aba.Name);
         };
-        foreach (var aba in new Control[] { _abaSessao, _abaHunts, _abaTopCatch, _abaAutomacao, _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado, _abaOpcoes })
+        foreach (var aba in new Control[] { _abaSessao, _abaHunts, _abaTopCatch, _abaAutomacao, _abaProgresso, _abaTime, _abaDrops, _abaBestiario, _abaHistorico, _abaEconomia, _abaMercado, _abaLives, _abaOpcoes })
             Ui.DarkScroll(aba);
         _abas.TabPages[AbaPadrao]!.Controls.Add(_abaSessao);
         _abas.TabPages["hunts"]!.Controls.Add(_abaHunts);
@@ -106,7 +109,10 @@ internal sealed class PainelLateral : UserControl
         _abas.TabPages["historico"]!.Controls.Add(_abaHistorico);
         _abas.TabPages["economia"]!.Controls.Add(_abaEconomia);
         _abas.TabPages["mercado"]!.Controls.Add(_abaMercado);
+        _abas.TabPages["lives"]!.Controls.Add(_abaLives);
         _abas.TabPages["opcoes"]!.Controls.Add(_abaOpcoes);
+        _abaMercado.ComprarPedido += (id, preco, nick) => ComprarAnuncioPedido?.Invoke(id, preco, nick);
+        _abaAutomacao.AutoVendaPedida += (ativo, nick) => AutoVendaPedida?.Invoke(ativo, nick);
         _abaMercado.VarrerPedido += nick => VarrerMercadoPedido?.Invoke(nick);
         _abaMercado.PararPedido += nick => PararMercadoPedido?.Invoke(nick);
         _abaMercado.PreferenciasAlteradas += (mudar, nick) => PreferenciasMercadoAlteradas?.Invoke(mudar, nick);
@@ -140,6 +146,7 @@ internal sealed class PainelLateral : UserControl
         Controls.Add(_barraAbas);
         Controls.Add(_faixa);
         Controls.Add(_aviso);
+        Controls.Add(_teto);
         Controls.Add(_status);
         Controls.Add(_contas);
         _barraAbas.Indice = _abas.SelectedIndex;
@@ -162,6 +169,32 @@ internal sealed class PainelLateral : UserControl
 
     internal AbaOpcoes Opcoes => _abaOpcoes;
 
+    internal AbaLives Lives => _abaLives;
+
+    internal Func<MomentoLives>? FonteLives { get; set; }
+
+    internal void AtualizarLives()
+    {
+        if (Aba == "lives" && FonteLives is { } fonte)
+            _abaLives.Mostrar(fonte());
+    }
+
+    public event Action<string, double, string?>? ComprarAnuncioPedido;
+
+    public event Action<bool, string?>? AutoVendaPedida;
+
+    internal void RolarAutomacaoAteAutoVenda() => _abaAutomacao.RolarAteAutoVenda();
+
+    internal AbaTime Time => _abaTime;
+
+    internal AbaEconomia Economia => _abaEconomia;
+
+    internal bool MercadoMostraJusto => _abaMercado.MostraJusto;
+
+    internal bool MercadoCabe => _abaMercado.ColunasCabem;
+
+    internal void RolarMercadoAteCompra() => _abaMercado.RolarAteCompra();
+
     public event Action<string?>? VarrerMercadoPedido;
 
     public event Action<string?>? PararMercadoPedido;
@@ -176,8 +209,6 @@ internal sealed class PainelLateral : UserControl
 
     internal string TextoDaAbaAutomacao => _abaAutomacao.TextoDaAba;
 
-    internal void RolarAutomacaoAteCura() => _abaAutomacao.RolarAteCura();
-
     internal void RolarAutomacaoAteDiario() => _abaAutomacao.RolarAteDiario();
 
     internal void RolarAutomacaoAoTopo() => _abaAutomacao.RolarAoTopo();
@@ -191,6 +222,7 @@ internal sealed class PainelLateral : UserControl
         "historico" => _abaHistorico.TextoDaAba,
         "economia" => _abaEconomia.TextoDaAba,
         "mercado" => _abaMercado.TextoDaAba,
+        "lives" => _abaLives.TextoDaAba,
         "opcoes" => _abaOpcoes.TextoDaAba,
         _ => "",
     };
@@ -228,6 +260,8 @@ internal sealed class PainelLateral : UserControl
     public int ContaSelecionada => _contas.SelectedIndex;
 
     public string TextoStatus => _status.Text;
+
+    internal string TextoDoTeto => _teto.Visible ? _teto.Text : "";
 
     public string Aba
     {
@@ -309,6 +343,9 @@ internal sealed class PainelLateral : UserControl
             case "mercado":
                 _abaMercado.Mostrar(_ultimoModelo);
                 break;
+            case "lives":
+                AtualizarLives();
+                break;
             case "opcoes":
                 _abaOpcoes.Mostrar(_ultimoModelo);
                 break;
@@ -335,8 +372,21 @@ internal sealed class PainelLateral : UserControl
         _aviso.Visible = true;
     }
 
+    private void MostrarTeto(TetoPokemon? teto)
+    {
+        var texto = VistaTeto.Aviso(teto);
+        if (texto is not null && _teto.Text != texto)
+        {
+            _teto.Text = texto;
+            _teto.Height = TextRenderer.MeasureText(texto, _teto.Font).Height + _teto.Padding.Vertical;
+        }
+        _teto.ForeColor = VistaTeto.Cheio(teto) ? Theme.Bad : Theme.Warn;
+        _teto.Visible = texto is not null;
+    }
+
     public void Mostrar(Instantaneo? i)
     {
+        MostrarTeto(i?.Modelo?.Teto);
         MostrarModelo(i?.Modelo);
         if (i is null)
         {

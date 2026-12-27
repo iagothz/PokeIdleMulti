@@ -12,6 +12,11 @@ internal sealed class AbaOpcoes : AbaRolavel
     private readonly Label _tituloReconexao = Titulo(VistaOpcoes.TituloReconexao);
     private readonly CheckBox _reconectar = new UiSwitch(VistaOpcoes.TextoReconectar) { Margin = new Padding(2, 4, 2, 2) };
     private readonly Label _dicaReconectar = Rotulo(Theme.Muted);
+    private readonly Label _tituloJanela = Titulo(VistaOpcoes.TituloJanela);
+    private readonly CheckBox _bandeja = new UiSwitch(VistaOpcoes.TextoMinimizarBandeja) { Margin = new Padding(2, 4, 2, 2) };
+    private readonly Label _dicaBandeja = Rotulo(Theme.Muted);
+    private readonly CheckBox _avisos = new UiSwitch(VistaOpcoes.TextoAvisosWindows) { Margin = new Padding(2, 4, 2, 2) };
+    private readonly Label _dicaAvisos = Rotulo(Theme.Muted);
     private readonly CheckBox _automatico = new UiSwitch(VistaOpcoes.TextoBackupAutomatico) { Margin = new Padding(2, 4, 2, 2) };
     private readonly FlowLayoutPanel _botoesBackup = Linha();
     private readonly Button _fazerBackup = Botao(VistaOpcoes.TextoFazerBackup);
@@ -46,7 +51,7 @@ internal sealed class AbaOpcoes : AbaRolavel
         _limpar.ForeColor = Theme.Warn;
         _explicacaoImportacao.Text = VistaOpcoes.TextoExplicacaoImportacao;
         MostrarConfirmacao(false);
-        foreach (var c in new Control[] { _vazio, _tituloBackup, _automatico, _botoesBackup, _explicacao, _mensagem, _erroLocal, _tituloImportacao, _importacao, _explicacaoImportacao, _reimportar, _tituloHistorico, _limpeza, _tituloReconexao, _reconectar, _dicaReconectar, _tituloDiagnostico, _diagnostico, _abrirLogs })
+        foreach (var c in new Control[] { _vazio, _tituloBackup, _automatico, _botoesBackup, _explicacao, _mensagem, _erroLocal, _tituloImportacao, _importacao, _explicacaoImportacao, _reimportar, _tituloHistorico, _limpeza, _tituloReconexao, _reconectar, _dicaReconectar, _tituloJanela, _bandeja, _dicaBandeja, _avisos, _dicaAvisos, _tituloDiagnostico, _diagnostico, _abrirLogs })
             Fluxo.Empilhado(c);
         _automatico.CheckedChanged += (_, _) =>
         {
@@ -59,6 +64,14 @@ internal sealed class AbaOpcoes : AbaRolavel
             if (!_ignorarCaixa)
                 ReconectarAlterado?.Invoke(_reconectar.Checked);
         };
+        _dicaBandeja.Text = VistaOpcoes.DicaMinimizarBandeja;
+        _dicaAvisos.Text = VistaOpcoes.DicaAvisosWindows;
+        foreach (var caixa in new[] { _bandeja, _avisos })
+            caixa.CheckedChanged += (_, _) =>
+            {
+                if (!_ignorarCaixa)
+                    JanelaAlterada?.Invoke(_bandeja.Checked, _avisos.Checked);
+            };
         _fazerBackup.Click += (_, _) => FazerBackupPedido?.Invoke();
         _importarBackup.Click += (_, _) => EscolherBackup();
         _abrirPasta.Click += (_, _) => AbrirPastaBackupPedido?.Invoke(_nick);
@@ -92,6 +105,18 @@ internal sealed class AbaOpcoes : AbaRolavel
             _ignorarCaixa = false;
         }
     }
+
+    public event Action<bool, bool>? JanelaAlterada;
+
+    public void DefinirJanela(bool bandeja, bool avisos)
+    {
+        _ignorarCaixa = true;
+        _bandeja.Checked = bandeja;
+        _avisos.Checked = avisos;
+        _ignorarCaixa = false;
+    }
+
+    internal void RolarAteJanela() => AutoScrollPosition = new Point(0, Math.Max(0, Fluxo.Top - AutoScrollPosition.Y + _tituloJanela.Top - 8));
 
     public event Action? FazerBackupPedido;
 

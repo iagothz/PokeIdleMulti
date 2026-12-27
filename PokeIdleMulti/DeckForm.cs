@@ -1,3 +1,4 @@
+using PokeIdleDeck.Painel.Dominio;
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
@@ -79,8 +80,6 @@ internal sealed partial class DeckForm : Form
     private readonly ToolStripDropDownButton _kickButton = new("💰 Kick") { Visible = false };
     private readonly ToolStripDropDownButton _twitchButton = new("💰 Twitch") { Visible = false };
     private readonly ToolStripButton _extensionsButton = new("🧩 Extensões");
-    private readonly ToolStripDropDownButton _sniperButton = new("🎯 Sniper") { Visible = false };
-    private readonly bool[] _hasSniper = new bool[Accounts];
     private readonly ToolStripButton _fullscreenButton = new("⛶ Tela cheia");
     private readonly ToolStripButton _painelButton = new("▤ Painel");
     private readonly ToolStripButton _pausaButton = new(TextoPausarTudo);
@@ -99,9 +98,6 @@ internal sealed partial class DeckForm : Form
     private readonly bool[] _voteBusy = new bool[Accounts];
     private readonly PopupWindow?[] _voteWindows = new PopupWindow?[Accounts];
     private readonly DateTime[] _votedAt = new DateTime[Accounts];
-    private readonly RestockWindow?[] _restockWindows = new RestockWindow?[Accounts];
-    private readonly bool[] _restockBusy = new bool[Accounts];
-    private readonly bool[] _pvpBusy = new bool[Accounts];
     private readonly BonusGuard _guard = new();
     private readonly System.Windows.Forms.Timer _clock = new() { Interval = 1000 };
     private CoreWebView2Environment? _env;
@@ -171,20 +167,12 @@ internal sealed partial class DeckForm : Form
                 Ultra = _config.Ultra,
                 GameFps = _config.GameFps,
                 SpriteMs = _config.SpriteMs,
-                RestockConfig = _config.Restock[i],
-                PvpOn = _config.Pvp[i],
                 ReconnectOn = _config.ReconectarSozinho,
-                PvpScreen = _config.PvpScreen[i],
-                PvpSpeed = _config.PvpSpeed[i],
                 // O jogo-teste não conecta: o autoteste liga o vigia só no teste dele.
                 LoadTimeout = selfTest ? null : TimeSpan.FromSeconds(60),
             };
             pane.Diag = new PaneDiag(Diag.Folder, pane.ProfileName, () => pane.AccountName);
             pane.GameStuck += (p, text) => LogOpening(p, text);
-            pane.ShowRestock(null);
-            pane.RestockRequested += p => ShowRestockWindow(p.Index);
-            pane.PvpRequested += p => _ = SetPvpAsync(p.Index, !_config.Pvp[p.Index]);
-            pane.PvpMenuRequested += p => ShowPvpMenu(p.Index);
             pane.FocusRequested += p => ToggleFocus(p.Index);
             pane.ReloadRequested += p => _ = p.ReloadCleanAsync();
             pane.FullscreenRequested += _ => ToggleFullscreen();
@@ -292,10 +280,6 @@ internal sealed partial class DeckForm : Form
                                                "(300 pontos = 1 h de +15% de XP)");
         _twitchButton.DropDownOpening += (_, _) => FillPointsMenu(LiveSite.Twitch);
         _twitchButton.DropDownItems.Add("…");
-        _sniperButton.Alignment = ToolStripItemAlignment.Right;
-        _sniperButton.ToolTipText = "Liga ou desliga o Rotom Sniper (compras automáticas no mercado) em todas as contas";
-        _sniperButton.DropDownOpening += (_, _) => FillSniperMenu();
-        _sniperButton.DropDownItems.Add("…");
         _ultraButton.Alignment = ToolStripItemAlignment.Right;
         _ultraButton.ToolTipText = "ULTRA em todas as contas: o Modo ULTRA Economia do jogo (ULTRA Battery Saver). O jogo inteiro " +
                                    "sai da tela e fica só uma caixa com o XP, o Gold, os drops e os shinies da sessão; a caça continua. " +
@@ -308,14 +292,13 @@ internal sealed partial class DeckForm : Form
         _painelButton.ToolTipText = "Mostra ou esconde o painel da direita, com os dados de uma conta por vez";
         _painelButton.Click += (_, _) => AlternarPainel();
         _pausaButton.Alignment = ToolStripItemAlignment.Right;
-        _pausaButton.ToolTipText = "Para as automações da aba Automação em todas as contas por 30 min (F8). A Recompra e a fila de PvP do cabeçalho seguem como estão; os seus cliques continuam valendo.";
+        _pausaButton.ToolTipText = "Para as automações da aba Automação em todas as contas por 30 min (F8). Os seus cliques continuam valendo.";
         _pausaButton.Click += (_, _) => AlternarPausa();
         _bar.Items.Add(_painelButton);
         _bar.Items.Add(_pausaButton);
         _bar.Items.Add(_fullscreenButton);
         _bar.Items.Add(_ultraButton);
         _bar.Items.Add(_extensionsButton);
-        _bar.Items.Add(_sniperButton);
         _bar.Items.Add(_livesButton);
         _bar.Items.Add(_kickButton);
         _bar.Items.Add(_twitchButton);
@@ -334,12 +317,12 @@ internal sealed partial class DeckForm : Form
         _status.Items.Add(new ToolStripStatusLabel { Spring = true });
         _diagStatus.ForeColor = Theme.Muted;
         _diagStatus.ToolTipText = Theme.Wrap("O jogo não carrega? Gera na Área de trabalho um .zip com o log da carga de cada conta, prints e as " +
-                                             "informações do PC e da rede (sem senha, token nem cookie), para mandar a quem cuida do deck.");
+                                             "informações do PC e da rede (sem senha, token nem cookie), para mandar para " + Autor + ".");
         _diagStatus.Click += async (_, _) => await CreateDiagnosticAsync();
         _status.Items.Add(_diagStatus);
         // A assinatura, no fim da barra de baixo.
         _status.Items.Add(new ToolStripStatusLabel("·") { ForeColor = Theme.Muted });
-        _status.Items.Add(new ToolStripStatusLabel("by: artbruno") { ForeColor = Theme.Muted });
+        _status.Items.Add(new ToolStripStatusLabel($"by: {Autor}") { ForeColor = Theme.Muted });
     }
 
     protected override async void OnShown(EventArgs e)
@@ -434,6 +417,9 @@ internal sealed partial class DeckForm : Form
     private readonly HashSet<string> _fakePausedRewards = new();
 
     // Quem está logado na Kick de mentira: no canal com o mesmo nome é o dono (pontos infinitos).
+    private Action<string>? _fakeKickAfterRedeem;
+    private Action<string>? _fakeTwitchAfterRead;
+
     private string _fakeKickMe = "fulano_kick";
 
     // O id de cada usuário na Kick de mentira.
@@ -506,6 +492,8 @@ internal sealed partial class DeckForm : Form
                 _fakePoints[channel] -= cost;
             else
                 status = 400;
+            if (status == 200)
+                _fakeKickAfterRedeem?.Invoke(channel);
             json = status == 200 ? "{\"message\":\"OK\"}" : "{\"message\":\"Not enough points\"}";
         }
         else
@@ -669,6 +657,7 @@ internal sealed partial class DeckForm : Form
     private string FakeTwitchBalance(string channel, string kind, string authorization, string device)
     {
         _fakeTwitch.Add($"{kind} {channel} {authorization} {device}");
+        _fakeTwitchAfterRead?.Invoke(channel);
         object? communityPoints = channel == _fakeTwitchMe ? null : new
         {
             balance = _fakeTwitchPoints.GetValueOrDefault(channel),
@@ -1127,6 +1116,7 @@ internal sealed partial class DeckForm : Form
         foreach (var pane in _panes)
             pane.RefreshHeader();
         AtualizarPainel();
+        AvisarPeloWindows();
         // Medir lista todos os processos do navegador e abre cada um: a cada 10 s basta (e a CPU sai mais estável).
         if (_seconds++ % 10 == 0)
             _ = UpdateMemoryAsync();
@@ -1143,19 +1133,14 @@ internal sealed partial class DeckForm : Form
         if (_seconds % 5 == 2)
             foreach (var pane in _panes)
                 _ = pane.CheckGameOpenAsync();
-        if (_seconds % 2 == 0)
-            foreach (var pane in _panes.Where(p => p.RestockConfig.On || _restockWindows[p.Index] is not null))
-                _ = RefreshRestockAsync(pane.Index);
-        // A fila de PvP: o ⚔ a cada 5 s com ela ligada.
-        if (_seconds % 5 == 3)
-            foreach (var pane in _panes.Where(p => p.PvpOn))
-                _ = RefreshPvpAsync(pane.Index);
         // O bônus das lives no jogo (a dica do cabeçalho e a guarda do bônus): a cada 30 s.
         if (!_selfTest && _seconds % 30 == 10)
             foreach (var pane in _panes.Where(p => !p.Off))
                 _ = RefreshBonusAsync(pane.Index);
         if (!_selfTest && !_liveChecking && DateTime.Now >= _liveCheckAt && _lives.Any(l => l is not null))
             _ = CheckLivesAsync();
+        if (!_selfTest)
+            _ = LerParaAbaLivesAsync();
         if (!_selfTest && _seconds % 30 == 15)
         {
             _ = WatchLivesAsync();
@@ -1556,15 +1541,6 @@ internal sealed partial class DeckForm : Form
         {
             Checked = _config.LivesAccounts.Contains(index + 1),
         });
-        // O carrinho e o ⚔ também aqui: em colunas, desligados, eles saem do cabeçalho para os outros botões caberem.
-        if (!pane.Off)
-        {
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Recompra…", null, (_, _) => ShowRestockWindow(index));
-            var pvpMenu = new ToolStripMenuItem("⚔ Fila de PvP") { Checked = _config.Pvp[index] };
-            FillPvpMenu(index, pvpMenu.DropDownItems);
-            menu.Items.Add(pvpMenu);
-        }
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(Cursor.Position);
     }
@@ -1588,7 +1564,6 @@ internal sealed partial class DeckForm : Form
                 _extensionWindows.Remove(key);
             }
             _votes[index] = null;
-            _restockWindows[index]?.Close();
             pane.SetOff(true);
         }
         else
@@ -1607,154 +1582,6 @@ internal sealed partial class DeckForm : Form
                 await OpenLivesAsync(index);
         }
         UpdateBar();
-    }
-
-    // ---------- Recompra ----------
-
-    /// <summary>A janela da recompra da conta (o carrinho no cabeçalho); aberta de novo, só vem para a frente.</summary>
-    private void ShowRestockWindow(int index)
-    {
-        if (_restockWindows[index] is RestockWindow open)
-        {
-            open.Activate();
-            return;
-        }
-        var pane = _panes[index];
-        var window = new RestockWindow(pane.AccountName, pane.RestockConfig);
-        window.Changed += () =>
-        {
-            SaveConfig();
-            _ = ApplyRestockAsync(index);
-        };
-        window.FormClosed += (_, _) => _restockWindows[index] = null;
-        _restockWindows[index] = window;
-        window.Show(this);
-        _ = RefreshRestockAsync(index);
-    }
-
-    /// <summary>A configuração nova vale na hora: vai para a página e o carrinho e a janela mostram o resultado.</summary>
-    private async Task ApplyRestockAsync(int index)
-    {
-        await _panes[index].PushRestockAsync();
-        await RefreshRestockAsync(index);
-    }
-
-    /// <summary>Lê da página o estoque e o registro, para o carrinho do cabeçalho e a janela aberta.</summary>
-    private async Task RefreshRestockAsync(int index)
-    {
-        if (_restockBusy[index])
-            return;
-        _restockBusy[index] = true;
-        try
-        {
-            var status = await _panes[index].ReadRestockAsync();
-            _panes[index].ShowRestock(status);
-            _restockWindows[index]?.ShowStatus(status);
-        }
-        finally
-        {
-            _restockBusy[index] = false;
-        }
-    }
-
-    // ---------- Fila de PvP ----------
-
-    /// <summary>Liga ou desliga a fila de PvP da conta (o ⚔ do cabeçalho e o menu da conta); vale na hora.</summary>
-    private async Task SetPvpAsync(int index, bool on)
-    {
-        _config.Pvp[index] = on;
-        _panes[index].PvpOn = on;
-        SaveConfig();
-        await _panes[index].PushPvpAsync();
-        await RefreshPvpAsync(index);
-    }
-
-    /// <summary>
-    /// Como as partidas da fila aparecem na conta (completa, mini ou off) e a velocidade delas (0 = a do jogo); vale na
-    /// próxima partida, com a fila ligada.
-    /// </summary>
-    private async Task SetPvpViewAsync(int index, string screen, double speed)
-    {
-        _config.PvpScreen[index] = _panes[index].PvpScreen = PvpScreens.Normalized(screen);
-        _config.PvpSpeed[index] = _panes[index].PvpSpeed = PvpScreens.NormalizedSpeed(speed);
-        SaveConfig();
-        await _panes[index].PushPvpAsync();
-        await RefreshPvpAsync(index);
-    }
-
-    /// <summary>Botão direito no ⚔ do cabeçalho: ligar a fila, a tela das partidas e a velocidade.</summary>
-    private void ShowPvpMenu(int index)
-    {
-        var menu = new ContextMenuStrip();
-        FillPvpMenu(index, menu.Items);
-        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
-        menu.Show(_panes[index].PvpMenuPoint, ToolStripDropDownDirection.BelowLeft);
-    }
-
-    /// <summary>O menu da fila de PvP (o botão direito no ⚔ e o "⚔ Fila de PvP" do menu da conta).</summary>
-    private void FillPvpMenu(int index, ToolStripItemCollection items)
-    {
-        string screen = PvpScreens.Normalized(_config.PvpScreen[index]);
-        double speed = PvpScreens.NormalizedSpeed(_config.PvpSpeed[index]);
-        items.Add(new ToolStripMenuItem("Fila ligada (entra de novo depois de cada partida)", null,
-            (_, _) => _ = SetPvpAsync(index, !_config.Pvp[index]))
-        { Checked = _config.Pvp[index] });
-        items.Add(new ToolStripSeparator());
-        items.Add(new ToolStripMenuItem("Partidas da fila:") { Enabled = false });
-        // Economia ou ULTRA: o jogo esconde as partidas de qualquer jeito; o menu avisa antes da escolha.
-        if (PvpScreens.NoSceneNote(_panes[index].PvpNoScene) is string noScene)
-            items.Add(new ToolStripMenuItem("⚠ " + (_panes[index].PvpNoScene == "economia"
-                ? "Battery Saver ligado: mostrar ou minimizar desliga ele com a fila ligada (o deck religa ao esconder)"
-                : "Tela ULTRA ligada: o jogo esconde as partidas assim mesmo"))
-            {
-                Enabled = false,
-                ToolTipText = noScene,
-            });
-        foreach (var (value, text) in new[]
-                 {
-                     (PvpScreens.Full, "Mostrar a luta (o replay na tela)"),
-                     (PvpScreens.Mini, "Minimizada (a janelinha do canto)"),
-                     (PvpScreens.Off, "Escondida (só o aviso do resultado)"),
-                 })
-            items.Add(new ToolStripMenuItem(text, null, (_, _) => _ = SetPvpViewAsync(index, value, _config.PvpSpeed[index]))
-            {
-                Checked = screen == value,
-            });
-        items.Add(new ToolStripSeparator());
-        items.Add(new ToolStripMenuItem("Velocidade da luta (mostrada ou minimizada):") { Enabled = false });
-        items.Add(new ToolStripMenuItem("A do jogo (acelera só para caber até a próxima)", null,
-            (_, _) => _ = SetPvpViewAsync(index, _config.PvpScreen[index], 0))
-        { Checked = speed == 0, Enabled = screen != PvpScreens.Off });
-        foreach (double s in PvpScreens.Speeds)
-            items.Add(new ToolStripMenuItem(PvpScreens.SpeedLabel(s), null, (_, _) => _ = SetPvpViewAsync(index, _config.PvpScreen[index], s))
-            {
-                Checked = speed == s,
-                Enabled = screen != PvpScreens.Off,
-            });
-        items.Add(new ToolStripSeparator());
-        items.Add(new ToolStripMenuItem($"Usar nas outras contas (partidas {PvpScreens.Label(screen)}s" +
-                                        (screen == PvpScreens.Off ? "" : $", {PvpScreens.SpeedLabel(speed)}") + ")", null, async (_, _) =>
-        {
-            for (int i = 0; i < Accounts; i++)
-                if (i != index)
-                    await SetPvpViewAsync(i, screen, speed);
-        }));
-    }
-
-    /// <summary>Lê da página a fila de PvP para o ⚔ do cabeçalho.</summary>
-    private async Task RefreshPvpAsync(int index)
-    {
-        if (_pvpBusy[index])
-            return;
-        _pvpBusy[index] = true;
-        try
-        {
-            _panes[index].ShowPvp(await _panes[index].ReadPvpAsync());
-        }
-        finally
-        {
-            _pvpBusy[index] = false;
-        }
     }
 
     // ---------- O jogo que não abre ----------
@@ -1793,9 +1620,11 @@ internal sealed partial class DeckForm : Form
             var pane = _panes[index];
             if (Bonus.Parse(await pane.ReadBonusAsync()) is not BonusSummary summary)
             {
+                _bonusLives[index] = null;
                 pane.ShowInfoTip(null);
                 return;
             }
+            _bonusLives[index] = summary;
             pane.ShowInfoTip(BonusLine(index, summary));
             UpdateOfficial(summary);
             await GuardBonusAsync(index, summary);
@@ -1887,6 +1716,9 @@ internal sealed partial class DeckForm : Form
                 continue;
             }
             slot.Busy = true;
+            int round = slot.Round;
+            bool Changed() => slot.Round != round || !_config.BonusGuard[index] || _panes[index].Off || redeemer.Stopped is not null
+                || (site == LiveSite.Kick ? _config.RedeemKick[index] : _config.RedeemTwitch[index]) != r;
             try
             {
                 string? token, device = null;
@@ -1896,11 +1728,20 @@ internal sealed partial class DeckForm : Form
                     (token, device) = await ReadTwitchLoginAsync(index);
                 if (token is null)
                     continue;
-                var candidates = BonusGuard.Candidates(_config.Channels(site), info, _lives[index]?.Channels(site) ?? Enumerable.Empty<string>());
-                foreach (var channel in candidates.Where(c => _guard.Stale(slot, c)))
-                    BonusGuard.Remember(slot, channel, site == LiveSite.Kick
+                var candidates = BonusGuard.Candidates(_config.Channels(site), info, _lives[index]?.Channels(site) ?? Enumerable.Empty<string>())
+                    .Where(c => !redeemer.Blocked(c)).ToList();
+                foreach (var channel in candidates.Where(c => _guard.Stale(slot, c)).ToList())
+                {
+                    string read = site == LiveSite.Kick
                         ? await PointsRedeemer.KickReadAsync(KickReadApi, channel, token, r)
-                        : await PointsRedeemer.TwitchReadAsync(TwitchReadApi, channel, token, device, r));
+                        : await PointsRedeemer.TwitchReadAsync(TwitchReadApi, channel, token, device, r);
+                    if (Changed())
+                        break;
+                    BonusGuard.Remember(slot, channel, read);
+                }
+                if (Changed())
+                    continue;
+                candidates.RemoveAll(redeemer.Blocked);
                 string when = left > 0 ? $"vence em {BonusGuard.Time(left)}" : "venceu";
                 if (BonusGuard.Pick(slot, candidates, info) is not { } pick)
                 {
@@ -1920,6 +1761,8 @@ internal sealed partial class DeckForm : Form
                 string result = await RunInChannelAsync(index, site, chosen, script);
                 if (redeemer.Apply(chosen, result) is string note)
                     _panes[index].Note(note);
+                if (slot.Round != round)
+                    continue;
                 slot.Reads.Remove(chosen);
                 if (result.Contains("\"redeemed\":true"))
                 {
@@ -1930,7 +1773,7 @@ internal sealed partial class DeckForm : Form
                 }
                 else
                 {
-                    Log($"{chosen}: guarda do bônus: o resgate não passou ({(result.Length == 0 ? "a página do canal não respondeu" : result)}); tento de novo em 10 min");
+                    Log($"{chosen}: guarda do bônus: o resgate não passou ({ResgateManual.Motivo(result)}); tento de novo em 10 min");
                     slot.HoldUntil = DateTime.Now.AddMinutes(10);
                 }
             }
@@ -2013,7 +1856,7 @@ internal sealed partial class DeckForm : Form
             "cookies, cache e service workers). O jogo abre na tela de login: entre de novo com o e-mail e a senha.\n\n" +
             "Apagar tudo: o mesmo e os cookies de todos os sites, então sai também da Twitch e da Kick (o resgate dos pontos " +
             "e as lives desta conta pedem o login de novo).\n\n" +
-            "As extensões, as configurações delas e as do deck (nome, recompra, fila de PvP) ficam.",
+            "As extensões, as configurações delas e as do deck (nome, som, lives) ficam.",
             "Apagar os dados da conta", "Apagar o jogo", "Apagar tudo", danger: true);
         if (choice == 0)
             return;
@@ -2028,6 +1871,7 @@ internal sealed partial class DeckForm : Form
 
     // ---------- 🩺 Diagnóstico: o jogo que não carrega ----------
 
+    internal const string Autor = "iagothz";
     private readonly ToolStripStatusLabel _diagStatus = new("🩺 Gerar diagnóstico");
     private bool _diagBusy;
 
@@ -2039,7 +1883,7 @@ internal sealed partial class DeckForm : Form
                      $"ULTRA {_config.Ultra}; layout {_config.Layout}";
         yield return "lives nas contas: " + string.Join(", ", _config.LivesAccounts) + $"; Twitch {_config.TwitchLives}, Kick {_config.KickLives}";
         yield return "automações ligadas: " + string.Join("; ", _panes.Select(p =>
-            $"{p.ProfileName} recompra={_config.Restock[p.Index].On} pvp={_config.Pvp[p.Index]} guarda do bônus={_config.BonusGuard[p.Index]}"));
+            $"{p.ProfileName} guarda do bônus={_config.BonusGuard[p.Index]}"));
         yield return Diag.Cut($"consumo: {_ram.Text} {_ram.ToolTipText}", 600);
     }
 
@@ -2060,7 +1904,7 @@ internal sealed partial class DeckForm : Form
             string zip = await Diag.CreateReportAsync(folder, _env, _panes, DeckLines().ToList(), _root, outside: true);
             DeckBox.Show(this,
                 $"Pronto: {Path.GetFileName(zip)}, na {(folder == desktop ? "Área de trabalho" : folder)}.\n\n" +
-                "Mande este arquivo para quem cuida do deck. Ele tem o log da carga do jogo de cada conta, prints das contas e as " +
+                $"Mande este arquivo para {Autor}, que cuida deste deck. Ele tem o log da carga do jogo de cada conta, prints das contas e as " +
                 "informações do PC e da rede; não tem senha, token nem cookie.", Text);
             try
             {
@@ -2100,8 +1944,6 @@ internal sealed partial class DeckForm : Form
             if (pane.Profile is not CoreWebView2Profile profile)
                 continue;
             var extensions = await profile.GetBrowserExtensionsAsync();
-            _hasSniper[pane.Index] = extensions.Any(e => e.Id == RotomSniper.Id && e.IsEnabled);
-            _sniperButton.Visible = _hasSniper.Any(h => h);
             pane.SetExtensions(extensions
                 .Where(e => e.IsEnabled)
                 .Select(e => _store.Find(e.Id))
@@ -2225,64 +2067,6 @@ internal sealed partial class DeckForm : Form
             if (result != "true")
                 pane.Note($"eco: \"{(click.Text.Length > 0 ? click.Text : "esse botão")}\" não está nesta tela");
         }));
-    }
-
-    // ---------- Rotom Sniper ----------
-
-    /// <summary>Ligar/desligar em todas as contas, e uma linha por conta com o estado dela (clicar troca só ela).</summary>
-    private async void FillSniperMenu()
-    {
-        var items = _sniperButton.DropDownItems;
-        items.Clear();
-        items.Add("Ligar o sniper em todas as contas", null, async (_, _) => await SetSniperAsync(null, true));
-        items.Add("Desligar o sniper em todas as contas", null, async (_, _) => await SetSniperAsync(null, false));
-        items.Add(new ToolStripSeparator());
-        var lines = new List<(int Index, ToolStripMenuItem Item)>();
-        for (int i = 0; i < Accounts; i++)
-        {
-            if (!_hasSniper[i])
-                continue;
-            if (_panes[i].Off)
-            {
-                items.Add(new ToolStripMenuItem($"{_config.AccountNames[i]}: conta desligada") { Enabled = false });
-                continue;
-            }
-            var item = new ToolStripMenuItem($"{_config.AccountNames[i]}: conferindo…") { Enabled = false };
-            items.Add(item);
-            lines.Add((i, item));
-        }
-        foreach (var (index, item) in lines)
-        {
-            bool? on = _panes[index].Core is CoreWebView2 core ? await RotomSniper.GetEnabledAsync(core) : null;
-            if (on is not bool enabled)
-            {
-                item.Text = $"{_config.AccountNames[index]}: o Rotom não está na página (recarregue a conta)";
-                continue;
-            }
-            item.Text = $"{_config.AccountNames[index]}: {(enabled ? "ligado" : "desligado")}";
-            item.Checked = enabled;
-            item.Enabled = true;
-            item.Click += async (_, _) => await SetSniperAsync(index, !enabled);
-        }
-    }
-
-    /// <summary>Liga ou desliga o sniper numa conta (ou em todas, com <paramref name="only"/> nulo).</summary>
-    private async Task SetSniperAsync(int? only, bool enabled)
-    {
-        var failed = new List<string>();
-        for (int i = 0; i < Accounts; i++)
-        {
-            if (!_hasSniper[i] || _panes[i].Off || only is int one && one != i)
-                continue;
-            if (_panes[i].Core is not CoreWebView2 core || !await RotomSniper.SetEnabledAsync(core, enabled))
-                failed.Add(_config.AccountNames[i]);
-        }
-        // Onde deu certo, o próprio Rotom avisa na página do jogo ("AUTO-SNIPE ATIVADO/PAUSADO").
-        if (failed.Count > 0)
-            DeckBox.Show(this,
-                $"Não consegui {(enabled ? "ligar" : "desligar")} o sniper em: {string.Join(", ", failed)}.\n\n" +
-                "O deck mexe no Rotom pela página do jogo: recarregue a conta (⟳ no cabeçalho) e tente de novo.",
-                Text, DeckBoxIcon.Warn);
     }
 
     // ---------- Voto no IdleHub ----------
@@ -2556,13 +2340,19 @@ internal sealed partial class DeckForm : Form
                 ? LiveChannels(LiveSite.Kick).Where(c => !_official.IsOfficial(LiveSite.Kick, c, now)).ToList() : new List<string>();
             var twitch = _config.TwitchLives > 0
                 ? LiveChannels(LiveSite.Twitch).Where(c => !_official.IsOfficial(LiveSite.Twitch, c, now)).ToList() : new List<string>();
-            var kickLive = Task.WhenAll(kick.Select(KickLive.IsLiveAsync));
+            var kickLive = Task.WhenAll(kick.Select(KickLive.DetailAsync));
             var twitchLive = TwitchLive.LiveAsync(twitch);
             var kickNow = await kickLive;
             for (int i = 0; i < kick.Count; i++)
-                _kickLive[kick[i]] = kickNow[i];
+            {
+                _kickLive[kick[i]] = kickNow[i].NoAr;
+                GuardarDetalhes(LiveSite.Kick, kick[i], kickNow[i]);
+            }
             foreach (var (channel, live) in await twitchLive)
-                _twitchLive[channel] = live;
+            {
+                _twitchLive[channel] = live.NoAr;
+                GuardarDetalhes(LiveSite.Twitch, channel, live);
+            }
             for (int i = 0; i < Accounts; i++)
                 if (_lives[i] is LivesWindow window && _twitchLogin[i] == false && (await ReadTwitchLoginAsync(i)).Token is not null)
                 {
@@ -2616,6 +2406,8 @@ internal sealed partial class DeckForm : Form
             {
                 if (_config.RedeemKick[i] is not KickReward reward || _lives[i] is not LivesWindow window || !window.KickChannels.Any())
                     continue;
+                int account = i;
+                bool SameReward() => _config.RedeemKick[account] == reward;
                 var redeemer = _redeemKick[i];
                 var token = await ReadKickTokenAsync(i);
                 redeemer.NoLogin = token is null;
@@ -2627,6 +2419,8 @@ internal sealed partial class DeckForm : Form
                     foreach (var channel in window.KickChannels.ToList())
                     {
                         string read = await PointsRedeemer.KickReadAsync(KickReadApi, channel, token, reward);
+                        if (!SameReward())
+                            break;
                         LogKickLight(i, channel, read, true);
                         if (!redeemer.NeedsPage(channel, read, claim: false))
                         {
@@ -2634,13 +2428,13 @@ internal sealed partial class DeckForm : Form
                                 _panes[i].Note(note);
                             continue;
                         }
-                        foreach (var (live, result) in await window.EvalLivesAsync(LiveSite.Kick, c => redeemer.KickScript(KickApi, c, token, reward), channel))
+                        foreach (var (live, result) in await window.EvalLivesAsync(LiveSite.Kick, c => redeemer.KickScript(KickApi, c, token, reward, spend: SameReward()), channel))
                             if (redeemer.Apply(live, result) is string note)
                                 _panes[i].Note(note);
                     }
                     continue;
                 }
-                foreach (var (channel, result) in await window.EvalLivesAsync(LiveSite.Kick, c => redeemer.KickScript(KickApi, c, token, reward)))
+                foreach (var (channel, result) in await window.EvalLivesAsync(LiveSite.Kick, c => redeemer.KickScript(KickApi, c, token, reward, spend: SameReward())))
                 {
                     LogKickLight(i, channel, result, false);
                     if (redeemer.Apply(channel, result) is string note)
@@ -2746,6 +2540,8 @@ internal sealed partial class DeckForm : Form
                     StopWatcher(i);
                     continue;
                 }
+                int account = i;
+                bool SameReward() => _config.RedeemTwitch[account] == reward;
                 var redeemer = _redeemTwitch[i];
                 var (token, device) = await ReadTwitchLoginAsync(i);
                 redeemer.NoLogin = token is null;
@@ -2761,6 +2557,8 @@ internal sealed partial class DeckForm : Form
                     foreach (var channel in window.TwitchChannels.ToList())
                     {
                         string read = await PointsRedeemer.TwitchReadAsync(TwitchReadApi, channel, token, device, reward);
+                        if (!SameReward())
+                            break;
                         if (!redeemer.NeedsPage(channel, read, claim))
                         {
                             if (redeemer.Apply(channel, read) is string note)
@@ -2771,7 +2569,7 @@ internal sealed partial class DeckForm : Form
                             LogTwitchProblem(i, channel, $"a leitura do saldo sem a página não passou ({readFailed}); abri o player");
                         bool chestWaiting = read.Contains("\"claimId\":\"");
                         var results = await window.EvalLivesAsync(LiveSite.Twitch,
-                            c => redeemer.TwitchScript(TwitchApi, c, token, device, reward, claim), channel);
+                            c => redeemer.TwitchScript(TwitchApi, c, token, device, reward, claim, spend: SameReward()), channel);
                         if (results.Count == 0)
                             LogTwitchProblem(i, channel, "o player não abriu" + (chestWaiting ? " (com o baú esperando)" : ""));
                         foreach (var (live, result) in results)
@@ -2786,7 +2584,7 @@ internal sealed partial class DeckForm : Form
                 else
                 {
                     foreach (var (channel, result) in await window.EvalLivesAsync(LiveSite.Twitch,
-                                 c => redeemer.TwitchScript(TwitchApi, c, token, device, reward, claim)))
+                                 c => redeemer.TwitchScript(TwitchApi, c, token, device, reward, claim, spend: SameReward())))
                         if (redeemer.Apply(channel, result) is string note)
                             _panes[i].Note(note);
                 }
@@ -3283,7 +3081,13 @@ internal sealed partial class DeckForm : Form
                 int colon = text.IndexOf(':');
                 if (colon > 0)
                     (site == LiveSite.Kick ? _redeemKick : _redeemTwitch)[i].Forget(text[..colon]);
-            });
+                if (colon > 0)
+                    _saldosLives.Remove((i, Externo(site), text[..colon]));
+            })
+        {
+            Hold = (i, site, channel) => (site == LiveSite.Kick ? _redeemKick : _redeemTwitch)[i].Hold(channel),
+            Unanswered = (i, site, channel) => (site == LiveSite.Kick ? _redeemKick : _redeemTwitch)[i].MarkUncertain(channel),
+        };
         _bulkWindow.Show(this);
     }
 
@@ -3341,6 +3145,7 @@ internal sealed partial class DeckForm : Form
             return;
         _config.BonusGuard = dialog.BonusGuard;
         _guard.Restart();
+        _saldosLives.Clear();
         _config.TwitchChannels = dialog.TwitchChannels;
         _config.KickChannels = dialog.KickChannels;
         _config.TwitchLives = Math.Clamp(dialog.TwitchLives, 0, TwitchLive.MaxSlots);
@@ -3400,28 +3205,7 @@ internal sealed partial class DeckForm : Form
             "<!doctype html><title>Twitch-teste</title><video muted></video><script>const v = document.querySelector('video');" +
             " Object.defineProperty(v, 'paused', { get: () => false });" +
             " Object.defineProperty(v, 'currentTime', { get: () => performance.now() / 1000 });</script>");
-        // O replay das partidas de PvP, como os do jogo (/replay.mjs e /replay-tabuleiro.mjs): a velocidade é por replay.
-        File.WriteAllText(Path.Combine(site, "replay.mjs"), """
-            export const VELOCIDADES = [1, 2, 4, 8];
-            export class ReplayGuerra {
-              constructor(canvas, rep, { mini = false } = {}) { this.vel = 1; this.mini = !!mini; this.tocando = false; }
-              iniciar() { return Promise.resolve(this); }
-              tocar() { this.tocando = true; return this; }
-              velocidade(v, { livre = false } = {}) {
-                const n = Number(v);
-                this.vel = livre && n > 0 ? Math.min(32, Math.max(0.25, n)) : VELOCIDADES.includes(n) ? n : 1;
-                return this.vel;
-              }
-            }
-            """);
-        File.WriteAllText(Path.Combine(site, "replay-tabuleiro.mjs"), """
-            import { ReplayGuerra } from './replay.mjs';
-            export class ReplayTabuleiro extends ReplayGuerra {
-              iniciar() { return super.iniciar(); }
-              tocar() { this.tocando = true; return this; }
-            }
-            """);
-        // As poções e os revives do espelho de itens do jogo (/assets/items.json), que a recompra lê.
+        // As poções e os revives do espelho de itens do jogo (/assets/items.json).
         Directory.CreateDirectory(Path.Combine(site, "assets"));
         File.WriteAllText(Path.Combine(site, "assets", "items.json"), """
             { "items": [
@@ -3457,7 +3241,7 @@ internal sealed partial class DeckForm : Form
         File.WriteAllText(Path.Combine(extension, "cs.js"), "document.documentElement.dataset.ext = 'ok';");
         File.WriteAllText(Path.Combine(extension, "popup.html"), "<!doctype html><title>Popup-teste</title><body>popup</body>");
 
-        // Como o Rotom Sniper: ícone sem popup, que abre uma página da própria extensão.
+        // Ícone sem popup, que abre uma página da própria extensão.
         var withPage = Path.Combine(_root, "ext-pagina");
         Directory.CreateDirectory(withPage);
         File.WriteAllText(Path.Combine(withPage, "manifest.json"),
@@ -3685,164 +3469,27 @@ internal sealed partial class DeckForm : Form
                     using var entryReader = new StreamReader(entry.Open());
                     zipped.Append($"[{entry.FullName}]\n").Append(entryReader.ReadToEnd());
                 }
+            string diagName = Path.GetFileName(diagZip);
             File.Delete(diagZip);
             await Eval(stuckPane, "localStorage.removeItem('chave-diag'); 1");
             string diagText = zipped.ToString();
             int diagShots = Directory.GetFiles(Diag.Folder, "conta2-*.jpg").Length;
             var diagMissing = new[]
                 {
-                    "[relatorio.txt]", "[diagnostico/conta2.log]", "[diagnostico/deck.log]", "[aberturas.log]", "WebView2: em uso", "== conta2:",
+                    "[relatorio.txt]", "Responsável: iagothz", "[diagnostico/conta2.log]", "[diagnostico/deck.log]", "[aberturas.log]", "WebView2: em uso", "== conta2:",
                     "tela: carga ?%", "retrato (o vigia vai recarregar)", "vigia: o jogo não abriu em 1 s", "tela: login",
                     "erro-de-teste-diag", "console-de-teste-diag", "nao-existe-diag.js", "chave-diag",
                 }
                 .Where(t => !diagText.Contains(t)).ToList();
             Check("diagnóstico: o log da conta tem a carga, o vigia com retrato e print e os erros da página; o .zip leva tudo sem os valores guardados",
-                diagMissing.Count == 0 && !diagText.Contains("segredo-diag") && diagShots >= 2,
+                diagMissing.Count == 0 && diagName.StartsWith("PokeIdleDeck-iagothz-diagnostico-") && !diagText.Contains("segredo-diag") && diagShots >= 2,
                 $"faltou=[{string.Join(" | ", diagMissing)}] valor vazou={diagText.Contains("segredo-diag")} prints={diagShots}");
 
-            // Recompra: o script do deck pega o socket que o jogo abre para o próprio site. No jogo-teste ele não
-            // conecta, então o socket finge estar aberto, guarda o que seria mandado e recebe o welcome à mão.
-            // Ligada na conta 1 (Ultimate Potion 4.000 abaixo de 2.000, revive 450 abaixo de 100, Ultra Ball 12.000
-            // abaixo de 5.000), ela arruma a fila do "Usar Poções", liga o "Usar Revive" nas Automações do jogo e compra
-            // um lote de cada, uma compra por vez (o lote de 12.000 em 9.999 + 2.001); com o lote comprado, o estoque
-            // gasto um pouco não compra de novo. Sem ouro para o lote, espera; poção zerada compra o que o ouro deixa.
-            // A conta 2, desligada, não compra nada. A Golden Potion entra na lista e conta com as poções.
-            const string FakeSocket = """
-                (() => {
-                  const ws = new WebSocket('wss://deck.test/');
-                  Object.defineProperty(ws, 'readyState', { get: () => 1 });
-                  window.__enviados = [];
-                  ws.send = d => window.__enviados.push(JSON.parse(d));
-                  window.__msg = o => ws.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(o) }));
-                  window.__msg({ t: 'welcome',
-                    catalogoBolas: [{ id: 1, nome: 'Poke Ball', priceGold: 20, compravel: true }, { id: 4, nome: 'Ultra Ball', priceGold: 300, compravel: true }],
-                    itensNossos: [{ id: 70070, name: 'Golden Potion', category: 'heal', npcPrice: 5000, healPct: 0.5 }],
-                    estado: { cheio: true, nick: 'teste', gold: 50000000, balls: { 4: 4000 }, items: { 204: 1000, 205: 50, 70070: 500 },
-                      activeId: 7, automation: { autoPotion: true, potionIds: [200, 204], hpLimiar: 0.3 }, pokemons: [{ id: 7, maxHp: 2000 }] } });
-                  return 1;
-                })()
-                """;
-            const string SentScript = "JSON.stringify(window.__enviados.map(m => m.t === 'shop.buy' ? `${m.kind}:${m.id}x${m.qty}` : `fila:${m.potionIds}`))";
-            // O ExecuteScript devolve o texto em JSON: o JSON.stringify da página chega entre aspas.
-            async Task<string> Sent(AccountPane pane) => JsonSerializer.Deserialize<string>(await Eval(pane, SentScript)) ?? "";
-            await Eval(_panes[0], FakeSocket);
-            await Eval(_panes[1], FakeSocket);
-            // De fábrica: pouco (para quem está começando) e a poção de melhor custo-benefício. O deck.json de antes
-            // ("manter"): nunca configurada fica com os de agora; configurada compra o que levava ao "manter".
-            var oldUntouched = new RestockConfig
+            foreach (var pane in _panes.Take(2))
             {
-                Balls = new() { On = true, Id = 4, Keep = 30000, Below = 5000 },
-                Revives = new() { On = true, Keep = 500, Below = 100 },
-                Potions = new() { On = true, Id = Restock.UltimatePotion, Keep = 5000, Below = 2000 },
-                GoldFloor = 1_000_000,
-            }.Normalized();
-            var oldUsed = new RestockConfig
-            {
-                On = true,
-                Balls = new() { On = true, Id = 4, Keep = 30000, Below = 5000 },
-                Potions = new() { On = true, Id = Restock.UltimatePotion, Keep = 5000, Below = 2000 },
-                GoldFloor = 1_000_000,
-            }.Normalized();
-            var fresh = new RestockConfig();
-            bool potionDefault = fresh.Potions is { Id: 0, Buy: 100, Below: 30 } && fresh.Balls is { Id: 1, Buy: 500, Below: 100 }
-                && fresh.Revives is { Buy: 10, Below: 3 } && fresh.GoldFloor == 10_000
-                && oldUntouched.Balls is { Id: 1, Buy: 500, Below: 100, Keep: null } && oldUntouched.Potions is { Id: 0, Buy: 100 }
-                && oldUntouched.Revives.Buy == 10 && oldUntouched.GoldFloor == 10_000
-                && oldUsed.Balls is { Id: 4, Buy: 25000, Below: 5000, Keep: null } && oldUsed.Potions is { Id: Restock.UltimatePotion, Buy: 3000 }
-                && oldUsed.GoldFloor == 1_000_000 && !JsonSerializer.Serialize(oldUsed).Contains("Keep");
-            var restock0 = _config.Restock[0];
-            restock0.Potions = new() { On = true, Id = Restock.UltimatePotion, Buy = 4000, Below = 2000 };
-            restock0.Revives = new() { On = true, Buy = 450, Below = 100 };
-            restock0.Balls = new() { On = true, Id = 4, Buy = 12000, Below = 5000 };
-            restock0.GoldFloor = 1_000_000;
-            restock0.On = true;
-            await ApplyRestockAsync(0);
-            await Task.Delay(2500);
-            var firstBuy = await Sent(_panes[0]);
-            var goldenListed = await Eval(_panes[0], "window.__deckRecompra.summary().potions.some(p => p.id === 70070 && p.healPct === 0.5)");
-            // O jogo confirma (o aviso da compra, o estoque novo e as Automações como ela pediu): 4 s depois vêm os
-            // revives, depois as Ultra Balls.
-            await Eval(_panes[0], "__msg({ t: 'batalha', ev: [{ k: 'compra', nome: 'Ultimate Potion', qtd: 4000, gasto: 6000000 }] });" +
-                                  " __msg({ t: 'estado', estado: { gold: 44000000, items: { 204: 5000, 205: 50, 70070: 500 }," +
-                                  " automation: { autoPotion: true, autoRevive: true, potionIds: [204, 200], hpLimiar: 0.3 } } }); 1");
-            await Task.Delay(4500);
-            await Eval(_panes[0], "__msg({ t: 'estado', estado: { items: { 204: 5000, 205: 500, 70070: 500 } } }); 1");
-            await Task.Delay(4500);
-            // A 1ª parte das Ultra Balls chega (e o jogo já gastou umas): vem o resto do lote, e só.
-            await Eval(_panes[0], "__msg({ t: 'batalha', ev: [{ k: 'compra', nome: 'Ultra Ball', qtd: 9999, gasto: 2999700 }] });" +
-                                  " __msg({ t: 'estado', estado: { gold: 40000000, balls: { 4: 13990 } } }); 1");
-            await Task.Delay(4500);
-            await Eval(_panes[0], "__msg({ t: 'batalha', ev: [{ k: 'compra', nome: 'Ultra Ball', qtd: 2001, gasto: 600300 }] });" +
-                                  " __msg({ t: 'estado', estado: { balls: { 4: 15980 } } }); 1");
-            await Task.Delay(4500);
-            var allBuys = await Sent(_panes[0]);
-            // Ouro para 200 mil acima do mínimo: as Ultra Balls abaixo de 5.000 esperam (o lote custa 3,6 mi); as poções
-            // zeradas compram o que o ouro deixa (200.000 / 1.500 = 133).
-            await Eval(_panes[0], "__msg({ t: 'estado', estado: { gold: 1200000, balls: { 4: 100 } } }); 1");
-            await Task.Delay(2000);
-            var waitedGold = await Sent(_panes[0]);
-            await Eval(_panes[0], "__msg({ t: 'estado', estado: { items: { 204: 0, 205: 500, 70070: 0 } } }); 1");
-            await Task.Delay(4500);
-            var rescueBuys = await Sent(_panes[0]);
-            var restockLog = await Eval(_panes[0], "window.__deckRecompra.summary().log.join('\\n')");
-            var notBought = await Sent(_panes[1]);
-            await RefreshRestockAsync(0);
-            await RefreshRestockAsync(1);
-            // As Automações do jogo: sem VIP, "Usar Revive" (e a fila das poções); com VIP, "Lançar sem parar" (no lugar do
-            // "até capturar") com a Ultra Ball, que ela compra, em 1º.
-            const string AutoSetScript = "JSON.stringify(window.__enviados.filter(m => m.t === 'auto.set').map(m => " +
-                                         "[m.potionIds, m.autoPotion, m.autoRevive, m.autoBallSemParar, m.autoBallAteCapturar, m.ballIds].join('/')))";
-            async Task<string> AutoSets() => JsonSerializer.Deserialize<string>(await Eval(_panes[0], AutoSetScript)) ?? "";
-            string autoNoVip = await AutoSets();
-            await Eval(_panes[0], "__msg({ t: 'estado', estado: { loja: { vip: true }, automation: { autoPotion: true, autoRevive: true, " +
-                                  "potionIds: [204, 200], hpLimiar: 0.3, autoBallAteCapturar: true, ballIds: [1] } } }); 1");
-            string autoVip = "";
-            for (int tries = 0; tries < 20 && !(autoVip = await AutoSets()).Contains("4,1"); tries++)
-                await Task.Delay(200);
-            const string LotBuys = "\"fila:204,200\",\"item:204x4000\",\"item:205x450\",\"ball:4x9999\",\"ball:4x2001\"";
-            Check("recompra: arruma a fila das poções e compra um lote de poção, revive e pokebola, uma por vez (desligada não compra)",
-                firstBuy == "[\"fila:204,200\",\"item:204x4000\"]" && allBuys == $"[{LotBuys}]"
-                && notBought == "[]" && _panes[0].RestockState == "ligada" && _panes[1].RestockState == "desligada",
-                $"conta1={allBuys} (1ª={firstBuy}) conta2={notBought} carrinhos={_panes[0].RestockState},{_panes[1].RestockState}");
-            Check("recompra: sem ouro para o lote espera (sem comprar aos poucos); poção zerada compra o que o ouro deixa; Golden Potion na lista",
-                waitedGold == $"[{LotBuys}]" && rescueBuys == $"[{LotBuys},\"item:204x133\"]" && restockLog.Contains("esperando")
-                && goldenListed == "true",
-                $"esperando={waitedGold} zerada={rescueBuys} golden={goldenListed} registro={restockLog.Replace("\\n", " | ")}");
-            Check("recompra: liga nas Automações do jogo o que compra (revive; com VIP, lançar sem parar com a bola dela em 1º); poção de fábrica = custo-benefício",
-                potionDefault && autoNoVip == "[\"204,200/true/true///\"]"
-                && autoVip == "[\"204,200/true/true///\",\"204,200/true/true/true/false/4,1\"]",
-                $"fábrica={potionDefault} sem VIP={autoNoVip} com VIP={autoVip}");
-
-            // A janela do carrinho: mostra a conta e a poção escolhida; desligar nela vale na hora, e a página que
-            // recarrega recebe a configuração sozinha.
-            ShowRestockWindow(0);
-            var restockWindow = _restockWindows[0]!;
-            await WaitFor(() => restockWindow.StateText.Contains("na conta"), 5);
-            string windowState = restockWindow.StateText, windowPotion = restockWindow.PotionText;
-            var picture = Path.Combine(Path.GetTempPath(), "PokeIdleDeck-recompra.png");
-            using (var bitmap = new Bitmap(restockWindow.Width, restockWindow.Height))
-            {
-                restockWindow.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
-                bitmap.Save(picture);
+                string retirados = await Eval(pane, "[typeof window.__deckRecompra, typeof window.__deckPvp].join()");
+                Check($"{pane.ProfileName}: a página não recebe mais a recompra nem a fila de PvP", retirados == "\"undefined,undefined\"", retirados);
             }
-            var typed = restockWindow.TypeBallQty("12.345");
-            var typedComma = restockWindow.TypeBallQty("30,000");
-            Check("recompra: campo de quantidade aceita 12.345 e 30,000 e escreve como o registro",
-                typed == (12345m, "12.345") && typedComma == (30000m, "30.000") && _config.Restock[0].Balls.Buy == 30000,
-                $"12.345 → {typed} · 30,000 → {typedComma} · config={_config.Restock[0].Balls.Buy}");
-            restockWindow.SetOn(false);
-            await Task.Delay(500);
-            var pageOff = await Eval(_panes[0], "window.__deckRecompra.summary().on");
-            _panes[0].Reload();
-            await Task.Delay(500);
-            await WaitFor(() => _panes[0].Status == PaneStatus.Ok, 15);
-            await Task.Delay(500);
-            var afterReload = await Eval(_panes[0], "[window.__deckRecompra.summary().configured, window.__deckRecompra.summary().on]");
-            restockWindow.Close();
-            Check("recompra: janela do carrinho mostra a conta e desliga na hora; recarregada, a página recebe a configuração",
-                windowState.Contains("na conta teste") && windowPotion.StartsWith("Ultimate Potion") && pageOff == "false" && !_config.Restock[0].On
-                && afterReload == "[true,false]" && _panes[0].RestockState == "desligada" && _restockWindows[0] is null,
-                $"estado='{windowState}' poção='{windowPotion}' página desligada={pageOff} recarregada={afterReload} carrinho={_panes[0].RestockState} (imagem em {picture})");
 
             await Eval(_panes[0], "localStorage.setItem('quem', 'conta1')");
             var own = await Eval(_panes[0], "localStorage.getItem('quem')");
@@ -3876,150 +3523,6 @@ internal sealed partial class DeckForm : Form
                 wipeBefore == "\"{\\\"nick\\\":\\\"teste\\\",\\\"token\\\":\\\"x\\\"}\" deck=1 kick=1" && wipedGame && wipeGame == "null deck=0 kick=1"
                 && wipedAll && wipeAll == "null deck=0 kick=0" && wipeOther == "\"conta1\"" && wipePane.Wipes == 2,
                 $"antes={wipeBefore} jogo={wipedGame}/{wipeGame} tudo={wipedAll}/{wipeAll} conta1={wipeOther}");
-
-            // O socket fingido do jogo na conta 2 (o jogo-teste não conecta): o que a página manda vai para __pvpEnviados, e
-            // __pvpJogo entrega uma mensagem do jogo, como se viesse do servidor.
-            const string GameSocket = """
-                (() => {
-                  const ws = new WebSocket('wss://deck.test/pvp');
-                  Object.defineProperty(ws, 'readyState', { get: () => 1 });
-                  window.__pvpEnviados = [];
-                  ws.send = d => window.__pvpEnviados.push(JSON.parse(d));
-                  window.__pvpJogo = o => ws.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(o) }));
-                  window.__pvpJogo({ t: 'welcome', estado: { cheio: true, nick: 'teste', level: 45, xp: 1000000, gold: 500000 } });
-                  return 1;
-                })()
-                """;
-            var pvpPane = _panes[1];
-            await Eval(pvpPane, GameSocket);
-            const string PvpSentScript = "JSON.stringify(window.__pvpEnviados.map(m => m.t + (m.slug ? ':' + m.slug : '')))";
-            async Task<string> PvpSent() => JsonSerializer.Deserialize<string>(await Eval(pvpPane, PvpSentScript)) ?? "";
-            async Task<bool> PvpSentSoon(string what, int seconds)
-            {
-                var deadline = DateTime.Now.AddSeconds(seconds);
-                while (!(await PvpSent()).Contains(what) && DateTime.Now < deadline)
-                    await Task.Delay(150);
-                return (await PvpSent()).Contains(what);
-            }
-
-            // A fila de PvP (⚔): ligada, pergunta ao jogo se a conta está na fila e entra; depois de uma partida (e da espera
-            // que o jogo pede) entra de novo; desligada na fila, sai. Conta VIP: liga a auto-fila do jogo (e desliga junto).
-            await Eval(pvpPane, "window.__pvpEnviados.length = 0; localStorage.setItem('pvpTelaBatalha', 'completa'); 1");
-            await SetPvpAsync(1, true);
-            bool pvpEntered = await PvpSentSoon("pvp.fila.entrar", 5);
-            string pvpScreen = await Eval(pvpPane, "localStorage.getItem('pvpTelaBatalha')");
-            string pvpFirst = await PvpSent();
-            await Eval(pvpPane, "__pvpJogo({ t: 'pvp', fila: { na: true, desde: Date.now(), tamanho: 3 } }); 1");
-            await RefreshPvpAsync(1);
-            string pvpInQueue = pvpPane.PvpState;
-            await Eval(pvpPane, "window.__pvpEnviados.length = 0;" +
-                                 " __pvpJogo({ t: 'pvp', partida: { id: 1, venci: true, oponente: { nick: 'Rival', time: [1, 2] }, delta: 12, pontos: 1012 }, fila: { cooldownMs: 0 } }); 1");
-            bool pvpAgain = await PvpSentSoon("pvp.fila.entrar", 5);
-            await Eval(pvpPane, "__pvpJogo({ t: 'pvp', fila: { na: true, desde: Date.now(), tamanho: 2 } }); window.__pvpEnviados.length = 0; 1");
-            var pvpStatus = await pvpPane.ReadPvpAsync();
-            await SetPvpAsync(1, false);
-            bool pvpLeft = await PvpSentSoon("pvp.fila.sair", 3);
-            string pvpOff = pvpPane.PvpState;
-            await Eval(pvpPane, "window.__pvpEnviados.length = 0;" +
-                                 " __pvpJogo({ t: 'estado', estado: { loja: { vip: true }, automation: { hpLimiar: 0.3, pvpAutoFila: false } } }); 1");
-            await SetPvpAsync(1, true);
-            await PvpSentSoon("auto.set", 3);
-            await SetPvpAsync(1, false);
-            await Task.Delay(200);
-            string pvpAuto = JsonSerializer.Deserialize<string>(await Eval(pvpPane,
-                "JSON.stringify(window.__pvpEnviados.filter(m => m.t === 'auto.set').map(m => m.pvpAutoFila + '/' + m.hpLimiar))")) ?? "";
-            Check("pvp: a fila liga, entra de novo depois de cada partida e sai ao desligar; na conta VIP liga a auto-fila do jogo; as partidas não abrem na tela",
-                pvpEntered && pvpFirst == "[\"pvp.info\",\"pvp.fila.entrar\"]" && pvpInQueue == "na fila" && pvpAgain
-                && pvpStatus is { On: true, Na: true, Wins: 1, Losses: 0, Tamanho: 2, Hidden: true, LastMatch.Rival: "Rival" } && pvpLeft && pvpOff == "desligada" && !_config.Pvp[1]
-                && pvpAuto == "[\"true/0.3\",\"false/0.3\"]" && pvpScreen == "\"off\"",
-                $"1ª={pvpFirst} estado={pvpInQueue} de novo={pvpAgain} status={(pvpStatus is null ? "nada" : JsonSerializer.Serialize(pvpStatus))} " +
-                $"saiu={pvpLeft}/{pvpOff} vip={pvpAuto} tela da batalha={pvpScreen}");
-
-            // A tela e a velocidade das partidas (botão direito no ⚔): mostrada a 4× (o botão 4× do replay acende),
-            // minimizada a 16× escolhida no menu, um replay que não é de partida fica como o jogo abriu, e escondida não
-            // mexe na velocidade. A Tela da batalha do jogo segue a escolha.
-            async Task<bool> PvpUntil(string js, int seconds)
-            {
-                var deadline = DateTime.Now.AddSeconds(seconds);
-                while (DateTime.Now < deadline)
-                {
-                    if (await Eval(pvpPane, js) == "true")
-                        return true;
-                    await Task.Delay(100);
-                }
-                return false;
-            }
-            async Task<string> PvpReplay(bool match, bool mini)
-            {
-                await Eval(pvpPane, (match ? "__pvpJogo({ t: 'pvp', partida: { id: 9, venci: false, oponente: { nick: 'Outro' }, delta: -8 } });" : "") +
-                                     $" window.__rp = new window.__RT(null, {{}}, {{ mini: {(mini ? "true" : "false")} }}); __rp.iniciar().then(() => __rp.tocar()); 1");
-                await PvpUntil("window.__rp.tocando === true", 3);
-                return JsonSerializer.Deserialize<string>(await Eval(pvpPane,
-                    "__rp.vel + '/' + (document.querySelector('#gwr-vels .on')?.dataset.vel ?? '-')")) ?? "";
-            }
-            await Eval(pvpPane, "import('/replay-tabuleiro.mjs').then(m => { window.__RT = m.ReplayTabuleiro; });" +
-                                 " document.body.insertAdjacentHTML('beforeend', \"<div id='gwr-vels'><button class='gwr-vel on' data-vel='1'></button>" +
-                                 "<button class='gwr-vel' data-vel='4'></button></div>\"); 1");
-            await SetPvpViewAsync(1, PvpScreens.Full, 4);
-            await SetPvpAsync(1, true);
-            bool viewReady = await PvpUntil("!!window.__RT && __deckPvp.status().velPronta", 5);
-            bool viewFullScreen = await PvpUntil("localStorage.getItem('pvpTelaBatalha') === 'completa'", 3);
-            string viewFull = await PvpReplay(true, false);
-            using (var pvpMenu = new ContextMenuStrip())
-            {
-                FillPvpMenu(1, pvpMenu.Items);
-                pvpMenu.Items.OfType<ToolStripMenuItem>().First(m => m.Text!.StartsWith("Minimizada")).PerformClick();
-            }
-            await PvpUntil("__deckPvp.status().querTela === 'mini'", 3);
-            using (var pvpMenu = new ContextMenuStrip())
-            {
-                FillPvpMenu(1, pvpMenu.Items);
-                pvpMenu.Items.OfType<ToolStripMenuItem>().First(m => m.Text == "16×").PerformClick();
-            }
-            await PvpUntil("__deckPvp.status().querVel === 16", 3);
-            bool viewMiniScreen = await PvpUntil("localStorage.getItem('pvpTelaBatalha') === 'mini'", 3);
-            string viewMini = await PvpReplay(true, true);
-            await Task.Delay(500);
-            string viewOther = await PvpReplay(false, true);
-            await SetPvpViewAsync(1, PvpScreens.Off, 16);
-            bool viewOffScreen = await PvpUntil("localStorage.getItem('pvpTelaBatalha') === 'off'", 3);
-            string viewOff = await PvpReplay(true, true);
-            var viewStatus = await pvpPane.ReadPvpAsync();
-            string viewSaved = $"{_config.PvpScreen[1]}/{_config.PvpSpeed[1]}";
-            // Battery Saver (Modo Economia) ligado: o jogo esconde as partidas assim mesmo. Escondida, o menu avisa; mostrar ou
-            // minimizar desliga ele pelo botão do jogo (#eco-sair), e voltar para Escondida ou desligar a fila religa (#hunt-eco).
-            await Eval(pvpPane, "document.body.insertAdjacentHTML('beforeend', \"<button id='eco-sair'></button><button id='hunt-eco'></button>\");" +
-                                 " document.getElementById('eco-sair').onclick = () => localStorage.setItem('cfg-economia', '0');" +
-                                 " document.getElementById('hunt-eco').onclick = () => localStorage.setItem('cfg-economia', '1');" +
-                                 " localStorage.setItem('cfg-economia', '1'); 1");
-            pvpPane.ShowPvp(await pvpPane.ReadPvpAsync());
-            string viewEco = pvpPane.PvpNoScene ?? "-";
-            bool viewEcoMenu;
-            using (var pvpMenu = new ContextMenuStrip())
-            {
-                FillPvpMenu(1, pvpMenu.Items);
-                viewEcoMenu = pvpMenu.Items.OfType<ToolStripMenuItem>().Any(m => m.Text!.StartsWith("⚠ Battery Saver"));
-            }
-            const string EcoOff = "localStorage.getItem('cfg-economia') === '0' && localStorage.getItem('deckPvpSemEconomia') === '1'";
-            const string EcoOn = "localStorage.getItem('cfg-economia') === '1' && localStorage.getItem('deckPvpSemEconomia') === null";
-            await SetPvpViewAsync(1, PvpScreens.Mini, 0);
-            bool ecoOff = await PvpUntil(EcoOff, 3);
-            var ecoStatus = await pvpPane.ReadPvpAsync();
-            await SetPvpViewAsync(1, PvpScreens.Off, 0);
-            bool ecoBack = await PvpUntil(EcoOn, 3);
-            await SetPvpViewAsync(1, PvpScreens.Full, 0);
-            bool ecoOffAgain = await PvpUntil(EcoOff, 3);
-            await SetPvpAsync(1, false);
-            bool ecoBackOff = await PvpUntil(EcoOn, 3);
-            string ecoSeen = $"{ecoOff}/{ecoStatus?.EcoByDeck}/{ecoBack}/{ecoOffAgain}/{ecoBackOff}";
-            await Eval(pvpPane, "localStorage.removeItem('cfg-economia'); 1");
-            await SetPvpViewAsync(1, PvpScreens.Off, 0);
-            Check("pvp: a tela das partidas (mostrada, minimizada ou escondida) e a velocidade do botão direito no ⚔ valem na próxima partida da fila",
-                viewReady && viewFullScreen && viewFull == "4/4" && viewMiniScreen && viewMini == "16/4" && viewOther == "1/4"
-                && viewOffScreen && viewOff == "1/4" && viewSaved == "off/16" && viewEco == "economia" && viewEcoMenu && ecoSeen == "True/True/True/True/True"
-                && viewStatus is { Screen: "off", WantScreen: "off", WantSpeed: 16, SpeedReady: true, LastSpeed: 16 },
-                $"pronto={viewReady} mostrada={viewFullScreen}/{viewFull} minimizada={viewMiniScreen}/{viewMini} outro replay={viewOther} " +
-                $"escondida={viewOffScreen}/{viewOff} salvo={viewSaved} economia={viewEco}/{viewEcoMenu} battery saver={ecoSeen} status={(viewStatus is null ? "nada" : JsonSerializer.Serialize(viewStatus))}");
 
             // ⟳ recarregar limpo: o Cache Storage do site some, o login (localStorage) fica, e a página carrega de novo.
             var cleanPane = _panes[2];
@@ -4138,18 +3641,6 @@ internal sealed partial class DeckForm : Form
             Check("menos animações continua depois de recarregar",
                 await Eval(_panes[0], ReducedMotion) == "true" && await Eval(_panes[1], ReducedMotion) == "true");
             Check("botão da extensão no cabeçalho da conta 1", _panes[0].ExtensionButtonCount == 1 && _panes[1].ExtensionButtonCount == 0);
-
-            // O liga/desliga do sniper, com a extensão de teste no lugar do Rotom: grava no storage dela
-            // de dentro da página, lê de volta, e a conta 2 (sem a extensão) responde "não carregado".
-            bool? sniperBefore = await RotomSniper.GetEnabledAsync(_panes[0].Core!, info.Id);
-            bool sniperOff = await RotomSniper.SetEnabledAsync(_panes[0].Core!, false, info.Id);
-            bool? sniperAfterOff = await RotomSniper.GetEnabledAsync(_panes[0].Core!, info.Id);
-            bool sniperOn = await RotomSniper.SetEnabledAsync(_panes[0].Core!, true, info.Id);
-            bool? sniperAfterOn = await RotomSniper.GetEnabledAsync(_panes[0].Core!, info.Id);
-            bool? sniperNone = await RotomSniper.GetEnabledAsync(_panes[1].Core!, info.Id);
-            Check("liga/desliga do sniper pelo deck",
-                sniperBefore == true && sniperOff && sniperAfterOff == false && sniperOn && sniperAfterOn == true && sniperNone is null,
-                $"antes={sniperBefore} desligar={sniperOff}->{sniperAfterOff} ligar={sniperOn}->{sniperAfterOn} conta2={sniperNone?.ToString() ?? "sem extensão"}");
 
             var popup = await OpenExtensionPopupAsync(_panes[0], info, new Point(Right - 40, Top + 120));
             bool popupOk = popup is not null && await WaitFor(() => popup.WebView.CoreWebView2?.DocumentTitle == "Popup-teste", 10);
@@ -5497,8 +4988,8 @@ internal sealed partial class DeckForm : Form
             // A Twitch de verdade responde quem está no ar (canal que não existe vem como offline).
             var twitchNow = await TwitchLive.LiveAsync(new[] { "rodil", "tftoddy", "naoexiste_deck_teste_0" });
             Check("Twitch responde se a live está no ar (precisa de internet)",
-                twitchNow["rodil"] is not null && twitchNow["tftoddy"] is not null && twitchNow["naoexiste_deck_teste_0"] == false,
-                string.Join(", ", twitchNow.Select(t => $"{t.Key}={t.Value?.ToString() ?? "?"}")));
+                twitchNow["rodil"].NoAr is not null && twitchNow["tftoddy"].NoAr is not null && twitchNow["naoexiste_deck_teste_0"].NoAr == false,
+                string.Join(", ", twitchNow.Select(t => $"{t.Key}={t.Value.NoAr?.ToString() ?? "?"}")));
 
             var windowed = Bounds;
             ToggleFullscreen();

@@ -98,9 +98,53 @@ public class PrecoJustoTests
         var ativos = new[] { alvo, Anuncio(60e6), Anuncio(70e6), Anuncio(65e6), Anuncio(1e6) with { Nivel = 120 } };
         var r = PrecoJusto.Calcular(alvo, [Venda(80e6)], ativos, Opcoes);
         Assert.NotNull(r);
-        Assert.Equal(65e6, r.Valor);
+        Assert.Equal(60e6, r.Valor);
         Assert.Equal(FontePreco.Anuncios, r.Fonte);
         Assert.Equal(3, r.Amostras);
+        Assert.Equal(60e6, r.Teto);
+    }
+
+    [Fact]
+    public void Anuncio_comparavel_mais_barato_que_as_vendas_vira_o_teto_do_justo()
+    {
+        var alvo = Alvo;
+        var ativos = new[] { alvo, Anuncio(50e6), Anuncio(35e6) with { Nota = 4.6, IvTotal = 150 }, Anuncio(45e6) };
+        var r = PrecoJusto.Calcular(alvo, [Venda(100e6), Venda(100e6), Venda(100e6)], ativos, Opcoes);
+        Assert.NotNull(r);
+        Assert.Equal(35e6, r.Valor);
+        Assert.Equal(35e6, r.Teto);
+        Assert.Equal(FontePreco.VendasEstrito, r.Fonte);
+        Assert.Equal(3, r.Amostras);
+    }
+
+    [Fact]
+    public void Anuncio_de_outra_faixa_nota_longe_outro_refino_ou_o_proprio_nao_limitam()
+    {
+        var alvo = Alvo;
+        var ativos = new[] { alvo, Anuncio(1e6) with { Nivel = 120 }, Anuncio(2e6) with { Nota = 2.5 }, Anuncio(3e6) with { Refino = 2 } };
+        var r = PrecoJusto.Calcular(alvo, [Venda(100e6), Venda(100e6), Venda(100e6)], ativos, Opcoes);
+        Assert.NotNull(r);
+        Assert.Equal(100e6, r.Valor);
+        Assert.Null(r.Teto);
+    }
+
+    [Fact]
+    public void Anuncio_em_outra_moeda_ou_em_lote_nao_limita()
+    {
+        var ativos = new[] { Anuncio(1e6) with { Moeda = Moeda.Outra }, Anuncio(2e6) with { Qtd = 5 } };
+        var r = PrecoJusto.Calcular(Alvo, [Venda(100e6), Venda(100e6), Venda(100e6)], ativos, Opcoes);
+        Assert.NotNull(r);
+        Assert.Equal(100e6, r.Valor);
+        Assert.Null(r.Teto);
+    }
+
+    [Fact]
+    public void Anuncio_mais_caro_que_a_mediana_nao_mexe_no_justo()
+    {
+        var r = PrecoJusto.Calcular(Alvo, [Venda(100e6), Venda(100e6), Venda(100e6)], [Anuncio(150e6)], Opcoes);
+        Assert.NotNull(r);
+        Assert.Equal(100e6, r.Valor);
+        Assert.Null(r.Teto);
     }
 
     [Fact]

@@ -4,11 +4,13 @@
   const ORIGEM_COMANDO = 'deck-painel.comando';
   const LIMITE_FILA = 2000;
   const LOTE_POR_CICLO = 200;
-  const TIPOS = new Set(['welcome', 'estado', 'batalha', 'topCatch', 'ranking', 'market']);
+  const TIPOS = new Set(['welcome', 'estado', 'batalha', 'topCatch', 'ranking', 'market', 'tetosDoDia']);
   const TIPOS_COMANDO = new Set([
-    'hunt.select', 'auto.set', 'shop.buy', 'ball.throw', 'team.active', 'outland.tier',
+    'hunt.select', 'team.active', 'outland.tier',
     'topcatch.pedir', 'ranking.pedir', 'market.listar', 'market.historicoGlobal',
     'passe.resgatar', 'prey.roletar', 'prey.escolher',
+    'market.anuncio', 'market.historicoCompras', 'market.comprar',
+    'shop.autoVendaDepot', 'wiki.economia',
   ]);
   const PREFIXO_IGNORADO = /^\{\s*"t"\s*:\s*"(campo|chat|pong|vivo|praca\.salas)"/;
   const SENSIVEIS = /^(token|tokens?Sessao|email|e-?mail|senha|password|cpf|carteira|wallet|endereco|enderecoSolana|ip|dispositivo|idDispositivo|cookie|segredo|secret)$/i;

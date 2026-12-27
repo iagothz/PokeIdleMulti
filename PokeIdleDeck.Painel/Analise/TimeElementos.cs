@@ -8,7 +8,15 @@ public enum LocalPokemon
     Guardado,
 }
 
-public sealed record CandidatoTime(PokemonJogador Pokemon, LocalPokemon Local, IReadOnlyList<string> Ataque, IReadOnlyList<string> Cobre, double Forca);
+public sealed record CandidatoTime(
+    PokemonJogador Pokemon,
+    LocalPokemon Local,
+    IReadOnlyList<string> Ataque,
+    IReadOnlyList<string> Cobre,
+    double Forca,
+    double ForcaAtual,
+    double? NivelProjetado = null,
+    double XpFaltando = 0);
 
 public sealed record CoberturaTipo(string Tipo, CandidatoTime? Melhor, int Opcoes);
 
@@ -23,7 +31,8 @@ public sealed record ResultadoTimeElementos(
     IReadOnlyList<CandidatoTime> Sugerido,
     IReadOnlyList<string> DescobertosNoSugerido,
     IReadOnlyList<CapturaSugerida> Capturas,
-    IReadOnlyDictionary<string, IReadOnlyList<CapturaSugerida>> CapturasPorTipo);
+    IReadOnlyDictionary<string, IReadOnlyList<CapturaSugerida>> CapturasPorTipo,
+    double? NivelAlvo = null);
 
 public sealed record EntradaTimeElementos(
     IReadOnlyList<PokemonJogador> Pokemons,
@@ -32,12 +41,15 @@ public sealed record EntradaTimeElementos(
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, double>> Tabela,
     IReadOnlyList<Hunt> Hunts,
     double? NivelTreinador,
-    double NivelMinimo = 0);
+    double NivelMinimo = 0,
+    bool ConsiderarPotencial = false,
+    double? NivelAlvo = null);
 
 public static class TimeElementos
 {
     public const int TamanhoEquipe = 5;
     public const double SuperEfetivo = 2;
+    public const double FolgaSobreTreinador = 5;
     private const int MaxCapturasPorTipo = 3;
     private const int MaxCapturasGerais = 8;
     private const double ForcaSemStats = 50;
@@ -64,12 +76,44 @@ public static class TimeElementos
         return base_.Select(x => x.ToUpperInvariant()).Concat(tm).Distinct().ToList();
     }
 
-    public static double ForcaOfensiva(PokemonJogador pk, CatalogoEspecies catalogo)
+    private static bool NaEquipe(PokemonJogador pk, string? activeId) => pk.Slot is not null || pk.Id.Texto == activeId;
+
+    private static double? AlvoPadrao(EntradaTimeElementos e)
     {
+        var niveis = e.Pokemons.Where(p => NaEquipe(p, e.ActiveId)).Select(p => p.Level ?? 1).OrderDescending().Take(2).ToList();
+        return niveis.Count > 0 ? niveis[^1] : null;
+    }
+
+    private static double? AlvoEfetivo(EntradaTimeElementos e)
+    {
+        if (!e.ConsiderarPotencial || (e.NivelAlvo ?? AlvoPadrao(e)) is not double alvo)
+            return null;
+        return e.NivelTreinador is double treinador ? Math.Min(alvo, treinador + FolgaSobreTreinador) : alvo;
+    }
+
+    private static Bases Escalar(Bases b, double fator) =>
+        new(b.Hp * fator, b.Atk * fator, b.Def * fator, b.SpAtk * fator, b.SpDef * fator, b.Speed * fator);
+
+    private static CandidatoTime Candidato(PokemonJogador pk, EntradaTimeElementos e, IReadOnlyList<string> ataque, IReadOnlyList<string> cobre, double? alvo)
+    {
+        var local = NaEquipe(pk, e.ActiveId) ? LocalPokemon.Equipe : LocalPokemon.Guardado;
         var nivel = Math.Max(1, pk.Level ?? 1);
+        var atual = ForcaOfensiva(pk, e.Catalogo);
+        if (alvo is not double destino || destino <= nivel)
+            return new CandidatoTime(pk, local, ataque, cobre, atual, atual);
+        var xpAtual = Math.Max(pk.Xp ?? 0, Progressao.XpTotalDoNivel(nivel));
+        return new CandidatoTime(pk, local, ataque, cobre, ForcaOfensiva(pk, e.Catalogo, destino), atual, destino, Math.Max(0, Progressao.XpTotalDoNivel(destino) - xpAtual));
+    }
+
+    public static double ForcaOfensiva(PokemonJogador pk, CatalogoEspecies catalogo, double? noNivel = null)
+    {
+        var nivelAtual = Math.Max(1, pk.Level ?? 1);
+        var nivel = Math.Max(1, noNivel ?? nivelAtual);
         var fatorNivel = 2 * nivel / 5 + 2;
         var a = Atacantes.De(pk, catalogo);
-        var stats = a?.StatsProntos ?? (a?.Especie.Bases is { } b ? Combate.StatsNoNivel(b, a.Ivs, a.Nivel, a.Qualidade, a.Mult) : null);
+        var stats = a?.StatsProntos is { } prontos
+            ? Escalar(prontos, nivel / nivelAtual)
+            : a?.Especie.Bases is { } b ? Combate.StatsNoNivel(b, a.Ivs, nivel, a.Qualidade, a.Mult) : null;
         var ofensivo = stats is not null ? Math.Max(stats.Atk, stats.SpAtk) : ForcaSemStats * (nivel / 100);
         return fatorNivel * Math.Max(1, ofensivo);
     }
@@ -140,6 +184,7 @@ public static class TimeElementos
     public static ResultadoTimeElementos Montar(EntradaTimeElementos e)
     {
         var tipos = TiposDoJogo(e.Tabela);
+        var alvo = AlvoEfetivo(e);
         var candidatos = new List<CandidatoTime>();
         foreach (var pokemon in e.Pokemons)
         {
@@ -149,8 +194,7 @@ public static class TimeElementos
             var cobre = Cobertos(ataque, tipos, e.Tabela);
             if (cobre.Count == 0)
                 continue;
-            var equipe = pokemon.Slot is not null || pokemon.Id.Texto == e.ActiveId;
-            candidatos.Add(new CandidatoTime(pokemon, equipe ? LocalPokemon.Equipe : LocalPokemon.Guardado, ataque, cobre, ForcaOfensiva(pokemon, e.Catalogo)));
+            candidatos.Add(Candidato(pokemon, e, ataque, cobre, alvo));
         }
         var porForca = candidatos.OrderByDescending(c => c.Forca).ToList();
         var cobertura = tipos.Select(tipo =>
@@ -169,6 +213,7 @@ public static class TimeElementos
             time,
             faltam,
             capturas.Take(MaxCapturasGerais).ToList(),
-            porTipo);
+            porTipo,
+            alvo);
     }
 }

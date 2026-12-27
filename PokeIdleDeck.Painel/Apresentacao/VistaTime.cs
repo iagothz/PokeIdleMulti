@@ -8,7 +8,7 @@ public sealed record LinhaTimeVista(string Nome, string Nivel, string Detalhes, 
 
 public sealed record LinhaCoberturaVista(string Tipo, string Melhor, string Opcoes, bool Descoberto);
 
-public sealed record LinhaSugeridoVista(string Pokemon, string Cobre);
+public sealed record LinhaSugeridoVista(string Pokemon, string Cobre, string Nome, string Nivel, string Forca);
 
 public sealed record LinhaCapturaVista(string Tipo, string Capturas);
 
@@ -20,7 +20,10 @@ public sealed record VistaElementos(
     string? TodosCobertos,
     IReadOnlyList<LinhaCoberturaVista> Cobertura,
     string? NotaCapturas,
-    IReadOnlyList<LinhaCapturaVista> Capturas)
+    IReadOnlyList<LinhaCapturaVista> Capturas,
+    string? Treinar = null,
+    string? NivelAlvo = null,
+    string? ForaDaEquipe = null)
 {
     public IEnumerable<string> Textos()
     {
@@ -28,7 +31,7 @@ public sealed record VistaElementos(
         yield return TituloSugerido;
         foreach (var l in Sugerido)
             yield return $"{l.Pokemon} {l.Cobre}";
-        foreach (var t in new[] { NenhumSugerido, SemCobertura, TodosCobertos })
+        foreach (var t in new[] { ForaDaEquipe, Treinar, NenhumSugerido, SemCobertura, TodosCobertos })
             if (t is not null)
                 yield return t;
         yield return "Cobertura por elemento";
@@ -45,7 +48,7 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
 {
     public const string TextoSemHunt = "Entre numa hunt para simular o seu time contra os selvagens dela.";
     public const string NotaGolpes = "“Golpes” é quantos ataques seu pokémon precisa por abate; “aguenta” é quanto tempo ele resiste a um selvagem sem poção.";
-    public const string NotaElementos = "Um pokémon cobre um elemento quando tem golpe super efetivo (×2 ou mais) contra ele, contando o TM elemental. Procura na equipe, no depot e na coleção. A força vem do nível e do maior entre Atk e SpAtk (com IV, qualidade, potência e refino), em escala de 100 para o seu mais forte; o time sugerido soma a força do melhor contra cada elemento.";
+    public const string NotaElementos = "Um pokémon cobre um elemento quando tem golpe super efetivo (×2 ou mais) contra ele, contando o TM elemental. Procura na equipe, no depot e na coleção. A força vem do nível e do maior entre Atk e SpAtk (com IV, qualidade, potência e refino), em escala de 100 para o seu mais forte; o time sugerido soma a força do melhor contra cada elemento. Com “Considerar potencial”, quem está abaixo do nível-alvo é comparado com a força que terá nele, mantendo IV, qualidade, potência e refino; o alvo vazio usa o segundo nível mais alto da equipe, até treinador + 5.";
     private const double ResistenciaLongaS = 600;
 
     public IEnumerable<string> Textos()
@@ -64,6 +67,8 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
         var n = Math.Floor(Json.Coagir(System.Text.Json.Nodes.JsonValue.Create(texto ?? "")));
         return double.IsFinite(n) ? Math.Max(0, n) : 0;
     }
+
+    public static double? LerNivelAlvo(string? texto) => LerNivelMinimo(texto) is var n and > 0 ? n : null;
 
     public static string NomeDe(PokemonJogador p) => p.Nome ?? p.Nick ?? $"#{p.Id.Texto}";
 
@@ -135,9 +140,35 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
 
     private static string NomeCandidato(CandidatoTime c, double maxima, Func<int?, string> nomeEspecie)
     {
-        var p = c.Pokemon;
-        var forca = maxima > 0 ? $" · força {ForcaRelativa(c.Forca, maxima)}" : "";
-        return $"{p.Nome ?? p.Nick ?? nomeEspecie(p.SpeciesId)} (nv {Formatar.Numero(p.Level)}{forca} · {Local(c.Local)})";
+        var forca = TextoForca(c, maxima) is { Length: > 0 } f ? $" · força {f}" : "";
+        return $"{NomeOuEspecie(c.Pokemon, nomeEspecie)} (nv {TextoNivel(c)}{forca} · {Local(c.Local)})";
+    }
+
+    private static string TextoNivel(CandidatoTime c) =>
+        c.NivelProjetado is double n ? $"{Formatar.Numero(c.Pokemon.Level)} → {Formatar.Numero(n)}" : Formatar.Numero(c.Pokemon.Level);
+
+    private static string TextoForca(CandidatoTime c, double maxima)
+    {
+        if (maxima <= 0)
+            return "";
+        var antes = c.NivelProjetado is not null ? $"{ForcaRelativa(c.ForcaAtual, maxima)} → " : "";
+        return antes + ForcaRelativa(c.Forca, maxima);
+    }
+
+    private static string? TextoForaDaEquipe(ResultadoTimeElementos r, Func<int?, string> nomeEspecie)
+    {
+        var fora = r.Sugerido.Where(c => c.Local == LocalPokemon.Guardado).Select(c => NomeOuEspecie(c.Pokemon, nomeEspecie)).ToList();
+        return fora.Count > 0 ? $"No depot/coleção: {string.Join(" · ", fora)}" : null;
+    }
+
+    private static string NomeOuEspecie(PokemonJogador p, Func<int?, string> nomeEspecie) => p.Nome ?? p.Nick ?? nomeEspecie(p.SpeciesId);
+
+    private static string? TextoTreinar(ResultadoTimeElementos r, Func<int?, string> nomeEspecie)
+    {
+        var treinar = r.Sugerido.Where(c => c.NivelProjetado is not null).ToList();
+        return r.NivelAlvo is double alvo && treinar.Count > 0
+            ? $"Treinar até o nv {Formatar.Numero(alvo)}: {string.Join(" · ", treinar.Select(c => $"{NomeOuEspecie(c.Pokemon, nomeEspecie)} (faltam {Formatar.Curto(c.XpFaltando)} XP)"))}"
+            : null;
     }
 
     public static VistaElementos? Elementos(ResultadoTimeElementos? r, Func<int?, string>? nomeEspecie = null)
@@ -149,7 +180,7 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
         var tiposCaptura = r.CapturasPorTipo.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key).ToList();
         return new VistaElementos(
             $"Time sugerido ({r.Sugerido.Count} de {Analise.TimeElementos.TamanhoEquipe})",
-            r.Sugerido.Select(c => new LinhaSugeridoVista(NomeCandidato(c, r.ForcaMaxima, nome), string.Join(" ", c.Cobre))).ToList(),
+            r.Sugerido.Select(c => new LinhaSugeridoVista(NomeCandidato(c, r.ForcaMaxima, nome), string.Join(" ", c.Cobre), NomeOuEspecie(c.Pokemon, nome), TextoNivel(c), TextoForca(c, r.ForcaMaxima))).ToList(),
             r.Sugerido.Count == 0 ? "Nenhum pokémon seu tem golpe super efetivo contra algum elemento." : null,
             r.DescobertosNoSugerido.Count > 0 ? $"Fica sem cobertura: {string.Join(" ", r.DescobertosNoSugerido)}" : null,
             r.DescobertosNoSugerido.Count == 0 && r.Sugerido.Count > 0 && r.Tipos.Count > 0 ? $"Esse time cobre todos os {Formatar.Numero(r.Tipos.Count)} elementos." : null,
@@ -164,6 +195,9 @@ public sealed record VistaTime(string? Vazio, string? Titulo, string? Calibracao
             tiposCaptura.Select(t => new LinhaCapturaVista(
                 t,
                 string.Join(" · ", r.CapturasPorTipo[t].Select(c =>
-                    $"{nome(c.SpeciesId)} em {c.Hunt.Nome} (nv {Formatar.Numero(c.Hunt.Nivel)}){(c.Cobre.Count > 1 ? $" · cobre {Formatar.Numero(c.Cobre.Count)}" : "")}")))).ToList());
+                    $"{nome(c.SpeciesId)} em {c.Hunt.Nome} (nv {Formatar.Numero(c.Hunt.Nivel)}){(c.Cobre.Count > 1 ? $" · cobre {Formatar.Numero(c.Cobre.Count)}" : "")}")))).ToList(),
+            TextoTreinar(r, nome),
+            r.NivelAlvo is double alvo ? Formatar.Numero(alvo) : null,
+            TextoForaDaEquipe(r, nome));
     }
 }

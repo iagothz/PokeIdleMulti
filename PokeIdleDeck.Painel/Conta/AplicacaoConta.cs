@@ -124,6 +124,7 @@ public sealed partial class AplicacaoConta
         {
             ReceberTopCatch(dados, recebidoEm);
             ReceberMercado(dados);
+            ReceberLimites(dados);
         }
         return resultado;
     }
@@ -198,7 +199,7 @@ public sealed partial class AplicacaoConta
             Multiplicadores.Calcular(EntradaMultiplicadores.De(_estado.Bonus(agora), agora)));
     }
 
-    public ResultadoTimeElementos? TimeElementos(double nivelMinimo)
+    public ResultadoTimeElementos? TimeElementos(double nivelMinimo, bool considerarPotencial = false, double? nivelAlvo = null)
     {
         var jogador = _estado.Jogador();
         if (jogador is null || !_estado.RecebeuWelcome)
@@ -210,7 +211,9 @@ public sealed partial class AplicacaoConta
             _estado.TabelaTipos,
             _estado.Hunts,
             jogador.Level,
-            Math.Max(0, nivelMinimo)));
+            Math.Max(0, nivelMinimo),
+            considerarPotencial,
+            nivelAlvo));
     }
 
     public ResultadoBestiario? Bestiario()
@@ -304,8 +307,8 @@ public sealed partial class AplicacaoConta
             TopCatch = MontarTopCatchMemo(jogador),
             Shinies = _estado.RecebeuWelcome ? MontarShiniesMemo(agora) : null,
             PreferenciasAutomacao = _preferenciasAutomacao,
-            ItensCompraveis = _estado.RecebeuWelcome ? _memoItens.Obter([_estado, jogador, _itens], () => Automacao_.ItensCompraveis.De(_estado, _itens)) : null,
             Nick = jogador?.Nick,
+            Teto = jogador?.Teto,
             Progresso = _estado.RecebeuWelcome ? MontarProgresso(atual, precos) : null,
             Time = _estado.RecebeuWelcome ? _cacheTime : null,
             Mercado = Mercado,

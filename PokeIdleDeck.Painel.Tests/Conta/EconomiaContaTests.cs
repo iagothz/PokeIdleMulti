@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
+using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Dominio.Sessao;
@@ -76,6 +77,50 @@ public sealed class EconomiaContaTests : IDisposable
         var app = Criar();
         Assert.Null(app.Economia());
         Assert.Equal(VistaEconomia.TextoSemHunt, VistaEconomia.Montar(null).Vazio);
+    }
+
+    [Fact]
+    public void Limite_de_drops_e_pedido_ao_jogo_e_aparece_na_aba()
+    {
+        var agora = Agora;
+        var enviados = new List<string>();
+        var app = new AplicacaoConta(_log, ConfigPainel.Padrao with { SessaoMinimaMs = 0 }, () => agora);
+        var (especies, itens) = CatalogoTests.Catalogos();
+        app.DefinirCatalogos(especies, itens);
+        app.UsarRepositorio(_repo);
+        app.DefinirPostador((_, c) =>
+        {
+            enviados.Add(c.T);
+            return SituacaoComando.Enviado;
+        });
+        app.Receber(Welcome(), agora);
+        Assert.Contains(VistaEconomia.TextoEsperandoLimites, Tudo(VistaEconomia.Montar(app.Economia())));
+        app.Economia();
+        Assert.Single(enviados, "wiki.economia");
+        app.Receber(JsonNode.Parse("""{"t":"tetosDoDia","faltaMs":14400000,"tetos":[{"itemId":70017,"hoje":1000,"teto":1000},{"itemId":70000,"hoje":50000,"teto":200000}]}"""), agora);
+        var t = Tudo(VistaEconomia.Montar(app.Economia()));
+        Assert.Contains("Fragmento de ovo shiny acabou por hoje (1.000)", t);
+        Assert.Contains("Boss Token 50.000 de 200\u00A0mil · 25%", t);
+        Assert.Contains("zera em 4h 00min", t);
+        agora += 4 * Hora + 1;
+        Assert.Contains(VistaEconomia.TextoEsperandoLimites, Tudo(VistaEconomia.Montar(app.Economia())));
+        Assert.Equal(2, enviados.Count(x => x == "wiki.economia"));
+    }
+
+    [Fact]
+    public void Sem_conexao_nao_pede_o_limite()
+    {
+        var enviados = 0;
+        var app = Criar();
+        app.DefinirPostador((_, _) =>
+        {
+            enviados++;
+            return SituacaoComando.Enviado;
+        });
+        app.DefinirConexao(() => false);
+        app.Receber(Welcome(), Agora);
+        app.Economia();
+        Assert.Equal(0, enviados);
     }
 
     [Fact]

@@ -48,7 +48,8 @@ public sealed record PokemonJogador(
     bool? TmFisico,
     double? Slot,
     long? HeldItemId,
-    bool? TmAoe);
+    bool? TmAoe,
+    double? Hp = null);
 
 public sealed record AutomacaoJogo(
     bool AutoBallAteCapturar,
@@ -61,7 +62,8 @@ public sealed record AutomacaoJogo(
     IReadOnlyList<long> PotionIds,
     double? HpLimiar,
     bool AutoVoltarHunt,
-    bool PvpAutoFila);
+    bool PvpAutoFila,
+    bool AutoVendaDepot = false);
 
 public sealed record TipoBoost(string Chave, double Mult);
 
@@ -202,7 +204,8 @@ public static partial class Esquemas
             Json.Booleano(o["tmFisico"]),
             slot,
             held is double h ? (long)h : null,
-            tmAoe);
+            tmAoe,
+            Opcional(o, "hp", d => d >= 0));
     }
 
     public static bool Verdadeiro(JsonNode? no) => Json.Tipo(no) switch
@@ -238,7 +241,7 @@ public static partial class Esquemas
             : Array.Empty<long>();
         double? hp = Json.Numero(Json.Campo(o, "hpLimiar")) is double h && h >= 0 && h <= 1 ? h : null;
         return new AutomacaoJogo(B("autoBallAteCapturar"), B("autoBallSemParar"), B("autoBall"), Ids("ballIds"), B("autoRevive"), Ids("reviveIds"),
-            B("autoPotion"), Ids("potionIds"), hp, B("autoVoltarHunt"), B("pvpAutoFila"));
+            B("autoPotion"), Ids("potionIds"), hp, B("autoVoltarHunt"), B("pvpAutoFila"), B("autoVendaDepot"));
     }
 
     public static IReadOnlyDictionary<string, long> LerQuantidades(JsonNode? bruto)

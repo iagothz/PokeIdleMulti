@@ -14,17 +14,16 @@ internal sealed class AbaAutomacao : UserControl
     private readonly Label _pausa = Rotulo(Theme.Warn, negrito: true);
     private readonly Button _retomar = Botao(VistaAutomacao.TextoRetomar);
     private readonly Label _aviso = Rotulo(Theme.Warn);
-    private readonly TextBox _limiarCura = Campo();
-    private readonly Label _tituloCura = Titulo(VistaAutomacao.TituloCura);
     private readonly Label _tituloDiario = Titulo(VistaAutomacao.TituloDiario);
     private readonly Label _passe = Rotulo(Theme.Destaque);
     private readonly Label _prey = Rotulo(Theme.Destaque);
+    private readonly Label _tituloAutoVenda = Titulo(VistaAutomacao.TituloAutoVenda);
+    private readonly Label _teto = Rotulo(Theme.Destaque);
+    private readonly UiSwitch _autoVenda = new(VistaAutomacao.TextoChaveAutoVenda) { Margin = new Padding(2, 4, 2, 2) };
     private readonly Dictionary<string, CheckBox> _chaves = new();
     private readonly Label _viagem = Rotulo(Theme.Destaque);
     private readonly Button _cancelar = Botao("Cancelar viagem");
     private readonly Label _ultimaViagem = Rotulo(Theme.Muted);
-    private readonly Label _captura = Rotulo(Theme.Muted);
-    private readonly ComboBox _bolaCaidos = Combo(240);
     private readonly Label _avisoFarm = Rotulo(Theme.Warn);
     private readonly Button _pararFarm = Botao("Parar de farmar");
     private readonly ComboBox _criterio = Combo(140);
@@ -32,9 +31,6 @@ internal sealed class AbaAutomacao : UserControl
     private readonly TextBox _margem = Campo();
     private readonly Label _textoRotacao = Rotulo(Theme.Muted);
     private readonly TextBox _tier = Campo();
-    private readonly TextBox _reserva = Campo(80);
-    private readonly Label _semItens = Rotulo(Theme.Muted);
-    private readonly TableLayoutPanel _regras = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 5, BackColor = Theme.Bar, Margin = new Padding(2, 4, 2, 4) };
     private readonly Label _tituloComandos = Titulo("Últimas ações");
     private readonly ListView _comandos = new()
     {
@@ -47,10 +43,7 @@ internal sealed class AbaAutomacao : UserControl
         FullRowSelect = true,
         Margin = new Padding(2, 4, 2, 4),
     };
-    private IReadOnlyList<OpcaoBola> _opcoesBola = [];
-    private string _chaveRegras = "";
     private ModeloConta? _modelo;
-    private readonly List<Label> _estoques = new();
     private bool _emEdicao;
     private string? _nickDaEdicao;
     private bool _preenchendo;
@@ -71,12 +64,6 @@ internal sealed class AbaAutomacao : UserControl
         _fluxo.Empilhado(_viagem);
         _fluxo.Empilhado(_cancelar);
         _fluxo.Empilhado(_ultimaViagem);
-        _fluxo.Empilhado(Titulo("Captura"));
-        _fluxo.Empilhado(Chave("autoBallDex", "Capturar espécies que faltam na pokédex"));
-        _fluxo.Empilhado(_captura);
-        _fluxo.Empilhado(Chave("bolaSemParar", "Arremessar sem parar"));
-        _fluxo.Empilhado(Linha("Bola dos caídos", _bolaCaidos));
-        _fluxo.Empilhado(Texto(VistaAutomacao.TextoCaidos));
         _fluxo.Empilhado(Titulo("Time"));
         _fluxo.Empilhado(Chave("melhorAtivo", "Trocar o ativo pelo melhor da hunt ao chegar"));
         _fluxo.Empilhado(Titulo("Rotação de hunts"));
@@ -88,16 +75,6 @@ internal sealed class AbaAutomacao : UserControl
         _fluxo.Empilhado(Linha("Empate até (%)", _margem));
         _fluxo.Empilhado(_textoRotacao);
         _fluxo.Empilhado(Linha("Tier da Outland no farm (vazio = máximo)", _tier));
-        _fluxo.Empilhado(Titulo("Reposição"));
-        _fluxo.Empilhado(Chave("reposicao", "Comprar balls, poções e revives automaticamente"));
-        _fluxo.Empilhado(Linha("Reserva de gold", _reserva));
-        _fluxo.Empilhado(_semItens);
-        _fluxo.Empilhado(_regras);
-        _fluxo.Empilhado(_tituloCura);
-        _fluxo.Empilhado(Chave("cura", VistaAutomacao.TextoCuraLigada));
-        _fluxo.Empilhado(Linha(VistaAutomacao.TextoLimiarCura, _limiarCura));
-        _fluxo.Empilhado(Chave("curaRevive", VistaAutomacao.TextoReviveCura));
-        _fluxo.Empilhado(Texto(VistaAutomacao.TextoCura));
         _fluxo.Empilhado(_tituloDiario);
         _fluxo.Empilhado(Chave("passe", VistaAutomacao.TextoChavePasse));
         _fluxo.Empilhado(_passe);
@@ -105,11 +82,18 @@ internal sealed class AbaAutomacao : UserControl
         _fluxo.Empilhado(Chave("prey", VistaAutomacao.TextoChavePrey));
         _fluxo.Empilhado(_prey);
         _fluxo.Empilhado(Texto(VistaAutomacao.TextoAjudaPrey));
+        _fluxo.Empilhado(_tituloAutoVenda);
+        _fluxo.Empilhado(_autoVenda);
+        _fluxo.Empilhado(_teto);
+        _fluxo.Empilhado(Texto(VistaAutomacao.TextoAjudaAutoVenda));
+        _fluxo.Empilhado(Titulo(VistaAutomacao.TituloNoJogo));
+        _fluxo.Empilhado(Texto(VistaAutomacao.TextoNoJogo));
         _fluxo.Empilhado(_tituloComandos);
         _fluxo.Empilhado(_comandos);
         Controls.Add(_fluxo);
         foreach (var o in VistaAutomacao.Criterios)
             _criterio.Items.Add(o.Texto);
+        _autoVenda.CheckedChanged += (_, _) => MudarAutoVenda();
         _comandos.Columns.Add("Ação", 200);
         _comandos.Columns.Add("Hora", 70);
         _comandos.Columns.Add("Origem", 80);
@@ -117,13 +101,7 @@ internal sealed class AbaAutomacao : UserControl
         _cancelar.Click += (_, _) => CancelarViagem?.Invoke();
         _retomar.Click += (_, _) => RetomarPedido?.Invoke();
         _modo.SelectedIndexChanged += (_, _) => EscolherModo();
-        AoConfirmar(_limiarCura, t => Salvar(p => VistaAutomacao.DefinirLimiarCura(p, t)));
         _pararFarm.Click += (_, _) => Salvar(p => VistaAutomacao.Alternar(p, "farm", false));
-        _bolaCaidos.SelectedIndexChanged += (_, _) =>
-        {
-            if (!_preenchendo && _bolaCaidos.SelectedIndex >= 0 && _bolaCaidos.SelectedIndex < _opcoesBola.Count)
-                Salvar(p => p with { BolaCaidos = _opcoesBola[_bolaCaidos.SelectedIndex].Id });
-        };
         _criterio.SelectedIndexChanged += (_, _) =>
         {
             if (!_preenchendo && _criterio.SelectedIndex >= 0)
@@ -132,20 +110,37 @@ internal sealed class AbaAutomacao : UserControl
         AoConfirmar(_reavaliar, t => Salvar(p => p with { Rotacao = p.Rotacao with { ReavaliarMin = Math.Min(VistaAutomacao.ReavaliarMaximoMin, VistaAutomacao.Inteiro(t, p.Rotacao.ReavaliarMin)) } }));
         AoConfirmar(_margem, t => Salvar(p => p with { Rotacao = p.Rotacao with { MargemPct = Math.Min(VistaAutomacao.MargemMaximaPct, VistaAutomacao.Decimal(t, p.Rotacao.MargemPct)) } }));
         AoConfirmar(_tier, t => Salvar(p => VistaAutomacao.DefinirTier(p, t)));
-        AoConfirmar(_reserva, t => Salvar(p => p with { Reposicao = p.Reposicao with { ReservaGold = VistaAutomacao.Inteiro(t, (int)Math.Min(int.MaxValue, p.Reposicao.ReservaGold)) } }));
         Resize += (_, _) => AjustarLargura();
         Mostrar(null, 0);
     }
 
     public event Action<Func<PreferenciasAutomacao, PreferenciasAutomacao>, string?>? PreferenciasAlteradas;
 
+    public event Action<bool, string?>? AutoVendaPedida;
+
     public event Action? CancelarViagem;
 
     public event Action? RetomarPedido;
 
-    internal void RolarAteCura() => AutoScrollPosition = new Point(0, Math.Max(0, _fluxo.Top - AutoScrollPosition.Y + _tituloCura.Top - 8));
-
     internal void RolarAteDiario() => AutoScrollPosition = new Point(0, Math.Max(0, _fluxo.Top - AutoScrollPosition.Y + _tituloDiario.Top - 8));
+
+    internal void RolarAteAutoVenda() => AutoScrollPosition = new Point(0, Math.Max(0, _fluxo.Top - AutoScrollPosition.Y + _tituloAutoVenda.Top - 8));
+
+    private void MudarAutoVenda()
+    {
+        if (_preenchendo)
+            return;
+        var ligar = _autoVenda.Checked;
+        var nick = _modelo?.Nick;
+        if (ligar && !DeckBox.Confirm(FindForm(), VistaAutomacao.TextoConfirmarAutoVenda, VistaAutomacao.TituloAutoVenda, VistaAutomacao.VerboConfirmarAutoVenda, danger: true))
+        {
+            _preenchendo = true;
+            _autoVenda.Checked = false;
+            _preenchendo = false;
+            return;
+        }
+        AutoVendaPedida?.Invoke(ligar, nick);
+    }
 
     internal void RolarAoTopo() => AutoScrollPosition = Point.Empty;
 
@@ -201,12 +196,9 @@ internal sealed class AbaAutomacao : UserControl
             Definir(_pausa, v.TextoPausa);
             _retomar.Visible = v.TextoPausa is not null;
             Definir(_aviso, v.Aviso);
-            Preencher(_limiarCura, p.Cura.HpLimiarPct.ToString(CultureInfo.InvariantCulture));
             Definir(_viagem, v.TextoViagem);
             _cancelar.Visible = v.PodeCancelarViagem;
             Definir(_ultimaViagem, v.UltimaViagem);
-            Definir(_captura, v.TextoCaptura);
-            MostrarBolas(v, p);
             Definir(_avisoFarm, v.AvisoFarm);
             _pararFarm.Visible = v.AvisoFarm is not null;
             var criterio = VistaAutomacao.Criterios.ToList().FindIndex(o => o.Criterio == p.Rotacao.Criterio);
@@ -215,14 +207,15 @@ internal sealed class AbaAutomacao : UserControl
             Preencher(_reavaliar, p.Rotacao.ReavaliarMin.ToString(CultureInfo.InvariantCulture));
             Preencher(_margem, p.Rotacao.MargemPct.ToString("0.##", CultureInfo.InvariantCulture));
             Preencher(_tier, p.OutlandTier?.ToString(CultureInfo.InvariantCulture) ?? "");
-            Preencher(_reserva, p.Reposicao.ReservaGold.ToString("0", CultureInfo.InvariantCulture));
             Definir(_textoRotacao, v.TextoRotacao);
-            Definir(_semItens, v.SemItens);
             Definir(_passe, v.TextoPasse);
             Definir(_prey, v.TextoPrey);
-            MostrarRegras(v.LinhasReposicao, p.Ligada);
+            Definir(_teto, v.TextoTeto);
+            _autoVenda.Enabled = v.AutoVenda is not null;
+            if (_autoVenda.Checked != (v.AutoVenda ?? false))
+                _autoVenda.Checked = v.AutoVenda ?? false;
             MostrarComandos(v.Comandos);
-            foreach (var c in new Control[] { _bolaCaidos, _criterio, _reavaliar, _margem, _tier, _reserva, _limiarCura })
+            foreach (var c in new Control[] { _criterio, _reavaliar, _margem, _tier })
                 c.Enabled = p.Ligada;
         }
         finally
@@ -241,13 +234,8 @@ internal sealed class AbaAutomacao : UserControl
         var valores = new Dictionary<string, bool>
         {
             ["viagem"] = p.Viagem,
-            ["autoBallDex"] = p.AutoBallDex,
-            ["bolaSemParar"] = p.BolaSemParar,
             ["melhorAtivo"] = p.MelhorAtivo,
             ["rotacao"] = p.Rotacao.Ligada,
-            ["reposicao"] = p.Reposicao.Ligada,
-            ["cura"] = p.Cura.Ligada,
-            ["curaRevive"] = p.Cura.Revive,
             ["passe"] = p.Passe,
             ["prey"] = p.Prey,
         };
@@ -257,96 +245,6 @@ internal sealed class AbaAutomacao : UserControl
                 caixa.Checked = valores[chave];
             caixa.Enabled = p.Ligada;
         }
-    }
-
-    private void MostrarBolas(VistaAutomacao v, PreferenciasAutomacao p)
-    {
-        if (!_opcoesBola.SequenceEqual(v.OpcoesBolaCaidos))
-        {
-            _opcoesBola = v.OpcoesBolaCaidos;
-            _bolaCaidos.Items.Clear();
-            foreach (var o in _opcoesBola)
-                _bolaCaidos.Items.Add(o.Texto);
-        }
-        var indice = Math.Max(0, _opcoesBola.ToList().FindIndex(o => o.Id == p.BolaCaidos));
-        if (_bolaCaidos.Items.Count > 0 && _bolaCaidos.SelectedIndex != indice)
-            _bolaCaidos.SelectedIndex = indice;
-    }
-
-    private void MostrarRegras(IReadOnlyList<LinhaReposicaoVista> linhas, bool ligada)
-    {
-        var chave = VistaAutomacao.AssinaturaRegras(linhas, ligada);
-        _regras.Visible = linhas.Count > 0;
-        if (chave == _chaveRegras)
-        {
-            for (var r = 0; r < linhas.Count && r < _estoques.Count; r++)
-                if (_estoques[r].Text != linhas[r].Estoque)
-                    _estoques[r].Text = linhas[r].Estoque;
-            return;
-        }
-        _chaveRegras = chave;
-        _regras.SuspendLayout();
-        try
-        {
-            foreach (Control c in _regras.Controls.Cast<Control>().ToList())
-                c.Dispose();
-            _regras.Controls.Clear();
-            _estoques.Clear();
-            _regras.RowStyles.Clear();
-            _regras.RowCount = linhas.Count + 1;
-            string[] cabecalho = ["Item", "Preço", "Tem", "Mínimo", "Alvo"];
-            for (var i = 0; i < cabecalho.Length; i++)
-                _regras.Controls.Add(new Label { Text = cabecalho[i], AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 4, 4, 2) }, i, 0);
-            for (var r = 0; r < linhas.Count; r++)
-                AdicionarRegra(linhas[r], r + 1, ligada);
-        }
-        finally
-        {
-            _regras.ResumeLayout(true);
-        }
-    }
-
-    private void AdicionarRegra(LinhaReposicaoVista l, int linha, bool ligada)
-    {
-        var caixa = new UiSwitch(l.Nome) { Checked = l.Ligada, Enabled = ligada, Margin = new Padding(4, 2, 4, 2) };
-        caixa.CheckedChanged += (_, _) => Salvar(p => VistaAutomacao.AlternarRegra(p, l.Kind, l.Id, caixa.Checked));
-        _regras.Controls.Add(caixa, 0, linha);
-        _regras.Controls.Add(new Label { Text = l.Preco, AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 6, 4, 2) }, 1, linha);
-        var estoque = new Label { Text = l.Estoque, AutoSize = true, ForeColor = Theme.Text, Margin = new Padding(4, 6, 4, 2) };
-        _estoques.Add(estoque);
-        _regras.Controls.Add(estoque, 2, linha);
-        if (!l.Ligada)
-        {
-            _regras.Controls.Add(new Label { Text = "—", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 6, 4, 2) }, 3, linha);
-            _regras.Controls.Add(new Label { Text = "—", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 6, 4, 2) }, 4, linha);
-            return;
-        }
-        var minimo = Campo(70);
-        var alvo = Campo(70);
-        minimo.Text = l.Minimo;
-        alvo.Text = l.Alvo;
-        minimo.Enabled = alvo.Enabled = ligada;
-        AoConfirmar(minimo, t => SalvarRegra(l, minimo, alvo, t, null));
-        AoConfirmar(alvo, t => SalvarRegra(l, minimo, alvo, null, t));
-        _regras.Controls.Add(minimo, 3, linha);
-        _regras.Controls.Add(alvo, 4, linha);
-    }
-
-    private void SalvarRegra(LinhaReposicaoVista l, TextBox minimo, TextBox alvo, string? textoMinimo, string? textoAlvo)
-    {
-        var atual = Atuais.Reposicao.Regras.FirstOrDefault(x => x.Kind == l.Kind && x.Id == l.Id);
-        if (atual is null)
-            return;
-        long? min = textoMinimo is null ? null : VistaAutomacao.Inteiro(textoMinimo, (int)Math.Min(int.MaxValue, atual.Minimo));
-        long? alv = textoAlvo is null ? null : VistaAutomacao.Inteiro(textoAlvo, (int)Math.Min(int.MaxValue, atual.Alvo));
-        var novo = VistaAutomacao.DefinirRegra(Atuais, l.Kind, l.Id, min, alv);
-        if (ReferenceEquals(novo, Atuais))
-        {
-            minimo.Text = atual.Minimo.ToString(CultureInfo.InvariantCulture);
-            alvo.Text = atual.Alvo.ToString(CultureInfo.InvariantCulture);
-            return;
-        }
-        Salvar(p => VistaAutomacao.DefinirRegra(p, l.Kind, l.Id, min, alv));
     }
 
     private void MostrarComandos(IReadOnlyList<LinhaComando> comandos)

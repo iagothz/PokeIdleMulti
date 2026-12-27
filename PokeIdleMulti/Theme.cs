@@ -34,9 +34,6 @@ internal static class Theme
     public const string SoundGlyph = "";
     public const string MutedGlyph = "";
 
-    /// <summary>O carrinho dos ícones do Windows (a recompra).</summary>
-    public const string CartGlyph = "";
-
     /// <summary>O ícone do deck (o mesmo do exe), na barra de título e na barra de tarefas.</summary>
     public static Icon AppIcon { get; } = new(typeof(Theme).Assembly.GetManifestResourceStream("deck.ico")!);
 

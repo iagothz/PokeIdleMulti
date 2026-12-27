@@ -20,35 +20,6 @@ public sealed class Comando
 
     public static Comando? HuntSelect(string slug) => Montar("hunt.select", ("slug", slug));
 
-    public static Comando? AutoSet(
-        bool? autoBallAteCapturar = null,
-        bool? autoBallSemParar = null,
-        bool? autoBall = null,
-        IReadOnlyList<long>? ballIds = null,
-        bool? autoRevive = null,
-        IReadOnlyList<long>? reviveIds = null,
-        bool? autoPotion = null,
-        IReadOnlyList<long>? potionIds = null,
-        double? hpLimiar = null,
-        bool? autoVoltarHunt = null,
-        bool? pvpAutoFila = null) =>
-        Montar("auto.set",
-            ("autoBallAteCapturar", autoBallAteCapturar),
-            ("autoBallSemParar", autoBallSemParar),
-            ("autoBall", autoBall),
-            ("ballIds", Lista(ballIds)),
-            ("autoRevive", autoRevive),
-            ("reviveIds", Lista(reviveIds)),
-            ("autoPotion", autoPotion),
-            ("potionIds", Lista(potionIds)),
-            ("hpLimiar", hpLimiar),
-            ("autoVoltarHunt", autoVoltarHunt),
-            ("pvpAutoFila", pvpAutoFila));
-
-    public static Comando? ShopBuy(string kind, long id, int qty) => Montar("shop.buy", ("kind", kind), ("id", id), ("qty", qty));
-
-    public static Comando? BallThrow(long ballId, long slot) => Montar("ball.throw", ("ballId", ballId), ("slot", slot));
-
     public static Comando? TeamActive(string pokemonId) => Montar("team.active", ("pokemonId", pokemonId));
 
     public static Comando? TeamActive(long pokemonId) => Montar("team.active", ("pokemonId", pokemonId));
@@ -59,6 +30,8 @@ public sealed class Comando
 
     public static Comando RankingPedir() => Montar("ranking.pedir", ("aba", "capturas"))!;
 
+    public static Comando WikiEconomia() => Montar("wiki.economia")!;
+
     public static Comando PasseResgatar() => Montar("passe.resgatar")!;
 
     public static Comando? PreyRoletarGratis(int cartela, string dia) =>
@@ -66,6 +39,15 @@ public sealed class Comando
 
     public static Comando? PreyEscolher(int cartela, string dia, int pk) =>
         Montar("prey.escolher", ("cartela", cartela), ("dia", dia), ("pk", pk));
+
+    public static Comando? MarketAnuncio(long id) => Montar("market.anuncio", ("id", id));
+
+    public static Comando? MarketHistoricoCompras(int seq) => Montar("market.historicoCompras", ("pagina", 0), ("seq", seq));
+
+    public static Comando? MarketComprarPokemon(long id, long preco) =>
+        Montar("market.comprar", ("id", id), ("qtd", 1), ("preco", preco), ("moeda", "gold"), ("sorteioUi", 1));
+
+    public static Comando ShopAutoVendaDepot(bool ativo) => Montar("shop.autoVendaDepot", ("ativo", ativo))!;
 
     public static Comando? MarketHistoricoGlobal(int pagina, int seq, string? busca = null) =>
         Montar("market.historicoGlobal", ("pagina", pagina), ("seq", seq), ("tipo", "pokemon"), ("moeda", "gold"), ("busca", busca));
@@ -79,9 +61,6 @@ public sealed class Comando
             corpo[k] = v?.DeepClone();
         return Comandos.Ler(corpo);
     }
-
-    private static JsonArray? Lista(IReadOnlyList<long>? ids) =>
-        ids is null ? null : new JsonArray(ids.Select(i => (JsonNode?)JsonValue.Create(i)).ToArray());
 
     private static Comando? Montar(string t, params (string chave, object? valor)[] campos)
     {

@@ -115,6 +115,7 @@ internal sealed partial class DeckForm
         _painel.Log = _logPainel.ComModulo("painel");
         _painel.Consulta = _servicos[_config.PainelConta];
         _painel.MostrarContas(_config.AccountNames, _config.PainelConta);
+        IniciarAbaLives();
         _painel.Aba = _config.PainelAba;
         _painel.DetalhesSessao = _config.PainelSessaoDetalhes;
         _painel.MetaAlterada += nivel => _servicos[_config.PainelConta].DefinirMetaTreinador(nivel);
@@ -147,6 +148,17 @@ internal sealed partial class DeckForm
             SaveConfig();
             _logPainel.Info("Reconectar sozinho alterado", new Dictionary<string, object?> { ["ligado"] = ligado });
         };
+        opcoes.DefinirJanela(_config.MinimizarParaBandeja, _config.AvisosWindows);
+        opcoes.JanelaAlterada += (bandeja, avisos) =>
+        {
+            _config.MinimizarParaBandeja = bandeja;
+            _config.AvisosWindows = avisos;
+            SaveConfig();
+            _bandeja?.Aplicar(bandeja, avisos);
+            _logPainel.Info("Bandeja e avisos alterados", new Dictionary<string, object?> { ["bandeja"] = bandeja, ["avisos"] = avisos });
+        };
+        _bandeja = new Bandeja(this, _logPainel.ComModulo("bandeja"));
+        _bandeja.Aplicar(_config.MinimizarParaBandeja, _config.AvisosWindows);
         opcoes.FazerBackupPedido += () => _servicos[_config.PainelConta].FazerBackup();
         opcoes.ImportarBackupPedido += textos => _servicos[_config.PainelConta].ImportarBackup(textos);
         opcoes.LimparHistoricoPedido += () => _servicos[_config.PainelConta].LimparHistorico();
@@ -165,6 +177,8 @@ internal sealed partial class DeckForm
             AbrirPasta(pasta);
         };
         opcoes.AbrirLogsPedido += () => AbrirPasta(Path.Combine(_root, "painel", "logs"));
+        _painel.ComprarAnuncioPedido += (id, preco, nick) => _servicos[_config.PainelConta].ComprarAnuncio(id, preco, nick);
+        _painel.AutoVendaPedida += (ativo, nick) => _servicos[_config.PainelConta].DefinirAutoVenda(ativo, nick);
         _painel.VarrerMercadoPedido += nick => _servicos[_config.PainelConta].VarrerMercado(nick);
         _painel.PararMercadoPedido += nick => _servicos[_config.PainelConta].PararMercado(nick);
         _painel.PreferenciasMercadoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasMercado(mudar, nick);
@@ -218,6 +232,23 @@ internal sealed partial class DeckForm
         _painelButton.Checked = _config.PainelVisivel;
     }
 
+    private Bandeja? _bandeja;
+    private readonly GeradorAvisos[] _avisos = Enumerable.Range(0, Accounts).Select(_ => new GeradorAvisos()).ToArray();
+
+    private void AvisarPeloWindows()
+    {
+        for (var i = 0; i < Accounts; i++)
+        {
+            if (_panes[i].Off)
+            {
+                _avisos[i].Reiniciar();
+                continue;
+            }
+            foreach (var aviso in _avisos[i].Avaliar(FotoConta.De(_servicos[i].Atual), Environment.TickCount64))
+                _bandeja?.Avisar(_config.AccountNames[i], aviso.Texto);
+        }
+    }
+
     private void AtualizarPainel()
     {
         if (_painel.Visible)
@@ -245,6 +276,8 @@ internal sealed partial class DeckForm
 
     private void FecharPainel()
     {
+        _bandeja?.Dispose();
+        _fotosLives.Dispose();
         _painelCancelamento.Cancel();
         try
         {
@@ -488,7 +521,7 @@ internal sealed partial class DeckForm
         await SelfTestAutomacaoAsync(check, esperar, eval, socket);
     }
 
-    private static readonly string[] ComandosDeAcao = ["hunt.select", "auto.set", "shop.buy", "ball.throw", "team.active", "outland.tier", "passe.resgatar", "prey.roletar", "prey.escolher"];
+    private static readonly string[] ComandosDeAcao = ["hunt.select", "auto.set", "shop.buy", "ball.throw", "team.active", "outland.tier", "passe.resgatar", "prey.roletar", "prey.escolher", "market.comprar", "torre.entrar", "torre.escolher", "centro.ir", "centro.curar", "shop.autoVendaDepot"];
 
     private void SalvarAba(string arquivo)
     {
@@ -566,12 +599,11 @@ internal sealed partial class DeckForm
         await eval(0, socket);
         await eval(0, "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [] }, { slug: 'oddish', nome: 'Oddish', nivel: 3, especies: [] }], " +
             "catalogoBolas: [{ id: 1, name: 'Poke Ball', priceGold: 10, catchRate: 1 }], " +
-            "estado: { cheio: true, nick: 'teste', level: 7, gold: 100, huntSlug: 'bellsprout', balls: { '1': 5 } } }); 1");
+            "estado: { cheio: true, nick: 'teste', level: 50, gold: 100, huntSlug: 'bellsprout', balls: { '1': 5 }, passe: { ultimo: 0, degrau: 0 } } }); 1");
         await esperar(() => _servicos[0].Atual.Nick == "teste", 3);
         var servico = _servicos[0];
-        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, BolaSemParar = true });
+        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, Passe = true });
         servico.Viajar("oddish");
-        await eval(0, "window.__msg({ t: 'batalha', ev: [{ k: 'morte', quem: 'selvagem', slot: 3, nome: 'Bellsprout' }] }); 1");
         bool simulou = await esperar(() => servico.Atual.Modelo?.Automacao?.Comandos.Count(c => c.Situacao == SituacaoComando.Simulado) >= 1, 6);
         bool aviso = await esperar(() => _painel.TextoDaAbaAutomacao.Contains(VistaAutomacao.TextoModo(ModoAutomacao.Recomendar)), 3);
         await Task.Delay(500);
@@ -593,11 +625,9 @@ internal sealed partial class DeckForm
         {
             Modo = ModoAutomacao.Automatico,
             AutomaticoConfirmado = true,
-            BolaSemParar = true,
-            Cura = new PreferenciasCura(true, 40, true),
+            Passe = true,
         });
         servico.ReceberDaPagina("painel:{\"tipo\":\"conexao\",\"recebidoEm\":1,\"dados\":{\"aberta\":false}}");
-        await eval(0, "window.__msg({ t: 'batalha', ev: [{ k: 'morte', quem: 'selvagem', slot: 4, nome: 'Bellsprout' }] }); 1");
         bool segurou = await esperar(() => servico.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true, 6);
         bool mostrouSegurado = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("segurado: sem conexão"), 3);
         check("painel: no Automático sem conexão com o jogo a ação fica segurada e o histórico diz o motivo",
@@ -614,9 +644,6 @@ internal sealed partial class DeckForm
         check("painel: F8 sempre pausa por 30 min (repetir não retoma), mostra na aba e o botão Retomar tudo retoma",
             pausou && retomou,
             $"pausou={pausou} retomou={retomou} botão='{_pausaButton.Text}'");
-        _painel.RolarAutomacaoAteCura();
-        await Task.Delay(300);
-        SalvarAba("PokeIdleDeck-automacao-cura.png");
         _painel.RolarAutomacaoAteDiario();
         await Task.Delay(300);
         SalvarAba("PokeIdleDeck-automacao-diario.png");
@@ -624,12 +651,32 @@ internal sealed partial class DeckForm
         long hojePasse = PokeIdleDeck.Painel.Dominio.PasseBatalha.Dia(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         await eval(0, "window.__msg({ t: 'estado', estado: { level: 50, passe: { ultimo: " + hojePasse + ", degrau: 7 }, automation: { preyCartela2: 1, prey: { dia: '" + hojePrey +
             "', cartelas: [{ lista: [43, 69], pk: 43, bonus: 'captura', est: 2, n: [0, 0, 0] }, { lista: [150], bonus: 'spawn', est: 3, n: [0, 0, 0] }] } } } }); 1");
-        bool diario = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("Dia 7 de 30 · já coletado hoje") && _painel.TextoDaAbaAutomacao.Contains("+4% de captura · 2★"), 5);
+        bool diario = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("Dia 7 de 30 · já coletado hoje") && _painel.TextoDaAbaAutomacao.Contains("+6% de captura · 2★"), 5);
         await Task.Delay(300);
         _painel.RolarAutomacaoAteDiario();
         await Task.Delay(300);
         SalvarAba("PokeIdleDeck-automacao-diario.png");
         check("painel: a aba Automação mostra o dia do Passe e as cartelas do Prey", diario, $"texto='{Resumir(_painel.TextoDaAbaAutomacao)}'");
+        servico.ReceberDaPagina("painel:{\"tipo\":\"conexao\",\"recebidoEm\":1,\"dados\":{\"aberta\":true}}");
+        servico.CancelarViagem();
+        await eval(0, "window.__msg({ t: 'batalha', ev: [{ k: 'autoVendaDepot', ativo: true }] }); 1");
+        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar });
+        bool venda = await esperar(() => _painel.TextoDaAbaAutomacao.Contains(VistaAutomacao.TextoNoJogo) && _painel.TextoDaAbaAutomacao.Contains("Auto Venda do jogo: ligada"), 5);
+        _painel.RolarAutomacaoAteAutoVenda();
+        await Task.Delay(300);
+        SalvarAba("PokeIdleDeck-automacao-autovenda.png");
+        check("painel: a aba Automação mostra o estado da Auto Venda do jogo e o que passou para o próprio jogo", venda, $"texto='{Resumir(_painel.TextoDaAbaAutomacao)}'");
+        bool semTeto = _painel.TextoDoTeto.Length == 0;
+        await eval(0, "window.__msg({ t: 'estado', estado: { teto: { maxDepot: 5000, maxColecao: 5000, anunciadosDepot: 5000, anunciadosColecao: 4800, leilaoColecao: 0 } } }); 1");
+        bool teto = await esperar(() => _painel.TextoDoTeto.Contains("): a captura parou\nColeção quase cheia: 4.8") && _painel.TextoDaAbaAutomacao.Contains(" / 5.000 · Coleção 4.8"), 5);
+        await Task.Delay(300);
+        _painel.RolarAutomacaoAteAutoVenda();
+        await Task.Delay(300);
+        SalvarAba("PokeIdleDeck-teto.png");
+        string textoTeto = _painel.TextoDoTeto;
+        await eval(0, "window.__msg({ t: 'estado', estado: { teto: null } }); 1");
+        bool sumiu = await esperar(() => _painel.TextoDoTeto.Length == 0, 5);
+        check("painel: o aviso de Depot e Coleção cheios aparece com o limite do jogo e some depois", semTeto && teto && sumiu, $"antes={semTeto} depois={sumiu} texto='{textoTeto}'");
         _painel.RolarAutomacaoAoTopo();
         servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao);
         _painel.Aba = abaAntes;
@@ -665,18 +712,102 @@ internal sealed partial class DeckForm
                 desenhou,
                 $"texto='{Resumir(_painel.TextoDaAba(chave))}'");
         }
+        await SelfTestLimitesAsync(check, esperar, eval);
+        await SelfTestContaEscondidaAsync(check);
+        await SelfTestPotencialAsync(check, esperar, eval);
         _painel.Aba = "mercado";
         bool instrucao = await esperar(() => _painel.TextoDaAba("mercado").Contains("Clique em Varrer"), 5);
-        await eval(0, "window.__msg({ t: 'market', aba: 'vitrine', pagina: 0, total: 1, porPagina: 24, ordem: 'baratos', linhas: [" +
-            "{ id: 777, tipo: 'pokemon', moeda: 'gold', preco: 1500000, qtd: 1, vendedor: 'outro', ficha: { speciesId: 69, nome: 'Bellsprout', level: 120, nota: 3.2, ivTotal: 100, quality: 1.5, shiny: false, refinoTotal: 0 } }] }); 1");
-        bool gravou = await esperar(() => _painel.TextoDaAba("mercado").Contains("1 anúncios ativos"), 8);
+        await eval(0, "window.__msg({ t: 'market', aba: 'vitrine', pagina: 0, total: 9, porPagina: 24, ordem: 'baratos', linhas: [" +
+            "{ id: 777, tipo: 'pokemon', moeda: 'gold', preco: 1500000, qtd: 1, vendedor: 'outro', ficha: { speciesId: 69, nome: 'Bellsprout', level: 120, nota: 9.5, ivTotal: 100, quality: 1.5, shiny: false, refinoTotal: 0 } }]" +
+            ".concat([1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ id: 800 + i, tipo: 'pokemon', moeda: 'gold', preco: 4000000 + i * 1000, qtd: 1, vendedor: 'outro', ficha: { speciesId: 69, nome: 'Bellsprout', level: 120, nota: 9.5, ivTotal: 100, quality: 1.5, shiny: false, refinoTotal: 0 } }))) }); 1");
+        bool gravou = await esperar(() => _painel.TextoDaAba("mercado").Contains("9 anúncios ativos") && _painel.TextoDaAba("mercado").Contains("Bellsprout 120 9,5 100 +0 1,5"), 8);
         await Task.Delay(400);
         SalvarAba("PokeIdleDeck-mercado.png");
+        var larguraDoPainel = _painel.Width;
+        var estreito = (Justo: _painel.MercadoMostraJusto, Cabe: _painel.MercadoCabe);
+        _painel.Width = 780;
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-mercado-largo.png");
+        var largo = (Justo: _painel.MercadoMostraJusto, Cabe: _painel.MercadoCabe);
+        _painel.Width = larguraDoPainel;
+        await Task.Delay(300);
+        check("painel: o Mercado mostra Justo e Fonte no painel largo e nenhuma coluna sai da tabela",
+            !estreito.Justo && estreito.Cabe && largo.Justo && largo.Cabe,
+            $"estreito={estreito} largo={largo}");
+        _painel.RolarMercadoAteCompra();
+        await Task.Delay(300);
+        SalvarAba("PokeIdleDeck-mercado-compra.png");
+        _servicos[0].ComprarAnuncio("777", 1_500_000, "teste");
+        bool semSaldo = await esperar(() => _painel.TextoDaAba("mercado") is var t && (t.Contains("Coins insuficientes") || t.Contains("Sem conexão com o jogo")), 5);
+        string enviadosMercado = await eval(0, "JSON.stringify(window.__enviados.map(m => m.t))");
+        check("painel: comprar sem Coins ou sem conexão explica o motivo e não envia nada ao jogo",
+            semSaldo && !enviadosMercado.Contains("market.comprar") && !enviadosMercado.Contains("market.anuncio"),
+            $"semSaldo={semSaldo} enviados={enviadosMercado} texto='{_painel.TextoDaAba("mercado")}'");
         check("painel: a aba Mercado grava a vitrine recebida no banco da conta e mostra os totais",
             instrucao && gravou,
             $"texto='{Resumir(_painel.TextoDaAba("mercado"))}'");
+        await SelfTestLivesAsync(check, esperar);
         await SelfTestOpcoesAsync(check, esperar, eval);
         _painel.Aba = abaAntes;
+    }
+
+    private async Task SelfTestLimitesAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval)
+    {
+        _painel.Aba = "economia";
+        await eval(0, "window.__msg({ t: 'tetosDoDia', faltaMs: 37500000, tetos: [{ itemId: 70017, hoje: 1000, teto: 1000 }, { itemId: 70011, hoje: 3120, teto: 5000 }, " +
+            "{ itemId: 70013, hoje: 2894, teto: 5000 }, { itemId: 70012, hoje: 3007, teto: 5000 }, { itemId: 70000, hoje: 84210, teto: 200000 }] }); 1");
+        bool mostrou = await esperar(() => _painel.TextoDaAba("economia") is var t && t.Contains("Fragmento de ovo shiny acabou por hoje") && t.Contains("Boss Token 84.210 de 200"), 15);
+        _painel.Economia.RolarAteLimites();
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-economia-limites.png");
+        string enviados = await eval(0, "JSON.stringify(window.__enviados.map(m => m.t))");
+        check("painel: a aba Economia mostra o limite de drops do dia que o jogo informa",
+            mostrou,
+            $"enviados={enviados} texto='{Resumir(_painel.TextoDaAba("economia"))}'");
+    }
+
+    private static async Task SelfTestContaEscondidaAsync(Action<string, bool, string> check)
+    {
+        using var conta = new AccountPane(0);
+        _ = conta.WebView.Handle;
+        string motivo = "";
+        try
+        {
+            await Task.Run(() => conta.PostarNoPainelAsync("{}")).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (Exception erro) when (erro is InvalidOperationException or TimeoutException)
+        {
+            motivo = erro.Message;
+        }
+        check("painel: o comando chega ao navegador da conta que ainda não apareceu na tela (Foco)",
+            !conta.IsHandleCreated && motivo == "A conta não tem página aberta",
+            $"janela={conta.IsHandleCreated} motivo='{motivo}'");
+    }
+
+    private async Task SelfTestPotencialAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval)
+    {
+        _painel.Aba = "time";
+        await eval(0, "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [{ pokeId: 69, pontos: 1 }] }], " +
+            "tabelaTipos: { FIRE: { GRASS: 2, BUG: 2, ICE: 2, STEEL: 2 }, GRASS: { WATER: 2, GROUND: 2, ROCK: 2 }, ICE: { GRASS: 2, GROUND: 2, FLYING: 2, DRAGON: 2 }, BUG: { GRASS: 2, PSYCHIC: 2, DARK: 2 }, STEEL: { ICE: 2, ROCK: 2, FAIRY: 2 } }, " +
+            "estado: { cheio: true, nick: 'teste', level: 1572, gold: 100, huntSlug: 'bellsprout', activeId: 1, bolas: { '1': 5 }, pokemons: [" +
+            "{ id: 1, speciesId: 6, level: 1572, nome: 'Charizard', tipos: ['FIRE', 'FLYING'], slot: 0, quality: 1.6, potencia: 2 }, " +
+            "{ id: 2, speciesId: 2050, level: 702, nome: 'Furious Scizor', tipos: ['BUG', 'STEEL'], slot: 1, quality: 1.765, potencia: 3 }, " +
+            "{ id: 3, speciesId: 460, level: 276, nome: 'Abomasnow', tipos: ['GRASS', 'ICE'], slot: 2, quality: 1.51, potencia: 3 }, " +
+            "{ id: 4, speciesId: 192, level: 671, nome: 'Sunflora', tipos: ['GRASS'], quality: 1.58, potencia: 3 }] } }); 1");
+        bool projetou = await esperar(() => _painel.TextoDaAba("time") is var t && t.Contains("Treinar até o nv 702: ") && t.Contains("Abomasnow (nv 276 → 702"), 15);
+        string comPotencial = _painel.TextoDaAba("time");
+        _painel.Time.RolarAteElementos();
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-time-potencial.png");
+        _painel.Time.Potencial = false;
+        bool semProjecao = await esperar(() => _painel.TextoDaAba("time") is var t && t.Contains("Time sugerido") && !t.Contains("→"), 8);
+        _painel.Time.RolarAteElementos();
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-time-atual.png");
+        _painel.Time.Potencial = true;
+        check("painel: o time por elementos projeta o nível-alvo e volta ao nível atual com o potencial desligado",
+            projetou && semProjecao,
+            $"projetou={projetou} semProjecao={semProjecao} texto='{comPotencial}'");
     }
 
     private async Task SelfTestOpcoesAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval)
@@ -718,6 +849,22 @@ internal sealed partial class DeckForm
             && _painel.TextoDaAba("opcoes").Contains("Importados em"), 8);
         await Task.Delay(400);
         SalvarAba("PokeIdleDeck-opcoes.png");
+        _painel.Opcoes.RolarAteJanela();
+        await Task.Delay(300);
+        SalvarAba("PokeIdleDeck-opcoes-janela.png");
+        var bandeja = _bandeja!;
+        var janelaAntes = WindowState;
+        bool desligada = !bandeja.Visivel;
+        bandeja.Aplicar(true, false);
+        WindowState = FormWindowState.Minimized;
+        bool escondeu = await esperar(() => bandeja.Escondida && bandeja.Visivel, 3);
+        string pagina = await eval(0, "document.visibilityState");
+        bandeja.Restaurar();
+        bool voltou = await esperar(() => !bandeja.Escondida && WindowState == janelaAntes, 3);
+        bandeja.Aplicar(_config.MinimizarParaBandeja, _config.AvisosWindows);
+        check("janela: com a opção ligada, minimizar tira o Deck da barra de tarefas e o ícone da bandeja traz de volta",
+            desligada && escondeu && voltou && !bandeja.Visivel,
+            $"desligada={desligada} escondeu={escondeu} voltou={voltou} pagina={pagina} estado={WindowState} antes={janelaAntes} escondida={bandeja.Escondida} icone={bandeja.Visivel}");
         _painel.Aba = "historico";
         bool noHistorico = await esperar(() => _servicos[0].Atual.Modelo?.SessoesSalvas >= 2, 5);
         check("painel: a importação lê o IndexedDB da extensão na página e a sessão importada entra no histórico",

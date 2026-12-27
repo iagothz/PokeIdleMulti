@@ -1,14 +1,48 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Dominio.Sessao;
+using PokeIdleDeck.Painel.Protocolo;
+using PokeIdleDeck.Painel.Registro;
 
 namespace PokeIdleDeck.Painel.Conta;
 
 public sealed partial class AplicacaoConta
 {
     private const string NomeFragmentoOvo = "Shiny Egg Fragment";
+    private const long ValidadeLimitesMs = 5 * 60_000;
+    private const long EsperaPedidoLimitesMs = 60_000;
+    private LimitesDoDia? _limites;
+    private long _limitesEm;
+    private long? _limitesPedidosEm;
     private (IReadOnlyList<Hunt> Hunts, Dictionary<string, double?> Valores) _cacheFormulaCaptura = ([], new());
+
+    private void ReceberLimites(JsonNode? dados)
+    {
+        if (Json.Texto(Json.Campo(dados, "t")) != LimitesDoDia.TipoMensagem)
+            return;
+        if (LimitesDoDia.Ler(dados, _agora(), _limites) is not { } limites)
+        {
+            _log.Warn("Limite de drops do dia fora do formato esperado");
+            return;
+        }
+        _limites = limites;
+        _limitesEm = _agora();
+    }
+
+    private LimitesDoDia? LimitesDeHoje()
+    {
+        var agora = _agora();
+        var validos = _limites is { } l && l.ZeraEm > agora ? l : null;
+        var pediuHaPouco = _limitesPedidosEm is long em && agora - em < EsperaPedidoLimitesMs;
+        if ((validos is null || agora - _limitesEm >= ValidadeLimitesMs) && !pediuHaPouco && _conectado())
+        {
+            _limitesPedidosEm = agora;
+            Automacao.Emissor.Enviar(Comando.WikiEconomia(), "economia");
+        }
+        return validos;
+    }
 
     public EconomiaHunt? Economia()
     {
@@ -35,7 +69,9 @@ public sealed partial class AplicacaoConta
             taxas?.AbatesH ?? simulado?.AbatesH ?? 0,
             taxas is not null ? RitmoProgresso.Sessao : simulado is not null ? RitmoProgresso.Simulado : RitmoProgresso.Nenhum,
             atual is null ? null : new SessaoEconomia(atual.Capturas, atual.Fugas, atual.Bolas.Values.Sum(), atual.MsAtivo),
-            idFragmento is long id ? jogador.Itens.GetValueOrDefault(id.ToString(CultureInfo.InvariantCulture)) : 0));
+            idFragmento is long id ? jogador.Itens.GetValueOrDefault(id.ToString(CultureInfo.InvariantCulture)) : 0,
+            LimitesDeHoje(),
+            _agora()));
         var (amostras, fator) = CalibracaoDeCaptura(atual);
         var chances = bolas
             .Where(b => (b.CatchRate ?? 0) > 0)

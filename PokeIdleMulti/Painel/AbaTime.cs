@@ -26,9 +26,15 @@ internal sealed class AbaTime : AbaRolavel
     private readonly Label _tituloElementos = Titulo("Time por elementos");
     private readonly FlowLayoutPanel _controlesElementos = Linha();
     private readonly TextBox _nivelMinimo = Campo(60);
+    private readonly FlowLayoutPanel _controlesPotencial = Linha();
+    private readonly UiSwitch _potencial = new("Considerar potencial") { Checked = true, Margin = new Padding(0, 4, 8, 2) };
+    private readonly Label _rotuloAlvo = new() { Text = "treinar até o nv", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 6, 4, 0) };
+    private readonly TextBox _nivelAlvo = Campo(60);
+    private readonly Label _treinar = Rotulo(Theme.Muted);
     private readonly Label _notaElementos = Rotulo(Theme.Muted);
     private readonly Label _tituloSugerido = Titulo("");
-    private readonly ListView _sugerido = Tabela(("Pokémon", 240, HorizontalAlignment.Left), ("Cobre", 140, HorizontalAlignment.Left));
+    private readonly ListView _sugerido = Tabela(("Pokémon", 100, HorizontalAlignment.Left), ("Nível", 76, HorizontalAlignment.Left), ("Força", 58, HorizontalAlignment.Left), ("Cobre", 96, HorizontalAlignment.Left));
+    private readonly Label _foraDaEquipe = Rotulo(Theme.Muted);
     private readonly Label _nenhumSugerido = Rotulo(Theme.Muted);
     private readonly Label _semCobertura = Rotulo(Theme.Warn);
     private readonly Label _todosCobertos = Rotulo(Theme.Destaque);
@@ -50,7 +56,7 @@ internal sealed class AbaTime : AbaRolavel
 
     public AbaTime()
     {
-        foreach (var c in new Control[] { _vazio, _titulo, _calibracao, _linhas, _semEspecies, _notaGolpes, _tituloSimular, _controlesSimular, _melhoresPara, _simulacao, _tituloElementos, _controlesElementos, _notaElementos, _tituloSugerido, _sugerido, _nenhumSugerido, _semCobertura, _todosCobertos, _tituloCobertura, _cobertura, _tituloCapturas, _notaCapturas, _capturas })
+        foreach (var c in new Control[] { _vazio, _titulo, _calibracao, _linhas, _semEspecies, _notaGolpes, _tituloSimular, _controlesSimular, _melhoresPara, _simulacao, _tituloElementos, _controlesElementos, _controlesPotencial, _notaElementos, _tituloSugerido, _sugerido, _foraDaEquipe, _treinar, _nenhumSugerido, _semCobertura, _todosCobertos, _tituloCobertura, _cobertura, _tituloCapturas, _notaCapturas, _capturas })
             Fluxo.Empilhado(c);
         _pokemon.AccessibleName = "Pokémon";
         _controlesSimular.Controls.Add(_pokemon);
@@ -60,11 +66,21 @@ internal sealed class AbaTime : AbaRolavel
         _nivelMinimo.PlaceholderText = "0";
         _controlesElementos.Controls.Add(new Label { Text = "Só pokémon a partir do nv", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 6, 4, 0) });
         _controlesElementos.Controls.Add(_nivelMinimo);
+        _nivelAlvo.AccessibleName = "Nível-alvo do potencial";
+        _controlesPotencial.Controls.Add(_potencial);
+        _controlesPotencial.Controls.Add(_rotuloAlvo);
+        _controlesPotencial.Controls.Add(_nivelAlvo);
         _notaGolpes.Text = VistaTime.NotaGolpes;
         _notaElementos.Text = VistaTime.NotaElementos;
         _pokemon.SelectedIndexChanged += (_, _) => AoMudarFiltro();
         _porXp.CheckedChanged += (_, _) => AoMudarFiltro();
         _nivelMinimo.TextChanged += (_, _) => AoMudarFiltro();
+        _nivelAlvo.TextChanged += (_, _) => AoMudarFiltro();
+        _potencial.CheckedChanged += (_, _) =>
+        {
+            _rotuloAlvo.Visible = _nivelAlvo.Visible = _potencial.Checked;
+            AoMudarFiltro();
+        };
         Mostrar(null, null);
     }
 
@@ -89,11 +105,21 @@ internal sealed class AbaTime : AbaRolavel
         Consultar(trocouConta);
     }
 
+    internal void RolarAteElementos() => AutoScrollPosition = new Point(0, Math.Max(0, Fluxo.Top - AutoScrollPosition.Y + _tituloElementos.Top - 8));
+
+    internal bool Potencial
+    {
+        get => _potencial.Checked;
+        set => _potencial.Checked = value;
+    }
+
     private static readonly ModeloConta Vazio = new(null, null, null, null, new ResumoFaixa(false, null, null, null, null), 0, 0, []);
 
     private string Criterio => _porGold.Checked ? "gold" : "xp";
 
     private double NivelMinimo => VistaTime.LerNivelMinimo(_nivelMinimo.Text);
+
+    private double? NivelAlvo => VistaTime.LerNivelAlvo(_nivelAlvo.Text);
 
     private string? PokemonEscolhido => _pokemon.SelectedIndex > 0 && _pokemon.SelectedIndex <= _opcoes.Count ? _opcoes[_pokemon.SelectedIndex - 1].Id : null;
 
@@ -136,18 +162,19 @@ internal sealed class AbaTime : AbaRolavel
         if (trocouConta)
         {
             _nivelMinimo.Text = "";
+            _nivelAlvo.Text = "";
             MostrarSimulacao(null, null);
             MostrarElementos(null);
         }
         var temDados = modelo?.Progresso is not null;
-        _tituloElementos.Visible = _controlesElementos.Visible = _notaElementos.Visible = temDados;
+        _tituloElementos.Visible = _controlesElementos.Visible = _controlesPotencial.Visible = _notaElementos.Visible = temDados;
     }
 
     private void Consultar(bool agora)
     {
         if (_pedidos.Alvo is null || !Visible)
             return;
-        var chave = $"{_modelo?.Nick}|{PokemonEscolhido}|{Criterio}|{NivelMinimo}";
+        var chave = $"{_modelo?.Nick}|{PokemonEscolhido}|{Criterio}|{NivelMinimo}|{_potencial.Checked}|{NivelAlvo}";
         var momento = Environment.TickCount64;
         if (!agora && chave == _chaveConsulta && momento - _ultimaConsulta < IntervaloConsultaMs)
             return;
@@ -156,11 +183,13 @@ internal sealed class AbaTime : AbaRolavel
         var pokemon = PokemonEscolhido;
         var criterio = Criterio;
         var minimo = NivelMinimo;
+        var potencial = _potencial.Checked;
+        var alvo = NivelAlvo;
         _ = _pedidos.Pedir(
             a => (
                 pokemon is null ? null : a.MelhoresHuntsPara(pokemon, criterio, 15),
                 criterio,
-                VistaTime.Elementos(a.TimeElementos(minimo), a.NomeEspecie)),
+                VistaTime.Elementos(a.TimeElementos(minimo, potencial, alvo), a.NomeEspecie)),
             r =>
             {
                 if (IsDisposed)
@@ -198,12 +227,18 @@ internal sealed class AbaTime : AbaRolavel
     private void MostrarElementos(VistaElementos? e)
     {
         Definir(_tituloSugerido, e?.TituloSugerido);
-        Preencher(_sugerido, (e?.Sugerido ?? []).Select(l => new[] { l.Pokemon, l.Cobre }));
+        Preencher(_sugerido, (e?.Sugerido ?? []).Select(l => new ListViewItem([l.Nome, l.Nivel, l.Forca, l.Cobre]) { ToolTipText = $"{l.Pokemon}\n{l.Cobre}" }).ToList());
+        if (e?.NivelAlvo is { } alvo && NivelAlvo is null && _nivelAlvo.PlaceholderText != alvo)
+            _nivelAlvo.PlaceholderText = alvo;
+        else if (e is null)
+            _nivelAlvo.PlaceholderText = "";
+        Definir(_foraDaEquipe, e?.ForaDaEquipe);
+        Definir(_treinar, e?.Treinar);
         Definir(_nenhumSugerido, e?.NenhumSugerido);
         Definir(_semCobertura, e?.SemCobertura);
         Definir(_todosCobertos, e?.TodosCobertos);
         _tituloCobertura.Visible = e is not null;
-        Preencher(_cobertura, (e?.Cobertura ?? []).Select(c => new ListViewItem([c.Tipo, c.Melhor, c.Opcoes]) { ForeColor = c.Descoberto ? Theme.Warn : Theme.Text }).ToList());
+        Preencher(_cobertura, (e?.Cobertura ?? []).Select(c => new ListViewItem([c.Tipo, c.Melhor, c.Opcoes]) { ForeColor = c.Descoberto ? Theme.Warn : Theme.Text, ToolTipText = c.Melhor }).ToList());
         _tituloCapturas.Visible = e?.Capturas.Count > 0;
         Definir(_notaCapturas, e?.NotaCapturas);
         Preencher(_capturas, (e?.Capturas ?? []).Select(c => new[] { c.Tipo, c.Capturas }));

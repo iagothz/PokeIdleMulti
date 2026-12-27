@@ -7,16 +7,23 @@ namespace PokeIdleDeck.Painel.Protocolo;
 public static partial class Comandos
 {
     private const long IdMaximo = 1_000_000_000;
+    private const long PrecoMaximo = 999_999_999_999_999;
 
     public static IReadOnlyList<string> Tipos { get; } = new[]
     {
-        "hunt.select", "auto.set", "shop.buy", "ball.throw", "team.active", "outland.tier",
+        "hunt.select", "team.active", "outland.tier",
         "topcatch.pedir", "ranking.pedir", "market.listar", "market.historicoGlobal",
         "passe.resgatar", "prey.roletar", "prey.escolher",
+        "market.anuncio", "market.historicoCompras", "market.comprar",
+        "shop.autoVendaDepot", "wiki.economia",
     };
 
     public static IReadOnlySet<string> DeLeitura { get; } =
-        new HashSet<string> { "topcatch.pedir", "ranking.pedir", "market.listar", "market.historicoGlobal" };
+        new HashSet<string>
+        {
+            "topcatch.pedir", "ranking.pedir", "market.listar", "market.historicoGlobal",
+            "market.anuncio", "market.historicoCompras", "wiki.economia",
+        };
 
     private static readonly string[] CamposFaixaMercado =
     {
@@ -47,18 +54,20 @@ public static partial class Comandos
         var valido = t switch
         {
             "hunt.select" => So(o, "slug") && Texto(o["slug"]) is string s && Slug().IsMatch(s),
-            "auto.set" => LerAutoSet(o),
-            "shop.buy" => So(o, "kind", "id", "qty") && Texto(o["kind"]) is "ball" or "item" && IdPositivo(o["id"]) && Inteiro(o["qty"], 1, 10_000),
-            "ball.throw" => So(o, "ballId", "slot") && IdPositivo(o["ballId"]) && Inteiro(o["slot"], 0, IdMaximo),
             "team.active" => So(o, "pokemonId") && (IdPositivo(o["pokemonId"]) || (Texto(o["pokemonId"]) is string p && IdTexto().IsMatch(p))),
             "outland.tier" => So(o, "tier") && Inteiro(o["tier"], 101, 200),
-            "topcatch.pedir" => So(o),
+            "topcatch.pedir" or "wiki.economia" => So(o),
             "ranking.pedir" => So(o, "aba") && Texto(o["aba"]) == "capturas",
             "market.listar" => LerMarketListar(o),
             "market.historicoGlobal" => LerHistoricoGlobal(o),
             "passe.resgatar" => So(o),
             "prey.roletar" => So(o, "cartela", "categoria", "dia", "n") && CartelaDoDia(o) && Texto(o["categoria"]) == "tudo" && Inteiro(o["n"], 0, 0),
             "prey.escolher" => So(o, "cartela", "dia", "pk") && CartelaDoDia(o) && IdPositivo(o["pk"]),
+            "market.anuncio" => So(o, "id") && IdPositivo(o["id"]),
+            "market.historicoCompras" => So(o, "pagina", "seq") && Inteiro(o["pagina"], 0, 500) && Inteiro(o["seq"], 0, IdMaximo),
+            "market.comprar" => So(o, "id", "qtd", "preco", "moeda", "sorteioUi") && IdPositivo(o["id"]) && Inteiro(o["qtd"], 1, 1)
+                && Inteiro(o["preco"], 1, PrecoMaximo) && Texto(o["moeda"]) == "gold" && Inteiro(o["sorteioUi"], 1, 1),
+            "shop.autoVendaDepot" => So(o, "ativo") && Booleano(o["ativo"]),
             _ => false,
         };
         return valido ? new Comando(t, o.DeepClone().AsObject()) : null;
@@ -68,19 +77,6 @@ public static partial class Comandos
 
     private static bool CartelaDoDia(JsonObject o) =>
         Inteiro(o["cartela"], 0, 1) && Texto(o["dia"]) is string dia && DiaTexto().IsMatch(dia);
-
-    private static bool LerAutoSet(JsonObject o)
-    {
-        if (!So(o, "autoBallAteCapturar", "autoBallSemParar", "autoBall", "ballIds", "autoRevive", "reviveIds", "autoPotion", "potionIds", "hpLimiar", "autoVoltarHunt", "pvpAutoFila"))
-            return false;
-        foreach (var c in new[] { "autoBallAteCapturar", "autoBallSemParar", "autoBall", "autoRevive", "autoPotion", "autoVoltarHunt", "pvpAutoFila" })
-            if (o.ContainsKey(c) && !Booleano(o[c]))
-                return false;
-        foreach (var c in new[] { "ballIds", "reviveIds", "potionIds" })
-            if (o.ContainsKey(c) && !ListaIds(o[c]))
-                return false;
-        return !o.ContainsKey("hpLimiar") || (Numero(o["hpLimiar"]) is double h && h >= 0 && h <= 1);
-    }
 
     private static bool LerMarketListar(JsonObject o)
     {
@@ -129,7 +125,4 @@ public static partial class Comandos
         Numero(no) is double d && Math.Floor(d) == d && d >= min && d <= max;
 
     private static bool IdPositivo(JsonNode? no) => Inteiro(no, 1, IdMaximo);
-
-    private static bool ListaIds(JsonNode? no) =>
-        no is JsonArray a && a.Count <= 64 && a.All(IdPositivo);
 }

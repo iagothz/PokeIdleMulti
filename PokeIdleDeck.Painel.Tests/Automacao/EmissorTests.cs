@@ -113,13 +113,9 @@ public class EmissorTests
     [Fact]
     public void Resumos_iguais_aos_da_extensao()
     {
-        Assert.Equal("3× ball 1", Emissor.Resumir(Comando.ShopBuy("ball", 1, 3)!));
-        Assert.Equal("bola 5 no caído 2", Emissor.Resumir(Comando.BallThrow(5, 2)!));
         Assert.Equal("Outland 50", Emissor.Resumir(Comando.OutlandTier(150)!));
         Assert.Equal("lista do Top Catch", Emissor.Resumir(Comando.TopCatchPedir()));
         Assert.Equal("ranking do Top Catch", Emissor.Resumir(Comando.RankingPedir()));
-        Assert.Equal("bola até capturar", Emissor.Resumir(Comando.AutoSet(autoBallAteCapturar: true)!));
-        Assert.Equal("automações", Emissor.Resumir(Comando.AutoSet(autoBall: true)!));
         Assert.Equal("7", Emissor.Resumir(Comando.TeamActive("7")!));
     }
 

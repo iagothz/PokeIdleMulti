@@ -14,12 +14,25 @@ public sealed partial class AplicacaoConta
     private const long SilencioPausaMercadoMs = 30_000;
     private PreferenciasMercado _preferenciasMercado = PreferenciasMercado.Padrao;
     private ServicoMercado? _mercado;
+    private CompraMercado? _compra;
 
     public event Action? MercadoMudou;
 
     private bool _falhaPrefsMercado;
 
-    public ModeloMercado? Mercado => _mercado?.Modelo is { } m && _falhaPrefsMercado ? m with { Aviso = AvisoPrefsMercado } : _mercado?.Modelo;
+    public ModeloMercado? Mercado => _mercado?.Modelo is { } m
+        ? m with { Aviso = _falhaPrefsMercado ? AvisoPrefsMercado : m.Aviso, Compra = _compra?.Status }
+        : null;
+
+    public bool ComprarAnuncio(string id, double preco, string? nickEsperado)
+    {
+        if (!DaContaExibida(nickEsperado, "Comprar") || _compra is null)
+            return false;
+        var erro = _estado.Jogador()?.NaTorre == true ? "Na Torre não dá para comprar." : !_conectado() ? "Sem conexão com o jogo." : _compra.Pedir(id, preco);
+        if (erro is not null)
+            _compra.Recusar(erro);
+        return erro is null;
+    }
 
     public const string AvisoPrefsMercado = "Não consegui gravar as preferências do Mercado; elas valem até fechar o Deck. O detalhe ficou no log.";
 
@@ -41,10 +54,17 @@ public sealed partial class AplicacaoConta
         return false;
     }
 
-    public void TiqueMercado() => _mercado?.Tique();
+    public void TiqueMercado()
+    {
+        _mercado?.Tique();
+        _compra?.Tique();
+    }
 
-    public void AoResultadoComandoMercado(string t, bool enviado, MotivoRecusa? motivo) =>
+    public void AoResultadoComandoMercado(string t, bool enviado, MotivoRecusa? motivo)
+    {
         _mercado?.AoResultadoComando(t, enviado, motivo);
+        _compra?.AoResultadoComando(t, enviado, motivo);
+    }
 
     public void SalvarPreferenciasMercado(PreferenciasMercado p)
     {
@@ -84,6 +104,7 @@ public sealed partial class AplicacaoConta
             return;
         _mercado.Receber(dados);
         _mercado.Tique();
+        _compra?.Receber(dados);
     }
 
     private void ReiniciarMercado()
@@ -94,6 +115,7 @@ public sealed partial class AplicacaoConta
             _mercado.Mudou -= AvisarMercado;
         }
         _mercado = null;
+        _compra = null;
         _falhaPrefsMercado = false;
         _preferenciasMercado = PreferenciasMercado.Padrao;
         if (_repositorio is null)
@@ -116,6 +138,16 @@ public sealed partial class AplicacaoConta
             log));
         _mercado.Mudou += AvisarMercado;
         _mercado.Carregar();
+        _compra = new CompraMercado(new DepsCompra(
+            (c, origem) => Automacao.Emissor.Enviar(c, origem) ? Automacao.Emissor.UltimaSituacao : null,
+            AgoraDoJogo,
+            () => _preferenciasMercado,
+            () => _estado.Jogador(),
+            () => _mercado?.Modelo.Oportunidades ?? [],
+            () => Automacao.PodeComprarSozinho(),
+            new LivroCompras(() => banco.LerMeta(LivroCompras.ChaveMeta), t => banco.GravarMeta(LivroCompras.ChaveMeta, t), log),
+            log,
+            () => _preferenciasAutomacao.Modo));
     }
 
     private void AvisarMercado() => MercadoMudou?.Invoke();

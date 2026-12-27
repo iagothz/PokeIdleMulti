@@ -18,7 +18,9 @@ public sealed record EntradaEconomia(
     double AbatesH,
     RitmoProgresso FonteRitmo,
     SessaoEconomia? Sessao,
-    long FragmentosOvo);
+    long FragmentosOvo,
+    LimitesDoDia? Limites = null,
+    long Agora = 0);
 
 public sealed record ChanceDaBola(long BolaId, string Nome, double Preco, ChanceCalibrada Chance);
 
@@ -26,7 +28,7 @@ public sealed record ShinyEconomia(double ArremessosPorShiny, double? MsAteShiny
 
 public sealed record PedraPorHora(string Nome, double PorHora);
 
-public sealed record OvoShiny(double ChancePorAbate, long Fragmentos, long Faltam, double? MsAte);
+public sealed record OvoShiny(double ChancePorAbate, long Fragmentos, long Faltam, double? MsAte, LimiteDrop? Limite = null);
 
 public sealed record EconomiaHunt(
     string HuntNome,
@@ -40,7 +42,9 @@ public sealed record EconomiaHunt(
     AnaliseAutocatch? Autocatch,
     IReadOnlyList<ChanceDaBola> ChancesNaHunt,
     FatorCaptura? FatorCaptura,
-    OvoShiny? OvoShiny);
+    OvoShiny? OvoShiny,
+    IReadOnlyList<LimiteDrop>? Limites = null,
+    long ZeraEmMs = 0);
 
 public static class ServicoEconomia
 {
@@ -61,20 +65,29 @@ public static class ServicoEconomia
         return new ShinyEconomia(arremessos, bolasPorHora > 0 ? arremessos / bolasPorHora * MsHora : null);
     }
 
-    private static OvoShiny? Ovo(Hunt hunt, double abatesH, long fragmentos)
+    private static OvoShiny? Ovo(Hunt hunt, double abatesH, long fragmentos, LimiteDrop? limite, long zeraEmMs)
     {
         var chance = EconomiaAnalise.ChanceFragmentoOvoShiny(hunt);
         if (!(chance > 0))
             return null;
         var faltam = EconomiaAnalise.FragmentosPorOvo - fragmentos % EconomiaAnalise.FragmentosPorOvo;
         var ovosPorHora = abatesH * chance;
-        return new OvoShiny(chance, fragmentos, faltam, ovosPorHora > 0 ? faltam / ovosPorHora * MsHora : null);
+        return new OvoShiny(chance, fragmentos, faltam, ovosPorHora > 0 ? ComLimite(faltam / ovosPorHora * MsHora, limite, zeraEmMs) : null, limite);
+    }
+
+    private static double ComLimite(double ms, LimiteDrop? limite, long zeraEmMs)
+    {
+        if (limite is null)
+            return ms;
+        var naParcela = ms / limite.ParcelaDoDia;
+        return limite.Esgotado ? Math.Max(naParcela, zeraEmMs + ms) : naParcela;
     }
 
     public static EconomiaHunt MontarEconomia(EntradaEconomia e)
     {
         var tentativas = e.Sessao is { } s ? s.Capturas + s.Fugas : 0;
         var bolasPorHora = e.Sessao is { MsAtivo: > 0 } ativa ? ativa.BolasUsadas / (ativa.MsAtivo / MsHora) : 0;
+        var zeraEmMs = e.Limites is { } l ? Math.Max(0, l.ZeraEm - e.Agora) : 0;
         return new EconomiaHunt(
             string.IsNullOrEmpty(e.Hunt.Nome) ? e.Hunt.Slug : e.Hunt.Nome,
             e.AbatesH,
@@ -90,7 +103,9 @@ public static class ServicoEconomia
             null,
             [],
             null,
-            Ovo(e.Hunt, e.AbatesH, e.FragmentosOvo));
+            Ovo(e.Hunt, e.AbatesH, e.FragmentosOvo, e.Limites?.Do(Drops.FragmentoOvoShinyId), zeraEmMs),
+            e.Limites?.Itens,
+            zeraEmMs);
     }
 
     public static double? ChanceMediaDaBola(IReadOnlyList<CapturaDaEspecie> capturas, long? bolaId)

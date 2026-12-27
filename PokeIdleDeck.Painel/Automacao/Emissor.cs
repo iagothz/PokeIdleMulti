@@ -127,18 +127,20 @@ public sealed class Emissor
         return c.T switch
         {
             "hunt.select" => S("slug"),
-            "shop.buy" => $"{S("qty")}× {S("kind")} {S("id")}",
-            "ball.throw" => $"bola {S("ballId")} no caído {S("slot")}",
             "team.active" => S("pokemonId"),
-            "auto.set" => B("autoBallAteCapturar") ? "bola até capturar" : "automações",
             "outland.tier" => "Outland " + (int.Parse(S("tier"), CultureInfo.InvariantCulture) - 100).ToString(CultureInfo.InvariantCulture),
             "topcatch.pedir" => "lista do Top Catch",
             "ranking.pedir" => "ranking do Top Catch",
+            "wiki.economia" => "limite de drops do dia",
             "market.listar" => $"mercado p.{(o["pagina"] is JsonValue p ? p.GetValue<int>() + 1 : 1)}",
             "market.historicoGlobal" => o["busca"] is JsonValue b2 ? $"preços de {b2}" : $"preços p.{(o["pagina"] is JsonValue p2 ? p2.GetValue<int>() + 1 : 1)}",
             "passe.resgatar" => "prêmio do dia",
             "prey.roletar" => $"roleta grátis da cartela {int.Parse(S("cartela"), CultureInfo.InvariantCulture) + 1}",
             "prey.escolher" => $"pokémon {S("pk")} na cartela {int.Parse(S("cartela"), CultureInfo.InvariantCulture) + 1}",
+            "market.anuncio" => $"conferir o anúncio {S("id")}",
+            "market.historicoCompras" => "conferir as compras",
+            "market.comprar" => $"anúncio {S("id")} por {S("preco")} Coins",
+            "shop.autoVendaDepot" => B("ativo") ? "ligar a Auto Venda" : "desligar a Auto Venda",
             _ => c.T,
         };
     }

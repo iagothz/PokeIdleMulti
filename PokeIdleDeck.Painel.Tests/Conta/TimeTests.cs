@@ -130,6 +130,57 @@ public sealed class TimeTests : IDisposable
     }
 
     [Fact]
+    public void Com_potencial_a_vista_mostra_a_projecao_e_o_xp_que_falta()
+    {
+        var pk = new PokeIdleDeck.Painel.Dominio.PokemonJogador(new("9", true), 460, 276, "Abomasnow", null, null, null, null, null, null, null, null, null, null, null, null, null, null, 4, null, null);
+        var pronto = pk with { Id = new("8", true), Nome = "Charizard", Level = 1572 };
+        var r = new ResultadoTimeElementos(
+            ["WATER"],
+            100,
+            [],
+            [
+                new CandidatoTime(pronto, LocalPokemon.Equipe, [], ["GRASS"], 100, 100),
+                new CandidatoTime(pk, LocalPokemon.Equipe, [], ["WATER"], 16, 3, 702, 5_400_000_000),
+            ],
+            [],
+            [],
+            new Dictionary<string, IReadOnlyList<CapturaSugerida>>(),
+            702);
+        var v = VistaTime.Elementos(r)!;
+        Assert.Equal("Charizard (nv 1.572 · força 100 · na equipe)", v.Sugerido[0].Pokemon);
+        Assert.Equal("Abomasnow (nv 276 → 702 · força 3 → 16 · na equipe)", v.Sugerido[1].Pokemon);
+        Assert.Equal($"Treinar até o nv 702: Abomasnow (faltam {Formatar.Curto(5_400_000_000)} XP)", v.Treinar);
+        Assert.Equal(("Abomasnow", "276 → 702", "3 → 16"), (v.Sugerido[1].Nome, v.Sugerido[1].Nivel, v.Sugerido[1].Forca));
+        Assert.Equal(("Charizard", "1.572", "100"), (v.Sugerido[0].Nome, v.Sugerido[0].Nivel, v.Sugerido[0].Forca));
+        Assert.Null(v.ForaDaEquipe);
+        var guardado = VistaTime.Elementos(r with { Sugerido = [r.Sugerido[1] with { Local = LocalPokemon.Guardado }] })!;
+        Assert.Equal("No depot/coleção: Abomasnow", guardado.ForaDaEquipe);
+        Assert.Equal("702", v.NivelAlvo);
+        Assert.Contains(v.Treinar, v.Textos());
+        Assert.Null(VistaTime.Elementos(r with { NivelAlvo = null, Sugerido = [r.Sugerido[0]] })!.Treinar);
+    }
+
+    [Fact]
+    public void A_conta_repassa_o_potencial_para_o_time_por_elementos()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), 0);
+        Assert.Null(app.TimeElementos(0)!.NivelAlvo);
+        Assert.Equal(6, app.TimeElementos(0, true, 6)!.NivelAlvo);
+        Assert.NotNull(app.TimeElementos(0, true)!.NivelAlvo);
+    }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("0", null)]
+    [InlineData("abc", null)]
+    [InlineData("702", 702d)]
+    public void Nivel_alvo_vazio_usa_o_padrao(string texto, double? esperado)
+    {
+        Assert.Equal(esperado, VistaTime.LerNivelAlvo(texto));
+    }
+
+    [Fact]
     public void Time_por_elementos_sem_welcome_e_nulo()
     {
         Assert.Null(Criar().TimeElementos(0));

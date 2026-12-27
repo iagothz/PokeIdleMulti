@@ -79,7 +79,7 @@ internal sealed class BulkRedeemDialog : Form
         "   { i: { channelID: a.channelId, cost: a.cost, prompt: a.prompt, rewardID: a.rewardId, title: a.title, transactionID: id } });" +
         "  const p = r?.data?.redeemCommunityPointsCustomReward;" +
         "  if (p && !p.error && !r.errors) return { redeemed: true };" +
-        "  return { error: fail(r, p) };";
+        "  return { error: fail(r, p), unsure: !p?.error?.code && !r?.failed };";
 
     // 1 resgate na Kick. O transaction_id é um ULID novo, como o site gera: o tempo em base 32 e mais 16 letras ao acaso.
     // Recusado, o erro é o status e a mensagem da Kick.
@@ -121,6 +121,10 @@ internal sealed class BulkRedeemDialog : Form
     /// </summary>
     private sealed record Context(int Account, LiveSite Site, string Channel, string Token, string? Device, string ChannelId,
         int? Points, bool Owner, string? Login, Reward?[] Rewards);
+
+    public Func<int, LiveSite, string, IDisposable?>? Hold { get; init; }
+
+    public Action<int, LiveSite, string>? Unanswered { get; init; }
 
     private WebView2? _host;
     private Task<CoreWebView2?>? _hostTask;
@@ -462,8 +466,16 @@ internal sealed class BulkRedeemDialog : Form
         string channel = Channel;
         var counts = Counts;
         UpdateView();
+        IDisposable? hold = null;
+        bool pending = false;
         try
         {
+            if (Hold is not null && (hold = Hold(account, site, channel)) is null)
+            {
+                Stop = "há outro resgate em andamento neste canal; tente de novo em 2 minutos";
+                Add($"Não comecei: {Stop}");
+                return;
+            }
             Add($"Conferindo o saldo em {channel} na {site}…");
             var (context, error) = await ReadAsync(account, site, channel);
             if (IsDisposed)
@@ -502,6 +514,7 @@ internal sealed class BulkRedeemDialog : Form
                 int k = queue[n];
                 var reward = context.Rewards[k]!;
                 var core = await HostAsync(account, site, channel);
+                pending = core is not null;
                 var result = core is null ? null : await EvalAsync(core, Script(site,
                     site == LiveSite.Kick ? KickRedeemBody : TwitchRedeemBody, new
                     {
@@ -519,6 +532,7 @@ internal sealed class BulkRedeemDialog : Form
                 string? code = result is not JsonElement r ? $"a página da {site} não respondeu"
                     : r.TryGetProperty("redeemed", out var ok) && ok.ValueKind == JsonValueKind.True ? null
                     : r.TryGetProperty("error", out var e) && e.GetString() is string why ? why : "sem resposta";
+                pending = pending && code is not null && Unsure(result, code);
                 string step = $"{n + 1}/{queue.Count} {Names[k]}";
                 if (code is null)
                 {
@@ -569,6 +583,9 @@ internal sealed class BulkRedeemDialog : Form
         }
         finally
         {
+            if (pending)
+                Unanswered?.Invoke(account, site, channel);
+            hold?.Dispose();
             _busy = false;
             if (_closeWhenDone && !IsDisposed)
                 BeginInvoke(Close);
@@ -576,6 +593,10 @@ internal sealed class BulkRedeemDialog : Form
                 UpdateView();
         }
     }
+
+    private static bool Unsure(JsonElement? result, string code) =>
+        result is not JsonElement r || (r.TryGetProperty("unsure", out var unsure) && unsure.ValueKind == JsonValueKind.True)
+        || code.StartsWith("sem resposta", StringComparison.Ordinal) || code.StartsWith("erro 5", StringComparison.Ordinal) || (code.Length >= 3 && code[0] == '5' && char.IsAsciiDigit(code[1]) && char.IsAsciiDigit(code[2]));
 
     /// <summary>O login da conta no site, o saldo, se é o dono do canal e os bônus do canal (ou o que deu errado).</summary>
     private async Task<(Context? Context, string? Error)> ReadAsync(int account, LiveSite site, string channel)

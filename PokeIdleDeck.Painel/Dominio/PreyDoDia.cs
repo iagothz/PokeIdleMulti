@@ -9,7 +9,7 @@ public sealed record CartelaPrey(IReadOnlyList<int> Lista, int? Pk, string? Bonu
     {
         ["dano"] = 10,
         ["defesa"] = 10,
-        ["captura"] = 2,
+        ["captura"] = 3,
         ["spawn"] = 1,
     };
 

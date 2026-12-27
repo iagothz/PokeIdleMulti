@@ -30,9 +30,6 @@ internal sealed class AccountPane : UserControl
     private string? _statusVigia;
     private readonly ToolStripDropDownButton _lives = new("lives") { Enabled = false };
     private readonly ToolStripButton _power = new(Theme.PowerGlyph) { Font = Theme.Symbols };
-    private readonly ToolStripButton _restock = new(Theme.CartGlyph) { Font = Theme.Symbols };
-    // As espadas da fila de PvP: os ícones do Windows não têm, a fonte de símbolos tem.
-    private readonly ToolStripButton _pvp = new("⚔") { Font = new Font("Segoe UI Symbol", 11f) };
     private readonly Label _offNote = new()
     {
         Dock = DockStyle.Fill,
@@ -78,17 +75,7 @@ internal sealed class AccountPane : UserControl
 
         // Itens à direita entram da direita para a esquerda.
         _power.Alignment = _focus.Alignment = _reload.Alignment = _mute.Alignment = _lives.Alignment =
-            _vote.Alignment = _restock.Alignment = _pvp.Alignment = ToolStripItemAlignment.Right;
-        _restock.Click += (_, _) => RestockRequested?.Invoke(this);
-        ShowRestock(null);
-        _pvp.Click += (_, _) => PvpRequested?.Invoke(this);
-        // Botão direito: a tela e a velocidade das partidas (o clique de botão direito num ToolStripButton não dispara o Click).
-        _pvp.MouseUp += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Right)
-                PvpMenuRequested?.Invoke(this);
-        };
-        ShowPvp(null);
+            _vote.Alignment = ToolStripItemAlignment.Right;
         _power.ToolTipText = "Desligar esta conta: o jogo, as extensões, as lives e o voto dela param (ela continua aqui no deck)";
         _power.Click += (_, _) => PowerRequested?.Invoke(this);
         _focus.ToolTipText = "Ampliar esta conta / voltar (duplo clique no cabeçalho faz o mesmo)";
@@ -103,9 +90,9 @@ internal sealed class AccountPane : UserControl
         _lives.DropDownItems.Add("…");
         _header.DoubleClick += (_, _) => FocusRequested?.Invoke(this);
         _header.SizeChanged += (_, _) => FitHeader();
-        _header.Items.AddRange(new ToolStripItem[] { _dot, _name, _info, _power, _focus, _reload, _mute, _lives, _restock, _pvp, _retomarSessao, _vote });
+        _header.Items.AddRange(new ToolStripItem[] { _dot, _name, _info, _power, _focus, _reload, _mute, _lives, _retomarSessao, _vote });
         _retomarSessao.Click += (_, _) => RetomarSessao();
-        foreach (var item in new ToolStripItem[] { _power, _focus, _reload, _mute, _lives, _restock, _pvp, _retomarSessao, _vote })
+        foreach (var item in new ToolStripItem[] { _power, _focus, _reload, _mute, _lives, _retomarSessao, _vote })
             Roomy(item);
 
         _offNote.Font = new Font(Font.FontFamily, 11f);
@@ -137,15 +124,6 @@ internal sealed class AccountPane : UserControl
     /// <summary>O botão ⏻: ligar ou desligar a conta.</summary>
     public event Action<AccountPane>? PowerRequested;
 
-    /// <summary>O carrinho do cabeçalho: abrir a recompra desta conta.</summary>
-    public event Action<AccountPane>? RestockRequested;
-
-    /// <summary>O ⚔ do cabeçalho: ligar ou desligar a fila de PvP da conta.</summary>
-    public event Action<AccountPane>? PvpRequested;
-
-    /// <summary>Botão direito no ⚔: o menu da tela e da velocidade das partidas.</summary>
-    public event Action<AccountPane>? PvpMenuRequested;
-
     /// <summary>O menu do botão lives abrindo: o deck põe nele as lives da Kick e da Twitch para fechar ou abrir de novo.</summary>
     public event Action<AccountPane, ToolStripItemCollection>? LivesMenuOpening;
 
@@ -176,10 +154,10 @@ internal sealed class AccountPane : UserControl
                 feito.TrySetException(erro);
             }
         }
-        if (IsDisposed || !IsHandleCreated)
+        if (WebView.IsDisposed || !WebView.IsHandleCreated)
             feito.TrySetException(new InvalidOperationException("A conta não está pronta"));
-        else if (InvokeRequired)
-            BeginInvoke(Postar);
+        else if (WebView.InvokeRequired)
+            WebView.BeginInvoke(Postar);
         else
             Postar();
         return feito.Task;
@@ -246,8 +224,6 @@ internal sealed class AccountPane : UserControl
                 // "Voltar ao jogo" da caixa.
                 if (Ultra)
                     _ = SetUltraAsync(true);
-                // A página nova (inclusive a que o próprio jogo recarrega numa versão nova) começa sem configuração.
-                _ = PushRestockAsync();
             }
             else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
             {
@@ -295,8 +271,6 @@ internal sealed class AccountPane : UserControl
         };
         await core.AddScriptToExecuteOnDocumentCreatedAsync(KeyScript);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Echo.CaptureScript);
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(Restock.Script);
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(Pvp.Script);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Bonus.Script);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(PainelScript.Script);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(FrameLimitScript);
@@ -793,74 +767,6 @@ internal sealed class AccountPane : UserControl
         }
     }
 
-    /// <summary>A recompra desta conta (a mesma instância do deck.json: a janela da recompra muda ela).</summary>
-    public RestockConfig RestockConfig { get; set; } = new();
-
-    /// <summary>Manda a configuração da recompra para a página (o script dela já está lá desde o carregamento).</summary>
-    public async Task PushRestockAsync()
-    {
-        if (Off || !OnGame)
-            return;
-        try
-        {
-            await WebView.ExecuteScriptAsync(Restock.ConfigureScript(RestockConfig));
-        }
-        catch
-        {
-            // A página está fechando: a próxima chega configurada no carregamento.
-        }
-    }
-
-    /// <summary>O estoque, o ouro e o registro da recompra; null se a página não é o jogo ou não respondeu.</summary>
-    public async Task<RestockStatus?> ReadRestockAsync()
-    {
-        if (Off || !OnGame)
-            return null;
-        RestockStatus? status;
-        try
-        {
-            status = Restock.Parse(await WebView.ExecuteScriptAsync(Restock.SummaryScript));
-        }
-        catch
-        {
-            return null;
-        }
-        // Página que perdeu a configuração (carregou sem o aviso de pronta): manda de novo.
-        if (status is { Configured: false })
-            await PushRestockAsync();
-        return status;
-    }
-
-    /// <summary>
-    /// O carrinho do cabeçalho: verde com a recompra ligada e o jogo conectado, amarelo ligada esperando o jogo
-    /// (ou em pausa), apagado desligada. A dica tem o estoque e a última linha do registro.
-    /// </summary>
-    public void ShowRestock(RestockStatus? status)
-    {
-        bool on = RestockConfig.On;
-        if (_fitted.Restock != on)
-            FitHeader();
-        bool working = on && status is { Connected: true, Paused: false };
-        _restock.ForeColor = !on ? Theme.Muted : working ? Theme.Ok : Theme.Warn;
-        RestockState = !on ? "desligada" : working ? "ligada" : "esperando";
-        var lines = new List<string>
-        {
-            !on ? "Recompra desligada: clique para configurar e ligar (pokebolas, revives e poções no Market do NPC)"
-            : status is null or { Connected: false } ? "Recompra ligada: esperando o jogo conectar"
-            : status.Paused ? "Recompra ligada, em pausa (veja o registro)"
-            : "Recompra ligada",
-        };
-        if (status is { Connected: true })
-        {
-            var ball = status.Balls?.FirstOrDefault(b => b.Id == RestockConfig.Balls.Id);
-            lines.Add($"Ouro {Restock.N(status.Gold)} · {ball?.Name ?? "pokebola"} {Restock.N(ball?.Have ?? 0)} · " +
-                      $"revives {Restock.N(status.ReviveHave)} · poções {Restock.N(status.PotionHave)}");
-        }
-        if (status?.Log is { Count: > 0 } log)
-            lines.Add(log[^1]);
-        _restock.ToolTipText = string.Join("\n", lines);
-    }
-
     /// <summary>
     /// Roda um script na página do jogo da conta e devolve o resultado (o JSON do ExecuteScript); null com a conta
     /// desligada, fora do jogo ou sem resposta.
@@ -878,127 +784,6 @@ internal sealed class AccountPane : UserControl
             return null;
         }
     }
-
-    /// <summary>A fila de PvP desta conta ligada (deck.json <c>Pvp</c>).</summary>
-    public bool PvpOn { get; set; }
-
-    /// <summary>Como as partidas da fila aparecem (deck.json <c>PvpScreen</c>: completa, mini ou off).</summary>
-    public string PvpScreen { get; set; } = PvpScreens.Off;
-
-    /// <summary>A velocidade das partidas mostradas (deck.json <c>PvpSpeed</c>; 0 = a do jogo).</summary>
-    public double PvpSpeed { get; set; }
-
-    /// <summary>"economia" ou "ultra" quando o jogo esconde as partidas de qualquer jeito (a última leitura da página).</summary>
-    public string? PvpNoScene { get; private set; }
-
-    /// <summary>Onde abrir o menu do botão direito no ⚔: logo abaixo dele, sem cobrir o cabeçalho (o menu cresce para a esquerda).</summary>
-    public Point PvpMenuPoint => _header.PointToScreen(new Point(_pvp.Bounds.Right, _header.Height + 2));
-
-    /// <summary>Liga ou desliga a fila de PvP na página, com a tela e a velocidade (o script dela já está lá desde o carregamento).</summary>
-    public async Task PushPvpAsync()
-    {
-        if (Off || !OnGame)
-            return;
-        try
-        {
-            await WebView.ExecuteScriptAsync(Pvp.SetScript(PvpOn, PvpScreen, PvpSpeed));
-        }
-        catch
-        {
-            // A página está fechando: a próxima recebe na primeira leitura.
-        }
-    }
-
-    /// <summary>A fila de PvP da página; página que recarregou (e voltou desligada) recebe o liga de novo.</summary>
-    public async Task<PvpStatus?> ReadPvpAsync()
-    {
-        if (Off || !OnGame)
-            return null;
-        PvpStatus? status;
-        string raw;
-        try
-        {
-            raw = await WebView.ExecuteScriptAsync(Pvp.StatusScript);
-            status = Pvp.Parse(raw);
-        }
-        catch
-        {
-            return null;
-        }
-        // O script não está na página (ela carregou sem ele): põe agora; ele acha o socket do jogo pelo do Rotom.
-        if (raw == "null" && PvpOn)
-        {
-            try
-            {
-                await WebView.ExecuteScriptAsync(Pvp.Script);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-        if (status is null || status.On != PvpOn || status.WantScreen != PvpScreens.Normalized(PvpScreen)
-            || status.WantSpeed != PvpScreens.NormalizedSpeed(PvpSpeed))
-            await PushPvpAsync();
-        return status;
-    }
-
-    /// <summary>
-    /// O ⚔ do cabeçalho: verde com a fila ligada e a conta na fila (ou numa partida), amarelo ligada esperando (o jogo, a
-    /// pausa entre partidas, uma recusa), apagado desligada. A dica tem há quanto tempo está na fila, as partidas desde
-    /// que ligou e a última linha do registro.
-    /// </summary>
-    public void ShowPvp(PvpStatus? status)
-    {
-        bool on = PvpOn;
-        if (_fitted.Pvp != on)
-            FitHeader();
-        bool connected = status is { Connected: true, On: true };
-        PvpWaiting = connected || !on ? null : Pvp.Waiting(status);
-        // VIP: a auto-fila do jogo ligada já é a fila funcionando (o jogo põe a conta na fila depois de cada partida).
-        bool working = on && connected && (status!.Na || status.Vip && status.Auto);
-        _pvp.ForeColor = !on ? Theme.Muted : working ? Theme.Ok : Theme.Warn;
-        PvpState = !on ? "desligada" : working ? "na fila" : "esperando";
-        var lines = new List<string>
-        {
-            !on ? "Fila de PvP desligada: clique para ligar (a conta entra na fila do PvP ranqueado e volta depois de cada partida)"
-            : !connected ? "Fila de PvP ligada: " + PvpWaiting
-            : status!.Vip && status.Auto ? "Auto-fila do jogo ligada (VIP): o jogo põe a conta na fila depois de cada partida" +
-                                           (status.Na ? $"; na fila há {Pvp.Duration(status.NaSegundos)}" : "")
-            : status.Na ? $"Na fila de PvP há {Pvp.Duration(status.NaSegundos)}" + (status.Tamanho > 1 ? $" ({status.Tamanho} na fila)" : "")
-            : status.EsperaSegundos > 0 ? $"Fila de PvP ligada: entra de novo em {Pvp.Duration(status.EsperaSegundos)}"
-            : "Fila de PvP ligada: entrando na fila",
-        };
-        if (connected && status!.Vip && !status.Auto)
-            lines.Add("Conta VIP: ligando a auto-fila do jogo");
-        string screen = PvpScreens.Normalized(PvpScreen);
-        if (status is not null)
-            PvpNoScene = status.NoScene;
-        lines.Add(screen == PvpScreens.Off
-            ? "Partidas escondidas: não abrem na tela, o jogo só avisa o resultado"
-            : $"Partidas {PvpScreens.Label(screen)}s ({(screen == PvpScreens.Mini ? "a janelinha do canto" : "o replay na tela")})," +
-              $" velocidade {PvpScreens.SpeedLabel(PvpSpeed)}" +
-              (PvpScreens.NormalizedSpeed(PvpSpeed) > 0 && on && status is { SpeedReady: false, SpeedError: string why } ? $" (não aplicada: {why})" : ""));
-        if (screen != PvpScreens.Off && PvpScreens.NoSceneNote(PvpNoScene) is string noScene)
-            lines.Add("⚠ " + noScene);
-        if (status is { EcoByDeck: true })
-            lines.Add("Battery Saver desligado pelo deck para mostrar as partidas (religa ao voltar para Escondida ou desligar a fila)");
-        lines.Add("Botão direito: mostrar, minimizar ou esconder as partidas e a velocidade");
-        if (status is { Connected: false, Seen: > 0 })
-            lines.Add($"(o script viu {status.Seen} mensagens do jogo{(status.Welcomed ? ", com o welcome" : "")})");
-        if (connected && status!.Wins + status.Losses > 0)
-            lines.Add($"{status.Wins + status.Losses} partidas desde que ligou: {status.Wins} vitórias, {status.Losses} derrotas" +
-                      (status.Points is double points ? $" · {points:0} pontos" : ""));
-        if (status?.Log is { Count: > 0 } log)
-            lines.Add(log[^1]);
-        _pvp.ToolTipText = string.Join("\n", lines);
-    }
-
-    /// <summary>Por que a fila ligada não está conectada (null conectada ou desligada), para o autoteste.</summary>
-    public string? PvpWaiting { get; private set; }
-
-    /// <summary>"desligada", "na fila" ou "esperando" (a cor do ⚔), para o autoteste.</summary>
-    public string PvpState { get; private set; } = "desligada";
 
     /// <summary>O que o bonus.js da página leu (o JSON de <see cref="Bonus.SummaryScript"/>); null sem o jogo.</summary>
     public async Task<string?> ReadBonusAsync()
@@ -1023,9 +808,6 @@ internal sealed class AccountPane : UserControl
         if (!_loginScreen)
             _info.ToolTipText = tip;
     }
-
-    /// <summary>"desligada", "ligada" ou "esperando" (a cor do carrinho), para o autoteste.</summary>
-    public string RestockState { get; private set; } = "desligada";
 
     /// <summary>
     /// Confere se a conta está parada na tela de login. Ali o jogo mantém o captcha do Cloudflare, que
@@ -1158,7 +940,7 @@ internal sealed class AccountPane : UserControl
                         "Clique no botão de ligar, no canto direito do cabeçalho, para ligar.";
         _offNote.Visible = off;
         WebView.Visible = !off;
-        _reload.Visible = _mute.Visible = _lives.Visible = _restock.Visible = _pvp.Visible = !off;
+        _reload.Visible = _mute.Visible = _lives.Visible = !off;
         foreach (var item in _extensionItems)
             item.Visible = !off;
         _power.ToolTipText = off
@@ -1307,23 +1089,14 @@ internal sealed class AccountPane : UserControl
         buttons.ForEach(b => Roomy(b));
         SetShortVote(false);
         _info.Available = true;
-        _fitted = (RestockConfig.On, PvpOn);
-        _restock.Available = _pvp.Available = !Off;
         if (Over())
             SetShortVote(true);
         if (Over())
             _info.Available = false;
         if (Over())
             buttons.ForEach(b => Roomy(b, tight: true));
-        if (Over() && !PvpOn)
-            _pvp.Available = false;
-        if (Over() && !RestockConfig.On)
-            _restock.Available = false;
         _header.PerformLayout();
     }
-
-    // Com que recompra e fila (ligadas ou não) o cabeçalho foi acertado: ligar uma delas pode trazer o botão de volta.
-    private (bool Restock, bool Pvp) _fitted;
 
     private void SetShortVote(bool shortVote)
     {

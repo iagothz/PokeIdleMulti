@@ -17,7 +17,10 @@ public enum CriterioComparavel
     Iv,
 }
 
-public sealed record EstimativaPreco(double Valor, FontePreco Fonte, int Amostras, IReadOnlyList<CriterioComparavel> SemCriterios);
+public sealed record EstimativaPreco(double Valor, FontePreco Fonte, int Amostras, IReadOnlyList<CriterioComparavel> SemCriterios)
+{
+    public double? Teto { get; init; }
+}
 
 public sealed record OpcoesPreco(int AmostrasMinimas, int DiasVendas, long Agora);
 
@@ -55,9 +58,20 @@ public static class PrecoJusto
         var doGrupo = SemRevendas(vendas.Where(v => v.Em >= desde && MesmoGrupo(alvo, v)));
         var outrosAtivos = ativos.Where(a => a.Id != alvo.Id && MesmoGrupo(alvo, a)).ToList();
         var minimo = Math.Max(1, o.AmostrasMinimas);
-        return Degrau(alvo, doGrupo, v => v.Preco, true, FontePreco.VendasEstrito, minimo)
+        var estimativa = Degrau(alvo, doGrupo, v => v.Preco, true, FontePreco.VendasEstrito, minimo)
             ?? Degrau(alvo, doGrupo, v => v.Preco, false, FontePreco.VendasGrupo, minimo)
             ?? Degrau(alvo, outrosAtivos, a => a.Preco, true, FontePreco.Anuncios, minimo);
+        return estimativa is null ? null : Limitar(estimativa, MenorAnuncio(alvo, outrosAtivos));
+    }
+
+    private static EstimativaPreco Limitar(EstimativaPreco e, double? teto) =>
+        teto is double t && t < e.Valor ? e with { Valor = t, Teto = t } : e;
+
+    private static double? MenorAnuncio(FichaMercado alvo, IReadOnlyList<AnuncioMercado> ativos)
+    {
+        var semCriterios = CriteriosAusentes(alvo, ativos);
+        var concorrentes = ativos.Where(a => a.Moeda == Moeda.Ouro && a.Qtd == 1 && Comparavel(alvo, a, semCriterios, false)).ToList();
+        return concorrentes.Count == 0 ? null : concorrentes.Min(a => a.Preco);
     }
 
     private static double? Valor(CriterioComparavel c, FichaMercado f) => c switch

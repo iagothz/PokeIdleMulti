@@ -64,16 +64,12 @@ public class GuardiaoTests
     }
 
     [Fact]
-    public void Torre_segura_menos_os_caidos_e_o_passe()
+    public void Torre_segura_menos_o_passe()
     {
         _naTorre = true;
-        _p = _p with { BolaSemParar = true };
         var g = Novo();
         Assert.Equal(RazaoBloqueio.NaTorre, g.Avaliar(Hunt, OrigensAutomacao.Viagem).Razao);
         Assert.Equal("na Torre", g.Avaliar(Hunt, OrigensAutomacao.Viagem).Motivo);
-        Assert.True(g.Avaliar(Comando.BallThrow(1, 2)!, OrigensAutomacao.Caidos).Liberado);
-        _p = _p with { AutoBallDex = true };
-        Assert.True(g.Avaliar(Comando.AutoSet(autoBallAteCapturar: true)!, OrigensAutomacao.AutoBallDex).Liberado);
         _p = _p with { Passe = true, Prey = true };
         Assert.True(g.Avaliar(Comando.PasseResgatar(), OrigensAutomacao.Passe).Liberado);
         Assert.Equal(RazaoBloqueio.NaTorre, g.Avaliar(Comando.PreyRoletarGratis(0, "2026-12-11")!, OrigensAutomacao.Prey).Razao);
@@ -82,7 +78,7 @@ public class GuardiaoTests
     [Fact]
     public void Origem_desconhecida_e_segurada_como_acao_desligada()
     {
-        var d = Novo().Avaliar(Comando.ShopBuy("ball", 1, 3)!, "mercado");
+        var d = Novo().Avaliar(Hunt, "mercado");
         Assert.Equal(RazaoBloqueio.AcaoDesligada, d.Razao);
         Assert.Equal("ação desligada", d.Motivo);
     }
@@ -114,11 +110,9 @@ public class GuardiaoTests
     [InlineData("rotacao")]
     [InlineData("farm")]
     [InlineData("top-catch")]
-    [InlineData("caidos")]
-    [InlineData("auto-ball-dex")]
-    [InlineData("reposicao")]
     [InlineData("melhor-ativo")]
-    [InlineData("cura")]
+    [InlineData("passe")]
+    [InlineData("prey")]
     public void Cada_acao_depende_do_proprio_interruptor(string origem)
     {
         var desligado = PreferenciasAutomacao.Padrao with { Viagem = false };
@@ -128,14 +122,23 @@ public class GuardiaoTests
             Rotacao = desligado.Rotacao with { Ligada = true },
             Farm = desligado.Farm with { Ligado = true },
             TopCatch = desligado.TopCatch with { Ligado = true },
-            AutoBallDex = true,
-            Reposicao = desligado.Reposicao with { Ligada = true },
             MelhorAtivo = true,
-            Cura = desligado.Cura with { Ligada = true },
+            Passe = true,
+            Prey = true,
         };
         Assert.False(OrigensAutomacao.AcaoLigada(desligado, origem));
         Assert.True(OrigensAutomacao.AcaoLigada(ligado, origem));
     }
+
+    [Theory]
+    [InlineData("caidos")]
+    [InlineData("auto-ball-dex")]
+    [InlineData("reposicao")]
+    [InlineData("cura")]
+    [InlineData("torre")]
+    [InlineData("torre-volta")]
+    public void Origem_retirada_nunca_e_liberada(string origem) =>
+        Assert.Equal(RazaoBloqueio.AcaoDesligada, Novo().Avaliar(Hunt, origem).Razao);
 
     [Fact]
     public void Recua_na_quinta_falha_seguida_e_zera()

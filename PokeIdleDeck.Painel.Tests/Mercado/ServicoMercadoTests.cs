@@ -180,12 +180,12 @@ public sealed class ServicoMercadoTests : IDisposable
         m.Servico.Mudou += () => avisos++;
         Assert.True(m.Servico.Varrer());
         Assert.Single(m.Enviados);
-        m.Servico.Receber(Vitrine(0, LinhaAnuncio(1, 40e6), LinhaAnuncio(2, 98e6)));
+        m.Servico.Receber(Vitrine(0, LinhaAnuncio(1, 40e6), LinhaAnuncio(2, 120e6)));
         m.Avancar(VarreduraMercado.IntervaloMinMs);
         var ultimo = m.Enviados[^1].Corpo();
         Assert.Equal("market.historicoGlobal", ultimo["t"]!.GetValue<string>());
         Assert.Equal("Scizor", ultimo["busca"]!.GetValue<string>());
-        var vendas = new[] { 1, 2, 3 }.Select(i => LinhaVenda(100 + i, 100e6, m.Agora - i * 1000));
+        var vendas = new[] { 1, 2, 3, 4, 5 }.Select(i => LinhaVenda(100 + i, 100e6, m.Agora - i * 1000));
         m.Servico.Receber(Historico(UltimoSeq(m.Enviados), vendas));
         m.Avancar(0);
         var modelo = m.Servico.Modelo;
@@ -196,7 +196,7 @@ public sealed class ServicoMercadoTests : IDisposable
         Assert.Equal(44_900_000, modelo.Oportunidades[0].Margem);
         Assert.Equal(100e6, modelo.Oportunidades[0].Preco.Valor);
         Assert.Equal(FontePreco.VendasEstrito, modelo.Oportunidades[0].Preco.Fonte);
-        Assert.Equal(3, modelo.Oportunidades[0].Preco.Amostras);
+        Assert.Equal(5, modelo.Oportunidades[0].Preco.Amostras);
         Assert.Null(modelo.Aviso);
         Assert.True(avisos > 0);
     }
@@ -221,7 +221,7 @@ public sealed class ServicoMercadoTests : IDisposable
     public void Avisa_quando_a_tabela_de_precos_nao_traz_refino_ou_iv()
     {
         var m = Montar();
-        var vendas = new[] { 1, 2, 3 }.Select(i => LinhaVenda(i, 100e6, m.Agora - Dia, Ficha(f =>
+        var vendas = new[] { 1, 2, 3, 4, 5 }.Select(i => LinhaVenda(i, 100e6, m.Agora - Dia, Ficha(f =>
         {
             f.Remove("refinoTotal");
             f.Remove("ivTotal");
@@ -324,7 +324,7 @@ public sealed class ServicoMercadoTests : IDisposable
     public void Anuncio_visto_antes_do_inicio_da_ultima_varredura_e_nao_revisto_nao_e_oportunidade()
     {
         var m = Montar();
-        m.Servico.Receber(Historico(1, new[] { 1, 2, 3 }.Select(i => LinhaVenda(200 + i, 100e6, m.Agora - i * 1000))));
+        m.Servico.Receber(Historico(1, new[] { 1, 2, 3, 4, 5 }.Select(i => LinhaVenda(200 + i, 100e6, m.Agora - i * 1000))));
         m.Servico.Receber(Vitrine(9, LinhaAnuncio(5, 40e6)));
         m.Assentar();
         Assert.Equal(["5"], m.Servico.Modelo.Oportunidades.Select(o => o.Anuncio.Id));
@@ -334,7 +334,7 @@ public sealed class ServicoMercadoTests : IDisposable
         m.Avancar(VarreduraMercado.IntervaloMinMs);
         m.Servico.Parar();
         m.Avancar(0);
-        var novas = new[] { 1, 2, 3 }.Select(i => LinhaVenda(300 + i, 100e6, m.Agora - i * 1000));
+        var novas = new[] { 1, 2, 3, 4, 5 }.Select(i => LinhaVenda(300 + i, 100e6, m.Agora - i * 1000));
         m.Servico.Receber(Historico(UltimoSeq(m.Enviados) + 100, novas));
         m.Assentar();
         Assert.Equal(["6"], m.Servico.Modelo.Oportunidades.Select(o => o.Anuncio.Id));
@@ -354,7 +354,7 @@ public sealed class ServicoMercadoTests : IDisposable
     public void Mudar_as_preferencias_recalcula_as_oportunidades()
     {
         var m = Montar();
-        m.Servico.Receber(Historico(1, new[] { 1, 2, 3 }.Select(i => LinhaVenda(i, 100e6, m.Agora - Dia))));
+        m.Servico.Receber(Historico(1, new[] { 1, 2, 3, 4, 5 }.Select(i => LinhaVenda(i, 100e6, m.Agora - Dia))));
         m.Servico.Receber(Vitrine(0, LinhaAnuncio(1, 60e6)));
         m.Assentar();
         Assert.Single(m.Servico.Modelo.Oportunidades);

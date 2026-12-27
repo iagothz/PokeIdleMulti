@@ -24,7 +24,7 @@ public class TimeElementosTests
             {"creatures":[
               {"pokeId":4,"name":"Charmander","type1":"FIRE"},
               {"pokeId":7,"name":"Squirtle","type1":"WATER"},
-              {"pokeId":1,"name":"Bulbasaur","type1":"GRASS"},
+              {"pokeId":1,"name":"Bulbasaur","type1":"GRASS","baseHp":45,"baseAtk":49,"baseDef":49,"baseSpAtk":65,"baseSpDef":65,"baseSpeed":45},
               {"pokeId":25,"name":"Pikachu","type1":"ELECTRIC"},
               {"pokeId":74,"name":"Geodude","type1":"ROCK"}
             ]}
@@ -88,6 +88,89 @@ public class TimeElementosTests
         var r = Montar([Pk(1, 74, 500, ""","tmElemental":"WATER" """), Pk(2, 1, 20)], 100);
         Assert.Equal("1", r.Cobertura.Single(c => c.Tipo == "FIRE").Melhor!.Pokemon.Id.Texto);
         Assert.Null(r.Cobertura.Single(c => c.Tipo == "WATER").Melhor);
+    }
+
+    private static ResultadoTimeElementos MontarPotencial(IReadOnlyList<PokemonJogador> pokemons, double? alvo = null, double nivelMinimo = 0, double? treinador = 400) =>
+        TimeElementos.Montar(new EntradaTimeElementos(pokemons, "1", Catalogo, TabelaTeste, HuntsTeste, treinador, nivelMinimo, true, alvo));
+
+    private static PokemonJogador ComStats(int id, int especie, double nivel, double spAtk, string extra = "") =>
+        Pk(id, especie, nivel, $$""","stats":{"hp":100,"atk":10,"def":100,"spAtk":{{spAtk}},"spDef":100,"speed":100}{{extra}}""");
+
+    [Fact]
+    public void Com_potencial_o_melhor_pouco_treinado_passa_o_mais_forte_de_hoje()
+    {
+        var treinado = ComStats(1, 1, 300, 300);
+        var promissor = ComStats(2, 1, 100, 150);
+        Assert.Equal("1", Montar([treinado, promissor]).Sugerido[0].Pokemon.Id.Texto);
+        var r = MontarPotencial([treinado, promissor], 300);
+        Assert.Equal("2", r.Sugerido[0].Pokemon.Id.Texto);
+        Assert.Equal("2", r.Cobertura.Single(c => c.Tipo == "WATER").Melhor!.Pokemon.Id.Texto);
+        Assert.Equal((2 * 300 / 5d + 2) * 450, r.Sugerido[0].Forca, 6);
+        Assert.Equal((2 * 100 / 5d + 2) * 150, r.Sugerido[0].ForcaAtual, 6);
+        Assert.Equal(300, r.Sugerido[0].NivelProjetado);
+    }
+
+    [Fact]
+    public void Quem_ja_passou_do_alvo_fica_no_nivel_atual()
+    {
+        var c = MontarPotencial([ComStats(1, 1, 300, 300)], 200).Sugerido.Single();
+        Assert.Null(c.NivelProjetado);
+        Assert.Equal(0, c.XpFaltando);
+        Assert.Equal(c.ForcaAtual, c.Forca);
+    }
+
+    [Fact]
+    public void Sem_potencial_nada_e_projetado()
+    {
+        var r = Montar([ComStats(1, 1, 100, 100)]);
+        Assert.Null(r.NivelAlvo);
+        Assert.Null(r.Sugerido.Single().NivelProjetado);
+        Assert.Equal(r.Sugerido.Single().ForcaAtual, r.Sugerido.Single().Forca);
+    }
+
+    [Fact]
+    public void O_xp_que_falta_desconta_o_que_ja_foi_ganho_no_nivel()
+    {
+        var xp = Progressao.XpTotalDoNivel(100) + 500;
+        var c = MontarPotencial([ComStats(1, 1, 100, 100, $$""","xp":{{xp}}""")], 200).Sugerido.Single();
+        Assert.Equal(Progressao.XpTotalDoNivel(200) - xp, c.XpFaltando);
+        var semXp = MontarPotencial([ComStats(1, 1, 100, 100)], 200).Sugerido.Single();
+        Assert.Equal(Progressao.XpTotalDoNivel(200) - Progressao.XpTotalDoNivel(100), semXp.XpFaltando);
+    }
+
+    [Fact]
+    public void O_alvo_padrao_e_o_segundo_nivel_mais_alto_da_equipe()
+    {
+        var time = new[] { Pk(1, 4, 350), Pk(2, 7, 120, ""","slot":1"""), Pk(3, 1, 90, ""","slot":2"""), Pk(4, 1, 300) };
+        Assert.Equal(120, MontarPotencial(time).NivelAlvo);
+        Assert.Equal(350, MontarPotencial([time[0], time[3]]).NivelAlvo);
+        Assert.Null(MontarPotencial([time[3]]).NivelAlvo);
+    }
+
+    [Theory]
+    [InlineData(9999d, 400d, 405d)]
+    [InlineData(250d, 400d, 250d)]
+    [InlineData(9999d, null, 9999d)]
+    public void O_alvo_respeita_o_limite_do_treinador_mais_5(double alvo, double? treinador, double esperado)
+    {
+        Assert.Equal(esperado, MontarPotencial([Pk(1, 4, 100)], alvo, 0, treinador).NivelAlvo);
+    }
+
+    [Fact]
+    public void O_nivel_minimo_continua_olhando_o_nivel_atual()
+    {
+        Assert.Empty(MontarPotencial([Pk(1, 4, 50)], 300, 100).Sugerido);
+    }
+
+    [Fact]
+    public void Sem_stats_do_servidor_projeta_pelas_bases_da_especie()
+    {
+        var c = new CatalogoEspecies();
+        c.AdicionarJson(JsonNode.Parse("""{"creatures":[{"pokeId":1,"name":"Bulbasaur","type1":"GRASS","baseHp":45,"baseAtk":49,"baseDef":49,"baseSpAtk":65,"baseSpDef":65,"baseSpeed":45}]}"""));
+        var pk = Pk(1, 1, 100);
+        var no200 = Pk(1, 1, 200);
+        Assert.Equal(TimeElementos.ForcaOfensiva(no200, c), TimeElementos.ForcaOfensiva(pk, c, 200), 6);
+        Assert.True(TimeElementos.ForcaOfensiva(pk, c, 200) > TimeElementos.ForcaOfensiva(pk, c));
     }
 
     [Fact]

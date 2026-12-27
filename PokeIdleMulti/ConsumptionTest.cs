@@ -82,7 +82,7 @@ internal sealed class ConsumptionTest : Form
         // As lives que estão no ar agora: as oficiais primeiro; se faltar, as maiores da Twitch.
         var official = new DeckConfig();
         var twitchLive = await TwitchLive.LiveAsync(official.TwitchChannels);
-        var twitch = official.TwitchChannels.Where(c => twitchLive.GetValueOrDefault(c) == true).ToList();
+        var twitch = official.TwitchChannels.Where(c => twitchLive.GetValueOrDefault(c)?.NoAr == true).ToList();
         if (twitch.Count < 4)
             twitch.AddRange((await TopTwitchAsync()).Where(c => !twitch.Contains(c)));
         twitch = twitch.Take(4).ToList();

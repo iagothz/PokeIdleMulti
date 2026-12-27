@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using PokeIdleDeck.Painel.Dominio;
 
 namespace PokeIdleMulti;
 
@@ -19,7 +20,9 @@ internal static class KickLive
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     /// <summary>true = no ar, false = offline, null = não deu para saber agora.</summary>
-    public static async Task<bool?> IsLiveAsync(string channel)
+    public static async Task<bool?> IsLiveAsync(string channel) => (await DetailAsync(channel)).NoAr;
+
+    public static async Task<DetalheCanal> DetailAsync(string channel)
     {
         try
         {
@@ -28,31 +31,17 @@ internal static class KickLive
             request.Headers.Accept.ParseAdd("application/json");
             using var response = await Http.SendAsync(request);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return false;
-            return response.IsSuccessStatusCode ? ParseLive(await response.Content.ReadAsStringAsync()) : null;
+                return new DetalheCanal(false, null, null, null);
+            return response.IsSuccessStatusCode ? LeituraLives.Kick(await response.Content.ReadAsStringAsync()) : DetalheCanal.Desconhecido;
         }
-        catch
+        catch (Exception erro) when (erro is HttpRequestException or TaskCanceledException or IOException)
         {
-            return null;
+            return DetalheCanal.Desconhecido;
         }
     }
 
     /// <summary>A resposta da API: "livestream" é null com o canal offline.</summary>
-    public static bool? ParseLive(string json)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("livestream", out var live))
-                return null;
-            return live.ValueKind == JsonValueKind.Object
-                && !(live.TryGetProperty("is_live", out var isLive) && isLive.ValueKind == JsonValueKind.False);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    public static bool? ParseLive(string json) => LeituraLives.Kick(json).NoAr;
 
     /// <summary>
     /// As lives para abrir: as primeiras da lista que estão no ar, até <paramref name="slots"/> (a primeira da

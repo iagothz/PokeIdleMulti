@@ -27,7 +27,7 @@ public sealed record SecaoShinies(IReadOnlyList<LinhaShiny> Linhas, string? Vazi
 public sealed record VistaTopCatch(IReadOnlyList<string> Placar, SecaoCaca Automacao, SecaoOndePegar OndePegar, SecaoShinies Shinies)
 {
     public const string TextoSemLogin = "O Top Catch aparece depois do login no jogo.";
-    public const string TextoExplicacao = "Vai para a hunt liberada de menor nível com espécie que falta na semana, fica até capturar e segue para a próxima. Enquanto houver espécie a pegar, a rotação de hunts e o farm de item ficam pausados. Se a bola automática estiver desligada, liga o “Lançar sem Parar”.";
+    public const string TextoExplicacao = "Vai para a hunt liberada de menor nível com espécie que falta na semana, fica até capturar e segue para a próxima. Enquanto houver espécie a pegar, a rotação de hunts e o farm de item ficam pausados. A bola é por sua conta: ligue a Pokébola na janela Automações do jogo.";
     public const string TextoNotaShinies = "Por sessão gravada: “Bolas” conta os arremessos em shiny, como o contador “shiny vistos” do jogo.";
     public const int LimiteMaximoMin = 240;
     private const int MaxLinhasAlvos = 40;

@@ -152,7 +152,7 @@ public static class LeituraMercado
         return (validos, invalidos);
     }
 
-    private static AnuncioMercado? LerAnuncio(JsonNode? no, long agora, string? nick)
+    public static AnuncioMercado? LerAnuncio(JsonNode? no, long agora, string? nick)
     {
         if (no is not JsonObject a || !Pokemon(a) || Id(a["id"]) is not string id)
             return null;
@@ -188,7 +188,7 @@ public static class LeituraMercado
 
     private static bool Pokemon(JsonObject o) => Json.Texto(o["tipo"]) == "pokemon" && Json.Texto(o["moeda"]) == MoedaOuro;
 
-    private static (FichaMercado? Ficha, string? Id) LerFicha(JsonNode? no)
+    internal static (FichaMercado? Ficha, string? Id) LerFicha(JsonNode? no)
     {
         if (no is not JsonObject f)
             return (null, null);

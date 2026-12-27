@@ -239,9 +239,9 @@ public sealed class ServicoContaTests : IAsyncDisposable
     [Fact]
     public async Task Resposta_sem_conexao_da_pagina_volta_como_SemConexao()
     {
-        var envio = _servico.EnviarAsync(Comando.ShopBuy("item", 204, 10)!);
+        var envio = _servico.EnviarAsync(Comando.HuntSelect("geodude")!);
         var id = await IdDoUltimoPostado();
-        _servico.ReceberDaPagina(Resultado(id, "shop.buy", false, "sem-conexao"));
+        _servico.ReceberDaPagina(Resultado(id, "hunt.select", false, "sem-conexao"));
         Assert.Equal(MotivoRecusa.SemConexao, (await envio).Motivo);
     }
 

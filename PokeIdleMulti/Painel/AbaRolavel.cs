@@ -111,5 +111,5 @@ internal abstract class AbaRolavel : UserControl
         Preencher(lv, linhas.Select(l => new ListViewItem(l)).ToList());
 
     private static string Chave(ListViewItem i) =>
-        string.Join("\t", i.SubItems.Cast<ListViewItem.ListViewSubItem>().Select(s => s.Text)) + "\t" + i.ForeColor.ToArgb();
+        string.Join("\t", i.SubItems.Cast<ListViewItem.ListViewSubItem>().Select(s => s.Text)) + "\t" + i.ForeColor.ToArgb() + "\t" + (i.Tag as PokeIdleDeck.Painel.Apresentacao.LinhaOportunidadeVista)?.Confirmacao + (i.Tag as PokeIdleDeck.Painel.Apresentacao.LinhaOportunidadeVista)?.Id;
 }

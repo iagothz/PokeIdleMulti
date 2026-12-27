@@ -209,6 +209,10 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
     public void AlterarPreferenciasMercado(Func<PreferenciasMercado, PreferenciasMercado> mudar, string? nickEsperado) =>
         NoLaco(() => _aplicacao.AlterarPreferenciasMercado(mudar, nickEsperado));
 
+    public void ComprarAnuncio(string id, double preco, string? nickEsperado) => NoLaco(() => _aplicacao.ComprarAnuncio(id, preco, nickEsperado));
+
+    public void DefinirAutoVenda(bool ativo, string? nickEsperado) => NoLaco(() => _aplicacao.DefinirAutoVenda(ativo, nickEsperado));
+
     public void Viajar(string slug) => NoLaco(() => _aplicacao.Automacao.Viajar(slug));
 
     public void CancelarViagem() => NoLaco(() => _aplicacao.Automacao.CancelarViagem());

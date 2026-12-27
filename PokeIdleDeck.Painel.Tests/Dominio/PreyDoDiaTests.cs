@@ -26,7 +26,7 @@ public class PreyDoDiaTests
         var c = p.Cartelas[0]!;
         Assert.Equal(new[] { 1, 4, 252 }, c.Lista);
         Assert.Equal((4, "captura", 2, 0), (c.Pk!.Value, c.Bonus!, c.Estrelas!.Value, c.RoletadasDeLista));
-        Assert.Equal(4, c.Valor);
+        Assert.Equal(6, c.Valor);
         Assert.Null(p.Cartelas[1]);
     }
 

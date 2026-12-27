@@ -81,9 +81,9 @@ public sealed record ModeloConta(
 
     public Automacao.PreferenciasAutomacao? PreferenciasAutomacao { get; init; }
 
-    public IReadOnlyList<Automacao.ItemCompravel>? ItensCompraveis { get; init; }
-
     public string? Nick { get; init; }
+
+    public Dominio.TetoPokemon? Teto { get; init; }
 
     public ModeloProgresso? Progresso { get; init; }
 

@@ -12,14 +12,11 @@ de data do repositório (`vAAAA.MM.DD`).
 - Automação com envio real e segurança:
   - modos **Manual**, **Recomendar** e **Automático** na aba Automação. Só o Automático envia ao jogo, e só as
     ações marcadas; a primeira vez pede confirmação. O seu clique em Viajar vale em qualquer modo;
-  - **guardião** central: segura a ação sem conexão com o jogo, na Torre (os caídos, a captura da
-    pokédex e o Passe seguem), com a ação desmarcada ou durante a pausa, e mostra "segurado: motivo" em Últimas ações;
+  - **guardião** central: segura a ação sem conexão com o jogo, na Torre (só o Passe segue), com a ação desmarcada ou durante a pausa, e mostra "segurado: motivo" em Últimas ações;
   - **⏸ Pausar tudo** e **F8** param todas as contas por 30 min; "Retomar" na aba volta antes;
   - depois de uma reconexão, a automação só volta com o login novo do jogo, para nunca agir com os dados da
     conta anterior;
   - depois de 5 recusas seguidas (comando inválido, sem resposta ou erro), a conta volta para Recomendar e avisa;
-  - **Cura:** liga a poção automática do próprio jogo com a poção mais barata do estoque, o limite de HP e o
-    revive; sem poção e sem conseguir comprar em 60 s, volta para Recomendar;
   - a faixa de resumo mostra "Automação: Ligada / Sugere / Pausada".
 - **Passe e Prey automáticos** (aba Automação, desligados de fábrica, só enviam no Automático):
   - coleta o prêmio do dia do Passe, e o VIP se a conta tiver, para a sequência não zerar;
@@ -27,6 +24,29 @@ de data do repositório (`vAAAA.MM.DD`).
     uma das 10 melhores do ranking; lista roletada pelo jogador fica como está;
   - nunca gasta Coins nem diamantes: o validador só aceita a roleta grátis, e os dias seguem o relógio do jogo;
   - a aba mostra o dia da trilha e, por cartela, o pokémon, o bônus e as estrelas.
+- **Compra no Mercado** (aba Mercado):
+  - botão **Comprar** em cada oportunidade, com confirmação de nome, preço e margem;
+  - **compra automática**, desligada de fábrica e só no Automático: margem mínima (30%), preço máximo por compra,
+    gasto máximo por dia e reserva de Coins; limite vazio impede a compra;
+  - só pokémon por Coins, um de cada vez: confere o anúncio antes, espera o sorteio e nunca repete sozinho o mesmo
+    anúncio. Sem resposta do jogo, o valor conta como gasto até a conferência do histórico de compras;
+  - o registro fica no banco da conta e resiste a fechar o Deck; se não puder ser lido ou gravado, nada é comprado.
+- **Aba Lives** no painel, para a conta selecionada (o menu Lives continua igual):
+  - tempo de cada bônus no jogo e vínculo por site; canais com foto, espectadores, saldo, preço do pacote, pontos na
+    última hora e avisos de live sem render, canal sem bônus do PokeIdle e bônus pausado;
+  - bônus da Twitch e da Kick, guarda e vagas mudam na hora, só na conta mostrada;
+  - **Resgatar agora** em cada canal, com confirmação de custo e saldo que sobra. Relê o saldo antes, cancela se o
+    preço ou a conta mudar e nunca repete um resgate sem resposta;
+  - fotos só dos servidores de imagem da Twitch e da Kick, até 256 KB, guardadas por 7 dias.
+- **Potencial de nível** no "Time por elementos" (aba Time, ligado de fábrica): compara os pokémon pela força que terão
+  no nível-alvo, e não só pela de hoje. O alvo vazio usa o segundo nível mais alto da equipe, até treinador + 5. O time
+  sugerido mostra nível e força de antes e depois em colunas próprias e o XP que falta para cada um.
+- **Auto Venda do jogo** (aba Automação): liga e desliga a chave do próprio jogo, com confirmação das regras ao ligar.
+- **Limite de pokémon** (v1.563.6 do jogo): o painel avisa em qualquer aba quando o Depot ou a Coleção passa de 95% e
+  quando enche, contando anunciados e lances; a aba Automação mostra as duas contagens. Com a Coleção cheia, a compra
+  do Mercado (automática e pelo botão) espera abrir vaga. Também vira aviso do Windows, se eles estiverem ligados.
+- **Bandeja e avisos do Windows** (aba Opções, desligados de fábrica): minimizar para o ícone ao lado do relógio e
+  avisos de conta caída, automação que recuou, oportunidade nova, compra feita e Prey sem opção.
 - **Reconectar sozinho** (aba Opções, ligado por padrão): se o jogo cair, recarrega a conta após 90 s e tenta de
   novo em 1, 2, 5 e 10 min. Aberta em outro aparelho, retoma uma vez depois de 5 min; na segunda vez espera o
   botão "Retomar sessão" no cabeçalho. Aviso do jogo e tela de login não recarregam.
@@ -65,10 +85,8 @@ de data do repositório (`vAAAA.MM.DD`).
 - Painel nativo, fase 3b (Top Catch e automação, em modo simulação):
   - aba **Top Catch**, com o placar da semana, o próximo marco e o prêmio, a posição no ranking, a caça de
     espécies novas, "onde pegar" e os shinies vistos e nunca capturados;
-  - aba **Automação**, com viagem, captura nos caídos (também no modo economia), troca do ativo, rotação de hunts,
-    reposição na loja, tier da Outland e as últimas ações;
-  - motor de automação completo, portado da extensão com os testes dela: viagem, auto-ball da pokédex, captura
-    nos caídos, reposição, melhor ativo, rotação, farm de item e caça do Top Catch, com preferências por nick no
+  - aba **Automação**, com viagem, troca do ativo, rotação de hunts, tier da Outland e as últimas ações;
+  - motor de automação completo, portado da extensão com os testes dela: viagem, melhor ativo, rotação, farm de item e caça do Top Catch, com preferências por nick no
     banco da conta;
   - **modo simulação**: as ações são decididas e registradas como "simulado", mas nada é enviado ao jogo; só os
     pedidos de leitura (Top Catch e ranking) vão de verdade;
@@ -117,8 +135,22 @@ de data do repositório (`vAAAA.MM.DD`).
   - depois de importar, a extensão PokeIdle Helper é desligada naquela conta; ela pode ser religada em Extensões;
   - 2 verificações novas no autoteste.
 
+### Removido
+
+- Tudo o que a janela Automações do jogo passou a fazer (v1.588.9, que proíbe automação de fora para isso):
+  - reposição de itens, a da aba Automação e a recompra do cabeçalho;
+  - cura e revive, arremesso de bolas, captura da pokédex e o "lançar sem parar" do Top Catch;
+  - subida da Torre Eterna, fila de PvP e o botão do Rotom Sniper.
+- Os comandos dessas ações saíram do validador e da ponte com a página: configuração antiga não liga nada de volta.
+  Troca de hunt, Passe, Prey, Pokémon ativo, Mercado em Coins e resgates das lives continuam.
+
 ### Alterado
 
+- Economia: o limite diário de drops do servidor (v1.588.9 do jogo) aparece com o que já caiu, o que acabou e a hora de
+  zerar, lido da Wiki do jogo. O tempo até o próximo ovo shiny passa a contar só a parte do dia em que o fragmento cai.
+- Rodapé e diagnóstico: o responsável por esta versão é iagothz; o .zip sai como `PokeIdleDeck-iagothz-diagnostico-….zip`.
+- Mercado: o valor justo passa a ter como teto o anúncio comparável mais barato em ouro (mesma espécie, faixa de nível, nota até 1 ponto e refino), porque ninguém paga mais caro com uma cópia parecida à venda; a Fonte mostra "menor anúncio" quando isso acontece. O padrão de amostras mínimas sobe de 3 para 5.
+- Mercado: as colunas Justo e Fonte aparecem na tabela de oportunidades quando o painel tem largura para elas; no painel estreito continuam no tooltip da linha.
 - Painel: o reinício da página não se perde mais com a fila de mensagens cheia, e as mensagens da página antiga
   que ainda estavam na fila são descartadas.
 - Painel: as tabelas só reatribuem largura e colunas quando elas mudam, o que tira a cintilação ao atualizar.
@@ -132,11 +164,16 @@ de data do repositório (`vAAAA.MM.DD`).
 
 ### Corrigido
 
-- Caídos: "A mais barata que você tiver" e a troca quando a bola acaba não usam mais bolas sem preço em gold,
-  como a Beast Ball (comprada com diamantes).
+- Automação: abrindo o Deck em Foco, a conta que ainda não tinha aparecido na tela recusava todos os comandos
+  ("A conta não está pronta") e voltava sozinha para Recomendar.
+- Prey: o bônus de captura mostrado na aba Automação segue a v1.571.7 do jogo, com 3% por estrela (até +15%).
+- Resgate dos pontos das lives: um resgate sem resposta, do automático, da guarda ou do lote, segura o canal por 2 min
+  para não gastar duas vezes; trocar o bônus ou desligar a guarda no meio interrompe os resgates seguintes; e o
+  resgate em lote não roda mais junto com outro no mesmo canal.
+- O registro dos resgates não grava mais a resposta inteira do site (com os ids da conta) quando a guarda falha.
 
-- Automação no modo simulação: a viagem tenta uma vez e encerra como "simulada", e o Auto Ball Dex e a caça do
-  Top Catch não repetem a mesma decisão simulada a cada tique.
+- Automação no modo simulação: a viagem tenta uma vez e encerra como "simulada", e a caça do
+  Top Catch não repete a mesma decisão simulada a cada tique.
 - Automação: preferências com chave repetida valem pela última, os ids de comando continuam crescendo depois de
   reiniciar a automação, e a confirmação de um comando aparece na aba sem esperar o próximo tique.
 - Painel mais leve: Top Catch, Shinies, itens compráveis, curva da hunt e anúncios ativos do Mercado não são mais

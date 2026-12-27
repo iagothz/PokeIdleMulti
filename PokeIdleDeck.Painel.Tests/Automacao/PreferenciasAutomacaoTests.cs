@@ -20,29 +20,14 @@ public class PreferenciasAutomacaoTests
         Assert.Equal(esperado, Ler(json).Modo);
 
     [Fact]
-    public void Modo_cura_e_confirmacao_fazem_ida_e_volta_e_gravam_ligada()
+    public void Modo_e_confirmacao_fazem_ida_e_volta_e_gravam_ligada()
     {
-        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Cura = new PreferenciasCura(true, 40, false), AutomaticoConfirmado = true };
+        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, AutomaticoConfirmado = true };
         var json = p.ParaJson();
         Assert.True(json["ligada"]!.GetValue<bool>());
         Assert.Equal("automatico", json["modo"]!.GetValue<string>());
         Assert.Equal(json.ToJsonString(), PreferenciasAutomacao.Ler(json).ParaJson().ToJsonString());
-        Assert.Equal(new PreferenciasCura(true, 40, false), PreferenciasAutomacao.Ler(json).Cura);
         Assert.True(PreferenciasAutomacao.Ler(json).AutomaticoConfirmado);
-    }
-
-    [Theory]
-    [InlineData(2, 5)]
-    [InlineData(99, 95)]
-    public void Limiar_da_cura_fica_entre_5_e_95(int lido, int esperado) =>
-        Assert.Equal(esperado, Ler($"{{\"cura\":{{\"hpLimiarPct\":{lido}}}}}").Cura.HpLimiarPct);
-
-    [Fact]
-    public void Cura_vem_desligada_com_limiar_50_e_revive()
-    {
-        Assert.Equal(new PreferenciasCura(false, 50, true), PreferenciasAutomacao.Padrao.Cura);
-        Assert.Equal(ModoAutomacao.Manual, PreferenciasAutomacao.Padrao.Modo);
-        Assert.False(PreferenciasAutomacao.Padrao.Ligada);
     }
 
     [Fact]
@@ -53,27 +38,17 @@ public class PreferenciasAutomacaoTests
     }
 
     [Fact]
-    public void Arremessar_sem_parar_vem_desligado_e_aceita_true()
-    {
-        Assert.False(PreferenciasAutomacao.Padrao.BolaSemParar);
-        Assert.True(Ler("""{"bolaSemParar":true}""").BolaSemParar);
-        Assert.False(Ler("""{"bolaSemParar":"x"}""").BolaSemParar);
-    }
-
-    [Fact]
-    public void Vem_desligadas_por_padrao_e_descartam_regras_invalidas()
+    public void Vem_desligadas_por_padrao_e_descartam_valores_invalidos()
     {
         Assert.Equal(Texto(PreferenciasAutomacao.Padrao), Texto(PreferenciasAutomacao.Ler(null)));
+        Assert.Equal(ModoAutomacao.Manual, PreferenciasAutomacao.Padrao.Modo);
+        Assert.False(PreferenciasAutomacao.Padrao.Ligada);
         var p = Ler("""
-            {"ligada":true,"reposicao":{"ligada":true,"reservaGold":-5,
-              "regras":[{"kind":"ball","id":3,"minimo":200,"alvo":1000},{"kind":"ball","id":4,"minimo":500,"alvo":100},"x"]},
+            {"ligada":true,
              "rotacao":{"ligada":true,"criterio":"outro"}}
             """);
         Assert.True(p.Ligada);
         Assert.True(p.Viagem);
-        Assert.Equal(0, p.Reposicao.ReservaGold);
-        Assert.Equal(new[] { new RegraReposicao(KindCompra.Ball, 3, 200, 1000) }, p.Reposicao.Regras);
-        Assert.Equal(PreferenciasAutomacao.RegraPadrao(KindCompra.Ball, 3), p.Reposicao.Regras[0]);
         Assert.Equal(CriterioRotacao.Lucro, p.Rotacao.Criterio);
         Assert.Equal(15, p.Rotacao.ReavaliarMin);
         Assert.Equal(5, p.Rotacao.MargemPct);
@@ -108,13 +83,11 @@ public class PreferenciasAutomacaoTests
     public void Ida_e_volta_preserva_tudo()
     {
         var p = new PreferenciasAutomacao(
-            ModoAutomacao.Automatico, false, true, true, 4, true,
-            new PreferenciasReposicao(true, 5000, new[] { new RegraReposicao(KindCompra.Ball, 1, 10, 20), new RegraReposicao(KindCompra.Item, 7, 0, 3) }),
+            ModoAutomacao.Automatico, false, true,
             new PreferenciasRotacao(true, CriterioRotacao.Nivel, 30, 7.5),
             150,
             new PreferenciasFarm(true, "nome:Pedra", "Pedra"),
             new PreferenciasTopCatch(true, 45),
-            new PreferenciasCura(true, 30, false),
             true);
         Assert.Equal(Texto(p), Texto(PreferenciasAutomacao.Ler(p.ParaJson())));
         Assert.Equal("maximo", PreferenciasAutomacao.Padrao.ParaJson()["outlandTier"]!.GetValue<string>());
@@ -136,13 +109,6 @@ public class PreferenciasAutomacaoTests
         Assert.True(p.Ligada);
         Assert.False(p.Viagem);
         Assert.Equal(CriterioRotacao.Nivel, p.Rotacao.Criterio);
-    }
-
-    [Fact]
-    public void Id_maior_que_o_inteiro_seguro_descarta_a_regra()
-    {
-        var p = Ler("""{"reposicao":{"regras":[{"kind":"ball","id":1e300,"minimo":1,"alvo":2},{"kind":"item","id":9007199254740991,"minimo":1,"alvo":2}]}}""");
-        Assert.Equal(new[] { new RegraReposicao(KindCompra.Item, 9007199254740991, 1, 2) }, p.Reposicao.Regras);
     }
 
     [Fact]

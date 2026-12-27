@@ -104,6 +104,7 @@ internal sealed class BonusGuard
     public sealed class Slot
     {
         public bool Busy;
+        public int Round;
         public DateTime HoldUntil;
 
         /// <summary>O último resgate da guarda, ainda sem o jogo mostrar o tempo a mais, e quanto faltava antes dele.</summary>
@@ -128,6 +129,17 @@ internal sealed class BonusGuard
 
     /// <summary>Recomeça do zero (ao salvar Lives → Config…).</summary>
     public void Restart() => _slots.Clear();
+
+    public void Restart(int account, LiveSite site)
+    {
+        if (!_slots.TryGetValue((account, site), out var slot))
+            return;
+        slot.Reads.Clear();
+        slot.Round++;
+        slot.RedeemedAt = null;
+        slot.HoldUntil = DateTime.Now.AddMinutes(1);
+        slot.NoneNoted = false;
+    }
 
     /// <summary>
     /// Os canais onde a guarda pode resgatar: os da lista do deck e os oficiais do jogo, sem os abertos agora na conta

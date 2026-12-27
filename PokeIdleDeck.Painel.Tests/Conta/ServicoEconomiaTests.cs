@@ -62,4 +62,19 @@ public class ServicoEconomiaTests
         Assert.Null(e.OvoShiny);
         Assert.All(e.PedrasH, p => Assert.Equal(0, p.PorHora));
     }
+
+    private static EconomiaHunt ComLimite(long hoje, long restaMs) => ServicoEconomia.MontarEconomia(new EntradaEconomia(
+        HuntGeodude, [HuntGeodude], Especies, BolasTeste, new Dictionary<string, long>(), ParametrosCaptura.Padrao, null,
+        600_000, RitmoProgresso.Sessao, null, 0,
+        new LimitesDoDia([new LimiteDrop(Drops.FragmentoOvoShinyId, hoje, 1000, 0.25)], restaMs), 0));
+
+    [Fact]
+    public void Tempo_ate_o_ovo_conta_so_a_parte_do_dia_em_que_o_fragmento_cai()
+    {
+        var chance = EconomiaAnalise.ChanceFragmentoOvoShiny(HuntGeodude);
+        var semLimite = 10 / (600_000 * chance) * 3_600_000;
+        Perto(semLimite / 0.25, ComLimite(900, 3_600_000).OvoShiny!.MsAte!.Value, 3);
+        Perto(semLimite + 20 * 3_600_000, ComLimite(1000, 20 * 3_600_000).OvoShiny!.MsAte!.Value, 3);
+        Assert.Equal(20 * 3_600_000, ComLimite(1000, 20 * 3_600_000).ZeraEmMs);
+    }
 }

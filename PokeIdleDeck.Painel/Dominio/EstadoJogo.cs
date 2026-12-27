@@ -31,7 +31,9 @@ public sealed record Jogador(
     bool Vip,
     IReadOnlyList<CasaJogo> Casas,
     Raridade? Bicicleta,
-    int? OutlandTier);
+    int? OutlandTier,
+    string? Compromisso = null,
+    TetoPokemon? Teto = null);
 
 public sealed record LojaBonus(double? VipAte, IReadOnlyDictionary<string, double> Boosts);
 
@@ -140,10 +142,25 @@ public sealed class EstadoJogo(ILogPainel log)
                 Notificar(ResultadoAplicacao.Estado);
                 return ResultadoAplicacao.Estado;
             case "batalha":
-                return msg!["ev"] is JsonArray ? ResultadoAplicacao.Batalha : ResultadoAplicacao.Ignorada;
+                if (msg!["ev"] is not JsonArray eventos)
+                    return ResultadoAplicacao.Ignorada;
+                AplicarAutoVenda(eventos);
+                return ResultadoAplicacao.Batalha;
             default:
                 return ResultadoAplicacao.Ignorada;
         }
+    }
+
+    private void AplicarAutoVenda(JsonArray eventos)
+    {
+        var evento = eventos.OfType<JsonObject>().LastOrDefault(e => Json.Texto(e["k"]) == "autoVendaDepot");
+        if (evento is null || _bruto["automation"] is not JsonObject atual)
+            return;
+        var automation = atual.DeepClone().AsObject();
+        automation["autoVendaDepot"] = Json.Booleano(evento["ativo"]) == true;
+        _bruto = _mesclador.Mesclar(new JsonObject { ["automation"] = automation }) ?? _bruto;
+        _jogadorCache = null;
+        Notificar(ResultadoAplicacao.Estado);
     }
 
     private void AplicarWelcome(JsonObject w)
@@ -232,8 +249,21 @@ public sealed class EstadoJogo(ILogPainel log)
             vip,
             CasasBikes.LerCasas(b["casa"]),
             CasasBikes.LerBicicleta(b["bicicleta"]),
-            outland is double o ? (int)o : null);
+            outland is double o ? (int)o : null,
+            LerCompromisso(b),
+            TetoPokemon.Ler(b));
         return _jogadorCache;
+    }
+
+    private static string? LerCompromisso(JsonObject b)
+    {
+        if (Esquemas.Verdadeiro(Json.Campo(b["safari"], "dentro")))
+            return "você está no Safari";
+        if (Esquemas.Verdadeiro(Json.Campo(b["boss"], "arena")))
+            return "luta de boss em andamento";
+        if (Esquemas.Verdadeiro(b["mistico"]))
+            return "luta mística em andamento";
+        return Esquemas.Verdadeiro(Json.Campo(b["casa"], "dentro")) ? "você está em casa" : null;
     }
 
     public BonusJogador Bonus(long agoraMs)

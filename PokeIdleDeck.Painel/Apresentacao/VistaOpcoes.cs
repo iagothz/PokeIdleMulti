@@ -19,6 +19,13 @@ public sealed record VistaOpcoes(
     public const string TituloReconexao = "Reconexão";
     public const string TextoReconectar = "Reconectar sozinho (todas as contas)";
     public const string DicaReconectar = "Se o jogo cair, recarrega a conta após 90 s e tenta de novo em 1, 2, 5 e 10 min. Se a conta for aberta em outro aparelho, retoma uma vez depois de 5 min.";
+    public const string TituloJanela = "Janela e avisos (todas as contas)";
+    public const string TextoMinimizarBandeja = "Minimizar para a bandeja";
+    public const string DicaMinimizarBandeja = "Ao minimizar, o Deck sai da barra de tarefas e fica no ícone ao lado do relógio; dois cliques nele abrem de novo. As contas continuam rodando. O X continua fechando o Deck.";
+    public const string TextoAvisosWindows = "Avisos do Windows";
+    public const string DicaAvisosWindows = "Avisa quando uma conta cai e não volta em 5 min, a automação recua para Recomendar, aparece oportunidade no Mercado, uma compra é feita, o Prey fica sem opção ou o Depot ou a Coleção está enchendo. No máximo um aviso de cada tipo por conta a cada 10 min.";
+    public const string TextoAbrirDeck = "Abrir o Deck";
+    public const string TextoFecharDeck = "Fechar o Deck";
     public const string TextoBackupAutomatico = "Backup automático";
     public const string TextoFazerBackup = "Fazer backup";
     public const string TextoImportarBackup = "Importar…";

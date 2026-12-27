@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Protocolo;
@@ -10,10 +9,8 @@ public sealed record DependenciasAutomacao(
     Func<PreferenciasAutomacao> Preferencias,
     Func<Jogador?> Jogador,
     Postar Postar,
-    Func<KindCompra, long, double?> Preco,
     Func<string, string?> MelhorDaHunt,
     Func<IReadOnlyList<CandidataRotacao>> CandidatasRotacao,
-    Func<string, int?> EspeciePorNome,
     Func<string, DestinoFarm?>? DestinoFarm,
     Func<string?>? SemanaTopCatch,
     Func<IReadOnlySet<string>, IReadOnlyList<AlvoTopCatch>?>? AlvosTopCatch,
@@ -23,14 +20,11 @@ public sealed record DependenciasAutomacao(
     Func<bool>? Conectado = null,
     Func<long?>? PausaAte = null,
     Action<ModoAutomacao, string>? MudarModo = null,
-    Func<long, InfoItem?>? InfoItem = null,
     Func<EstadoPasse?>? Passe = null,
     Func<PreyDoDia?>? Prey = null,
     Func<Hunt?>? HuntAtual = null,
     Func<IReadOnlyList<Hunt>>? MelhoresHunts = null,
     Func<int, string?>? NomeEspecie = null);
-
-public sealed record InfoItem(string? Categoria, double? Preco);
 
 public sealed record ModeloAutomacao(
     bool Ligada,
@@ -46,20 +40,17 @@ public sealed record ModeloAutomacao(
     string? Aviso = null,
     EstadoPasse? Passe = null,
     StatusPrey? Prey = null,
-    double? NivelTreinador = null);
+    double? NivelTreinador = null,
+    bool? AutoVenda = null);
 
 public sealed class ServicoAutomacao
 {
     private readonly DependenciasAutomacao _d;
     private readonly Viagem _viagem;
-    private readonly AutoBallDex _autoBall;
-    private readonly CapturaCaidos _caidos;
-    private readonly Reposicao _reposicao;
     private readonly MelhorAtivo _melhorAtivo;
     private readonly Rotacao _rotacao;
     private readonly FarmItem _farm;
     private readonly CacaTopCatch _caca;
-    private readonly Cura _cura;
     private readonly ColetaPasse _passe;
     private readonly PreyAutomatico _prey;
     private bool _avisouTorre;
@@ -74,10 +65,6 @@ public sealed class ServicoAutomacao
         Emissor.Recusou += AoRecusar;
         var ctx = new Contexto(this);
         _viagem = new Viagem(ctx);
-        _autoBall = new AutoBallDex(ctx);
-        _caidos = new CapturaCaidos(ctx, d.EspeciePorNome, () =>
-            d.Jogador() is { } j ? CapturaCaidos.EscolherBola(j, P().BolaCaidos, id => d.Preco(KindCompra.Ball, id)) : null);
-        _cura = new Cura(ctx, P, d.InfoItem ?? (_ => null), MudarModo, () => (d.Conectado?.Invoke() ?? true) && !(d.PausaAte?.Invoke() is long ate && ate > d.Agora()));
         _passe = new ColetaPasse(ctx, () => d.Passe?.Invoke(), () => P().Modo);
         _prey = new PreyAutomatico(ctx, new OpcoesPrey(
             () => d.Prey?.Invoke(),
@@ -85,7 +72,6 @@ public sealed class ServicoAutomacao
             () => d.MelhoresHunts?.Invoke() ?? [],
             () => _viagem.Status is not null,
             () => P().Modo));
-        _reposicao = new Reposicao(ctx, () => P().Reposicao.Regras, () => P().Reposicao.ReservaGold, d.Preco);
         _melhorAtivo = new MelhorAtivo(ctx, d.MelhorDaHunt);
         _rotacao = new Rotacao(ctx, new OpcoesRotacao(
             () => P().Rotacao.Criterio,
@@ -138,6 +124,12 @@ public sealed class ServicoAutomacao
             Emissor.Enviar(Comando.RankingPedir(), "top-catch");
     }
 
+    public bool DefinirAutoVenda(bool ativo) => Emissor.Enviar(Comando.ShopAutoVendaDepot(ativo), OrigensAutomacao.Usuario);
+
+    private bool Suspenso() => _d.Conectado?.Invoke() == false || (_d.PausaAte?.Invoke() is long ate && ate > _d.Agora());
+
+    public bool PodeComprarSozinho() => _d.Preferencias().Ligada && _d.Jogador() is not null && !Suspenso() && !NaTorre();
+
     public void PularHuntTopCatch(string slug) => _caca.Pular(slug);
 
     public bool Viajar(string slug)
@@ -178,20 +170,15 @@ public sealed class ServicoAutomacao
         if (NaTorre())
         {
             if (!_avisouTorre)
-                _d.Log.Info("Na Torre Eterna: viagens, reposição e troca de ativo pausadas");
+                _d.Log.Info("Na Torre Eterna: viagens e troca de ativo pausadas");
             _avisouTorre = true;
             Proteger("pausa", Pausar);
-            Proteger("caidos", () => CapturarCaidos(p));
             if (p.Passe)
                 Proteger("passe", _passe.Tique);
             return;
         }
         _avisouTorre = false;
         Proteger("viagem", _viagem.Tique);
-        Proteger("caidos", () => CapturarCaidos(p));
-        if (p.Reposicao.Ligada)
-            Proteger("reposicao", () => _reposicao.Tique());
-        Proteger("cura", _cura.Tique);
         if (p.Passe)
             Proteger("passe", _passe.Tique);
         if (p.MelhorAtivo && _viagem.Status is null)
@@ -232,31 +219,6 @@ public sealed class ServicoAutomacao
             _prey.AoRecusar();
     }
 
-    private void CapturarCaidos(PreferenciasAutomacao p)
-    {
-        if (p.BolaSemParar)
-            _caidos.Tique(todas: true);
-        else if (p.AutoBallDex && _d.Jogador()?.Vip == false)
-            _caidos.Tique();
-    }
-
-    public void AoEventosBatalha(IEnumerable<JsonNode?> eventos)
-    {
-        var lista = eventos.ToList();
-        Proteger("caidos", () => _caidos.AoEventos(lista));
-        var p = _d.Preferencias();
-        if (!p.Ligada || !p.AutoBallDex)
-            return;
-        foreach (var ev in lista)
-        {
-            if (ev is not JsonObject o || Json.Texto(o["k"]) != "spawn")
-                continue;
-            var especie = Json.Coagir(o["speciesId"]);
-            if (Json.Inteiro(especie) && especie > 0 && especie <= int.MaxValue)
-                Proteger("auto-ball-dex", () => _autoBall.AoSpawn((int)especie));
-        }
-    }
-
     public void AoResultado(int id, bool enviado, MotivoRecusa? recusa) => Emissor.AoResultado(id, enviado, recusa);
 
     public ModeloAutomacao Modelo() => new(
@@ -273,7 +235,8 @@ public sealed class ServicoAutomacao
         null,
         _d.Passe?.Invoke(),
         StatusDoPrey(),
-        _d.Jogador()?.Level);
+        _d.Jogador()?.Level,
+        _d.Jogador()?.Automacao.AutoVendaDepot);
 
     private StatusPrey? StatusDoPrey() => _d.Prey?.Invoke() is { } dia
         ? new StatusPrey(

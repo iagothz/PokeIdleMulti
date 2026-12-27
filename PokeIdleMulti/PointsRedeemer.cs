@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PokeIdleDeck.Painel.Dominio;
 
 namespace PokeIdleMulti;
 
@@ -100,6 +101,8 @@ internal sealed class PointsRedeemer
 
         /// <summary>O script que podia resgatar, com saldo para isso, e não respondeu: o saldo que cair foi ele.</summary>
         public DateTime? UnansweredAt { get; set; }
+
+        public SaldoCanal? Last { get; set; }
     }
 
     // Saldo que cai mais que isso sem resgate do deck (descontado o que entrou) foi gasto em outro lugar com a conta.
@@ -149,6 +152,33 @@ internal sealed class PointsRedeemer
     {
         if (_channels.TryGetValue(channel, out var c))
             c.Points = null;
+    }
+
+    private readonly TravaCanais _holds = new();
+    private readonly Dictionary<string, DateTime> _uncertain = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan UncertainWait = TimeSpan.FromMinutes(2);
+
+    public IDisposable? Hold(string channel) =>
+        (_channels.TryGetValue(channel, out var c) && Spending(c)) || Uncertain(channel) ? null : _holds.Tentar(channel);
+
+    public bool Blocked(string channel) => _holds.Presa(channel) || Uncertain(channel);
+
+    public void MarkUncertain(string channel) => _uncertain[channel] = DateTime.Now;
+
+    private bool Uncertain(string channel) => _uncertain.TryGetValue(channel, out var at) && DateTime.Now - at < UncertainWait;
+
+    public (SaldoCanal? Saldo, int GanhoHora, int? SemRenderMin) Info(string channel)
+    {
+        if (!_channels.TryGetValue(channel, out var c))
+            return (null, 0, null);
+        var now = DateTime.Now;
+        int hour = c.Gains.Where(g => now - g.At <= TimeSpan.FromHours(1)).Sum(g => g.Points);
+        int? quiet = QuietFrom(c) is DateTime from && now - from >= QuietLimit ? (int)(now - from).TotalMinutes : null;
+        var last = c.Last is { Pontos: null } failed ? failed
+            : c.Points is not int points ? null
+            : c.Last is SaldoCanal read ? read with { Pontos = points }
+            : new SaldoCanal(now, points, null, null, null, false, OfertaBonus.Desconhecida, null);
+        return (last, hour, quiet);
     }
 
     private Channel Touch(string channel)
@@ -260,7 +290,10 @@ internal sealed class PointsRedeemer
     {
         Stopped = null;
         NoLogin = false;
+        var spending = _channels.Where(c => Spending(c.Value)).Select(c => (c.Key, c.Value.SpendingSince)).ToList();
         _channels.Clear();
+        foreach (var (channel, since) in spending)
+            Touch(channel).SpendingSince = since;
     }
 
     /// <summary>
@@ -321,7 +354,7 @@ internal sealed class PointsRedeemer
     private (bool Spend, int? Refund) Plan(string channel)
     {
         _channels.TryGetValue(channel, out var c);
-        return (Stopped is null && (c is null || DateTime.Now >= c.RetryAt), c is null ? null : RefundAt(c));
+        return (Stopped is null && !Blocked(channel) && (c is null || DateTime.Now >= c.RetryAt), c is null ? null : RefundAt(c));
     }
 
     // O nome do bônus em cada canal: "Bônus +15% XP PokeIdle", "Bônus de +15% Capture Boost", "… Secret Lure".
@@ -336,12 +369,13 @@ internal sealed class PointsRedeemer
     /// O script que roda no player da live de <paramref name="channel"/> da Kick: lê o saldo e o bônus escolhido e, se
     /// der e estiver liberado, resgata 1. Devolve (quando a promessa acaba) o JSON que <see cref="Apply"/> lê.
     /// </summary>
-    public string KickScript(string api, string channel, string token, KickReward reward)
+    public string KickScript(string api, string channel, string token, KickReward reward, ExpectedReward? expect = null, bool spend = true)
     {
-        var (spend, refund) = Plan(channel);
+        var (canSpend, refund) = expect is null ? Plan(channel) : (true, null);
+        spend = spend && canSpend;
         if (spend)
             Touch(channel).SpendingSince = DateTime.Now;
-        var args = JsonSerializer.Serialize(new { api, channel, token, word = Word(reward), spend, refund });
+        var args = JsonSerializer.Serialize(new { api, channel, token, word = Word(reward), spend, refund, expect });
         return "(async a => {" +
                " const call = (path, init) => fetch(a.api + '/api/v2/channels/' + encodeURIComponent(a.channel) + path," +
                "  { cache: 'no-cache', credentials: 'include', ...init, headers: { Accept: 'application/json', 'x-app-platform': 'web'," +
@@ -356,11 +390,13 @@ internal sealed class PointsRedeemer
                "  const word = new RegExp(a.word, 'i');" +
                // Cada bônus vem em 4 durações (1, 3, 5 e 10 h, com o preço proporcional): vale o mais barato liberado (o
                // de 1 h; pausado no canal, o de 3, 5 ou 10 h, que dá o mesmo por hora).
-               "  const all = ((await r.json())?.data || []).slice().sort((x, y) => x.cost - y.cost).filter(x => x.is_enabled && word.test(x.title || '')" +
-               "   && /pokeidle/i.test((x.title || '') + ' ' + (x.description || '')));" +
+               "  const game = ((await r.json())?.data || []).slice().sort((x, y) => x.cost - y.cost)" +
+               "   .filter(x => x.is_enabled && /pokeidle/i.test((x.title || '') + ' ' + (x.description || '')));" +
+               "  const all = game.filter(x => word.test(x.title || ''));" +
                "  const reward = all.find(x => !x.is_paused) || all[0];" +
-               "  if (!reward) return { points, error: 'canal sem o bônus' };" +
-               "  const out = { points, cost: reward.cost, title: reward.title, paused: !!reward.is_paused, cheapest: all[0].cost };" +
+               "  if (!reward) return { points, error: 'canal sem o bônus', pokeidle: game.length > 0 };" +
+               "  const out = { points, cost: reward.cost, title: reward.title, about: reward.description ?? null, paused: !!reward.is_paused, cheapest: all[0].cost };" +
+               "  if (a.expect && (reward.cost !== a.expect.cost || reward.title !== a.expect.title)) return { ...out, changed: true };" +
                "  if (!a.spend || reward.is_paused || points < reward.cost || (a.refund !== null && points >= a.refund)) return out;" +
                // O transaction_id é um ULID novo, como o site gera: o tempo em base 32 e mais 16 letras ao acaso.
                "  const abc = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; let t = Date.now(), id = '';" +
@@ -384,9 +420,9 @@ internal sealed class PointsRedeemer
     /// vem vazio), e aí ele vai com o id do aviso.
     /// </summary>
     public string TwitchScript(string api, string channel, string token, string? device, KickReward? reward, bool claim, bool spend = true,
-                               string? claimId = null)
+                               string? claimId = null, ExpectedReward? expect = null)
     {
-        var (canSpend, refund) = Plan(channel);
+        var (canSpend, refund) = expect is null ? Plan(channel) : (true, null);
         spend = spend && canSpend;
         if (spend && reward is not null)
             Touch(channel).SpendingSince = DateTime.Now;
@@ -405,6 +441,7 @@ internal sealed class PointsRedeemer
             refund,
             claim,
             claimId,
+            expect,
         });
         return "(async a => {" + TwitchGql +
                " try {" +
@@ -430,12 +467,14 @@ internal sealed class PointsRedeemer
                "  const word = new RegExp(a.word, 'i');" +
                // A Twitch lista os bônus fora de ordem, e cada um vem em 4 durações: vale o mais barato liberado (o de 1 h;
                // pausado, esgotado ou em espera no canal, o de 3, 5 ou 10 h, que dá o mesmo por hora).
-               "  const all = (user.channel.communityPointsSettings?.customRewards || []).slice().sort((x, y) => x.cost - y.cost).filter(x => x.isEnabled && word.test(x.title || '')" +
-               "   && /pokeidle/i.test((x.title || '') + ' ' + (x.prompt || '')));" +
+               "  const game = (user.channel.communityPointsSettings?.customRewards || []).slice().sort((x, y) => x.cost - y.cost)" +
+               "   .filter(x => x.isEnabled && /pokeidle/i.test((x.title || '') + ' ' + (x.prompt || '')));" +
+               "  const all = game.filter(x => word.test(x.title || ''));" +
                "  const shut = x => x.isPaused || !x.isInStock || !!x.cooldownExpiresAt;" +
                "  const reward = all.find(x => !shut(x)) || all[0];" +
-               "  if (!reward) return { ...out, error: 'canal sem o bônus' };" +
-               "  Object.assign(out, { cost: reward.cost, title: reward.title, paused: shut(reward), cheapest: all[0].cost });" +
+               "  if (!reward) return { ...out, error: 'canal sem o bônus', pokeidle: game.length > 0 };" +
+               "  Object.assign(out, { cost: reward.cost, title: reward.title, about: reward.prompt ?? null, paused: shut(reward), cheapest: all[0].cost });" +
+               "  if (a.expect && (reward.cost !== a.expect.cost || reward.title !== a.expect.title)) return { ...out, changed: true };" +
                "  if (!a.spend || out.paused || points < reward.cost || (a.refund !== null && points >= a.refund)) return out;" +
                // O transactionID é um id novo a cada resgate (32 letras hexadecimais). O custo, o título e a descrição
                // (prompt) vão iguais aos do bônus no canal: a Twitch confere e, se não baterem, recusa (PROPERTIES_MISMATCH).
@@ -444,7 +483,7 @@ internal sealed class PointsRedeemer
                "   { i: { channelID: user.id, cost: reward.cost, prompt: reward.prompt ?? null, rewardID: reward.id, title: reward.title, transactionID: id } });" +
                "  const p = r?.data?.redeemCommunityPointsCustomReward;" +
                "  if (p && !p.error && !r.errors) return { ...out, redeemed: true };" +
-               "  return { ...out, refused: fail(r, p) };" +
+               "  return { ...out, refused: fail(r, p), unsure: !p?.error?.code && !r?.failed };" +
                " } catch (e) { return { error: 'sem resposta da Twitch: ' + (e && e.message || e) }; }" +
                $"}})({args}).then(o => JSON.stringify(o))";
     }
@@ -506,19 +545,22 @@ internal sealed class PointsRedeemer
                 return JsonSerializer.Serialize(new { points, me, channelId, claimId });
             var word = new System.Text.RegularExpressions.Regex(Word(chosen), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             var matching = new List<(int Cost, JsonElement Reward)>();
+            bool pokeidle = false;
             if (ch.TryGetProperty("communityPointsSettings", out var settings) && settings.ValueKind == JsonValueKind.Object
                 && settings.TryGetProperty("customRewards", out var rewards) && rewards.ValueKind == JsonValueKind.Array)
                 foreach (var r in rewards.EnumerateArray())
                 {
                     string title = r.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
                     string prompt = r.TryGetProperty("prompt", out var p) ? p.GetString() ?? "" : "";
-                    if (r.TryGetProperty("isEnabled", out var on) && on.ValueKind == JsonValueKind.True && word.IsMatch(title)
-                        && (title + " " + prompt).Contains("pokeidle", StringComparison.OrdinalIgnoreCase)
-                        && r.TryGetProperty("cost", out var price) && price.TryGetInt32(out int cost))
+                    if (!r.TryGetProperty("isEnabled", out var on) || on.ValueKind != JsonValueKind.True
+                        || !(title + " " + prompt).Contains("pokeidle", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    pokeidle = true;
+                    if (word.IsMatch(title) && r.TryGetProperty("cost", out var price) && price.TryGetInt32(out int cost))
                         matching.Add((cost, r));
                 }
             if (matching.Count == 0)
-                return JsonSerializer.Serialize(new { points, me, channelId, claimId, error = "canal sem o bônus" });
+                return JsonSerializer.Serialize(new { points, me, channelId, claimId, error = "canal sem o bônus", pokeidle });
             static bool Shut(JsonElement r) => (r.TryGetProperty("isPaused", out var ip) && ip.ValueKind == JsonValueKind.True)
                                                || (r.TryGetProperty("isInStock", out var stock) && stock.ValueKind == JsonValueKind.False)
                                                || (r.TryGetProperty("cooldownExpiresAt", out var cool) && cool.ValueKind == JsonValueKind.String);
@@ -536,6 +578,7 @@ internal sealed class PointsRedeemer
                 claimId,
                 cost = bonusCost,
                 title = bonus.GetProperty("title").GetString(),
+                about = bonus.TryGetProperty("prompt", out var about) ? about.GetString() : null,
                 paused = Shut(bonus),
                 cheapest = matching[0].Cost,
             });
@@ -584,18 +627,21 @@ internal sealed class PointsRedeemer
                         return JsonSerializer.Serialize(new { points, error = $"bônus: erro {rewardsStatus}" });
                     var word = new System.Text.RegularExpressions.Regex(Word(reward), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                     var matching = new List<(int Cost, JsonElement Reward)>();
+                    bool pokeidle = false;
                     if (rewardsDoc.RootElement.TryGetProperty("data", out var list) && list.ValueKind == JsonValueKind.Array)
                         foreach (var r in list.EnumerateArray())
                         {
                             string title = r.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
                             string about = r.TryGetProperty("description", out var d) ? d.GetString() ?? "" : "";
-                            if (r.TryGetProperty("is_enabled", out var on) && on.ValueKind == JsonValueKind.True && word.IsMatch(title)
-                                && (title + " " + about).Contains("pokeidle", StringComparison.OrdinalIgnoreCase)
-                                && r.TryGetProperty("cost", out var price) && price.TryGetInt32(out int cost))
+                            if (!r.TryGetProperty("is_enabled", out var on) || on.ValueKind != JsonValueKind.True
+                                || !(title + " " + about).Contains("pokeidle", StringComparison.OrdinalIgnoreCase))
+                                continue;
+                            pokeidle = true;
+                            if (word.IsMatch(title) && r.TryGetProperty("cost", out var price) && price.TryGetInt32(out int cost))
                                 matching.Add((cost, r));
                         }
                     if (matching.Count == 0)
-                        return JsonSerializer.Serialize(new { points, error = "canal sem o bônus" });
+                        return JsonSerializer.Serialize(new { points, error = "canal sem o bônus", pokeidle });
                     static bool Shut(JsonElement r) => r.TryGetProperty("is_paused", out var ip) && ip.ValueKind == JsonValueKind.True;
                     // Cada bônus vem em 4 durações (1, 3, 5 e 10 h): vale o mais barato liberado (o de 1 h; pausado no canal, o
                     // de 3, 5 ou 10 h, que dá o mesmo por hora).
@@ -608,6 +654,7 @@ internal sealed class PointsRedeemer
                         points,
                         cost = bonusCost,
                         title = bonus.GetProperty("title").GetString(),
+                        about = bonus.TryGetProperty("description", out var details) ? details.GetString() : null,
                         paused = Shut(bonus),
                         cheapest = matching[0].Cost,
                     });
@@ -699,12 +746,15 @@ internal sealed class PointsRedeemer
         if (c.CheckedAt is not DateTime last || checkedNow - last > TimeSpan.FromMinutes(5))
             c.OpenSince = checkedNow;
         c.CheckedAt = checkedNow;
+        c.Last = LeituraLives.Saldo(json, checkedNow);
         int? points = null, cost = null, status = null, cheapest = null;
         string? error = null, title = null, refused = null, claimError = null;
         bool redeemed = false, paused = false, claimed = false;
         // A resposta do script que podia resgatar chegou (ou não vai chegar): os avisos da Twitch voltam a conferir o saldo.
         bool wasSpending = c.SpendingSince is not null;
         c.SpendingSince = null;
+        if (wasSpending && ResgateManual.Desfecho(json) == DesfechoResgate.Incerto)
+            MarkUncertain(channel);
         try
         {
             using var doc = JsonDocument.Parse(json);
@@ -725,8 +775,9 @@ internal sealed class PointsRedeemer
             if (root.TryGetProperty("channelId", out var id) && id.ValueKind == JsonValueKind.String)
                 c.Id = id.GetString();
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
+            points = null;
             error = "a live não respondeu";
             // O script que podia resgatar, com saldo para isso, sumiu: o resgate pode ter passado sem a resposta chegar.
             if (wasSpending && c.Points is int known && c.Cost is int needed && known >= needed)
@@ -812,3 +863,5 @@ internal sealed class PointsRedeemer
         return note;
     }
 }
+
+internal sealed record ExpectedReward([property: System.Text.Json.Serialization.JsonPropertyName("cost")] int Cost, [property: System.Text.Json.Serialization.JsonPropertyName("title")] string Title);

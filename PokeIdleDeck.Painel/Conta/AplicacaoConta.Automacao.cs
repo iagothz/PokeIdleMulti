@@ -39,7 +39,6 @@ public sealed partial class AplicacaoConta
     private int _versaoSessoes;
     private readonly Memo<ModeloTopCatch?> _memoTopCatch = new();
     private readonly Memo<ModeloShinies> _memoShinies = new();
-    private readonly Memo<IReadOnlyList<ItemCompravel>> _memoItens = new();
 
     public ServicoAutomacao Automacao => _automacao ??= CriarAutomacao();
 
@@ -152,10 +151,8 @@ public sealed partial class AplicacaoConta
         () => _preferenciasAutomacao,
         () => _estado.Jogador(),
         (id, c) => _postar(id, c),
-        PrecoAutomacao,
         slug => RankingAtual()?.Linhas.FirstOrDefault(l => l.Slug == slug)?.MelhorPokemon?.Id.Texto,
         CandidatasRotacao,
-        nome => _especies.IdPorNome(nome),
         item => DestinoFarm(item, _preferenciasAutomacao.OutlandTier),
         SemanaTopCatch,
         AlvosTopCatch,
@@ -165,12 +162,19 @@ public sealed partial class AplicacaoConta
         () => _conectado(),
         () => _pausaAte,
         MudarModoAutomacao,
-        InfoItemAutomacao,
         () => _estado.Passe(AgoraDoJogo()),
         () => _estado.Prey(AgoraDoJogo()),
         () => _estado.HuntPorSlug(_estado.Jogador()?.HuntSlug),
         MelhoresHunts,
         id => _especies.Obter(id)?.Nome));
+
+    public bool DefinirAutoVenda(bool ativo, string? nickEsperado)
+    {
+        if (string.Equals(nickEsperado, _estado.Jogador()?.Nick, StringComparison.OrdinalIgnoreCase))
+            return Automacao.DefinirAutoVenda(ativo);
+        _logAutomacao.Warn("Mudança da Auto Venda descartada: a tela mostrava outra conta");
+        return false;
+    }
 
     private long _adiantamentoDoRelogio;
 
@@ -196,16 +200,6 @@ public sealed partial class AplicacaoConta
     private Func<bool> _conectado = () => true;
 
     public void DefinirConexao(Func<bool> conectado) => _conectado = conectado;
-
-    private InfoItem? InfoItemAutomacao(long id)
-    {
-        var item = (_estado.ItensJogo.TryGetValue(id, out var i) ? i : null) ?? _itens.Obter(id);
-        return item is null ? null : new InfoItem(item.Category, item.NpcPrice);
-    }
-
-    private double? PrecoAutomacao(KindCompra kind, long id) => kind == KindCompra.Ball
-        ? _estado.Bolas.TryGetValue(id, out var b) ? b.PriceGold : null
-        : (_estado.ItensJogo.TryGetValue(id, out var i) ? i.NpcPrice : null) ?? _itens.Obter(id)?.NpcPrice;
 
     private IReadOnlyList<CandidataRotacao> CandidatasRotacao() =>
         (RankingAtual()?.Linhas ?? []).Select(l =>
@@ -255,7 +249,7 @@ public sealed partial class AplicacaoConta
     {
         foreach (var ev in eventos)
             _rastreadorTopCatch.AoCapturaNova(ev, em);
-        Automacao.AoEventosBatalha(eventos);
+        _compra?.AoEventos(eventos);
     }
 
     private ModeloTopCatch? MontarTopCatchMemo(Jogador? j)
