@@ -764,6 +764,22 @@ internal sealed partial class DeckForm
         check("painel: a aba Economia mostra o limite de drops do dia que o jogo informa",
             mostrou,
             $"enviados={enviados} texto='{Resumir(_painel.TextoDaAba("economia"))}'");
+        await eval(0, "window.__msg({ t: 'welcome', hunts: [{ slug: 'bellsprout', nome: 'Bellsprout', nivel: 1, especies: [{ pokeId: 69, pontos: 1 }] }, " +
+            "{ slug: 'outland-1', nome: 'Outland Teste', nivel: 5, area: 'outland', especies: [{ pokeId: 69, pontos: 1 }] }], " +
+            "estado: { cheio: true, nick: 'teste', level: 600, gold: 100, huntSlug: 'bellsprout' } }); 1");
+        await eval(0, "window.__msg({ t: 'tetosDoDia', faltaMs: 37500000, tetos: [{ itemId: 70013, hoje: 5000, teto: 5000 }, { itemId: 70000, hoje: 184210, teto: 200000 }] }); 1");
+        _painel.Aba = "drops";
+        _painel.Drops.Ver("70013", null);
+        bool porItem = await esperar(() => _painel.TextoDaAba("drops").Contains("O limite do servidor acabou por hoje (5.000)"), 15);
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-drops-limite-item.png");
+        _painel.Drops.Ver(null, "outland-1");
+        bool porHunt = await esperar(() => _painel.TextoDaAba("drops") is var t && t.Contains("acabou por hoje") && t.Contains("O por hora já conta o limite diário"), 5);
+        await Task.Delay(400);
+        SalvarAba("PokeIdleDeck-drops-limite-hunt.png");
+        check("painel: a aba Drops conta o limite do dia por item e por hunt", porItem && porHunt,
+            $"item={porItem} hunt={porHunt} texto='{Resumir(_painel.TextoDaAba("drops"))}'");
+        _painel.Drops.Ver(null, null);
     }
 
     private static async Task SelfTestContaEscondidaAsync(Action<string, bool, string> check)

@@ -16,7 +16,7 @@ public sealed record OpcaoVista(string Valor, string Texto);
 
 public sealed record LinhaOndeVista(string Nome, string Chance, string ACada, string PorHora, bool Travada, bool Grupo);
 
-public sealed record LinhaDropHuntVista(string Nome, string Chance, string Qtd, string PorHora);
+public sealed record LinhaDropHuntVista(string Nome, string Chance, string Qtd, string PorHora, bool Esgotado = false);
 
 public sealed record VistaDrops(
     string? Vazio,
@@ -33,11 +33,14 @@ public sealed record VistaDrops(
     IReadOnlyList<OpcaoVista> Hunts,
     string? Hunt,
     string? ResumoHunt,
-    IReadOnlyList<LinhaDropHuntVista> DropsHunt)
+    IReadOnlyList<LinhaDropHuntVista> DropsHunt,
+    string? NotaLimite = null,
+    bool LimiteEsgotado = false)
 {
     public const string TextoSemLogin = "O mapa de drops aparece depois do login no jogo.";
     public const string TextoFarmar = "Farmar este item";
     public const string Parar = "Parar de farmar";
+    public const string TextoEsperandoLimite = "Esperando o jogo informar o limite de hoje; o por hora ainda não conta com ele.";
     public const string DicaLigar = "Ligue as automações na aba Automação";
     public const string Maximo = "maximo";
     private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-BR");
@@ -49,7 +52,7 @@ public sealed record VistaDrops(
             yield return Vazio;
             yield break;
         }
-        foreach (var t in new[] { DicaTier, AvisoFarm, AvisoDesligada, ResumoHunt })
+        foreach (var t in new[] { DicaTier, AvisoFarm, AvisoDesligada, NotaLimite, ResumoHunt })
             if (t is not null)
                 yield return t;
         foreach (var o in Onde)
@@ -117,7 +120,7 @@ public sealed record VistaDrops(
                 aviso,
                 prefs.Ligada ? null : "Para farmar um item, ligue as automações na aba Automação.",
                 item is null ? [] : LinhasOnde(MapaDrops.MapaPorItem(item, m.Linhas, m.Bosses), outlandAberta),
-                hunts, null, null, []);
+                hunts, null, null, [], NotaDoLimite(m, item), LimiteDoItem(m, item) is { Esgotado: true });
         }
         var slug = hunts.Any(h => h.Valor == huntEscolhida) ? huntEscolhida
             : hunts.Any(h => h.Valor == huntAtual) ? huntAtual
@@ -125,13 +128,34 @@ public sealed record VistaDrops(
         var hunt = m.Linhas.FirstOrDefault(l => l.Slug == slug);
         var resumo = hunt is null ? null
             : (hunt.AbatesH is double a ? $"{Formatar.Curto(a)} abates/h para a sua conta" : "Sem abates/h estimados para esta hunt")
-              + (hunt.Liberada ? "" : " · travada para o seu nível");
+              + (hunt.Liberada ? "" : " · travada para o seu nível")
+              + (hunt.Drops.Any(d => d.Limite is { ParcelaDoDia: < 1 }) ? $". O por hora já conta o limite diário do servidor, que zera em {Formatar.Duracao(m.ZeraEmMs)}." : "")
+              + (hunt.Drops.Where(d => d.Limite is { Esgotado: true }).Select(d => d.Nome).ToList() is { Count: > 0 } acabaram ? $" Acabou por hoje: {string.Join(", ", acabaram)}." : "");
         var drops = (hunt?.Drops ?? []).Select(d => new LinhaDropHuntVista(
-            $"{d.Nome} · {RotuloFonte(d.Fonte)}",
+            $"{d.Nome} · {RotuloFonte(d.Fonte)}{(d.Limite is { Esgotado: true } ? " · acabou por hoje" : "")}",
             Formatar.Chance(d.Chance),
             Formatar.Quantidade(d.QtdPorAbate),
-            d.PorHora is double ph ? Formatar.Quantidade(ph) : Formatar.Vazio)).ToList();
+            d.PorHora is double ph ? Formatar.Quantidade(ph) : Formatar.Vazio,
+            d.Limite is { Esgotado: true })).ToList();
         return new VistaDrops(null, tiers, escolhido, dica, itens, null, null, false, null, null, [], hunts, slug, resumo, drops);
+    }
+
+    private static LimiteDrop? LimiteDoItem(ModeloDrops m, string? item) =>
+        m.Linhas.SelectMany(l => l.Drops).FirstOrDefault(d => d.Chave == item && d.Limite is not null)?.Limite;
+
+    private static string? NotaDoLimite(ModeloDrops m, string? item)
+    {
+        if (m.Limites is null)
+            return m.Linhas.SelectMany(l => l.Drops).Any(d => d.Chave == item && d.ItemId is long id && LimitesDoDia.TemLimite(id)) ? TextoEsperandoLimite : null;
+        if (LimiteDoItem(m, item) is not { } l)
+            return null;
+        var zera = Formatar.Duracao(m.ZeraEmMs);
+        if (l.Esgotado)
+            return $"O limite do servidor acabou por hoje ({Formatar.Numero(l.Teto)}): só volta a cair em {zera}. O por hora é a média do dia, já com essa pausa.";
+        var caiu = $"Limite do servidor: caíram {Formatar.Numero(l.Hoje)} de {Formatar.Numero(l.Teto)} hoje.";
+        return l.ParcelaDoDia < 1
+            ? $"{caiu} Nesse ritmo acaba antes de zerar, em {zera}. O por hora já desconta isso: conta só {Math.Max(1, Math.Round(l.ParcelaDoDia * 100))}% do dia."
+            : $"{caiu} Nesse ritmo não acaba antes de zerar, em {zera}.";
     }
 
     private static LinhaOndeVista Linha(OndeCai o) => o switch

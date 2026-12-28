@@ -10,10 +10,14 @@ public sealed record LimiteDrop(long ItemId, long Hoje, long Teto, double Parcel
 public sealed record LimitesDoDia(IReadOnlyList<LimiteDrop> Itens, long ZeraEm)
 {
     public const string TipoMensagem = "tetosDoDia";
+    private static readonly HashSet<long> ItensLimitados =
+        [Drops.FragmentoOvoShinyId, Drops.FragmentoChaveId, Drops.FragmentoBicicletaId, Drops.FragmentoShinyStoneId, Drops.BossTokenId];
     private const long HoraMs = 3_600_000;
     private const long DiaMs = 24 * HoraMs;
     private const long MinutoMs = 60_000;
     private const long ToleranciaMesmoDiaMs = 10 * MinutoMs;
+
+    public static bool TemLimite(long itemId) => ItensLimitados.Contains(itemId);
 
     public LimiteDrop? Do(long itemId) => Itens.FirstOrDefault(i => i.ItemId == itemId);
 

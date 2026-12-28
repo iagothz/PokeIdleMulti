@@ -150,4 +150,77 @@ public sealed class DropsTests : IDisposable
         Assert.StartsWith("▾ Outland (2 hunts)", aberta.Onde.Single(o => o.Grupo).Nome);
         Assert.Equal(2, aberta.Onde.Count(o => !o.Grupo && o.Nome.StartsWith("Outland", StringComparison.Ordinal)));
     }
+
+    private static JsonNode Limites(long bicicleta, long token) => JsonNode.Parse(
+        $$"""{"t":"tetosDoDia","faltaMs":21600000,"tetos":[{"itemId":70013,"hoje":{{bicicleta}},"teto":5000},{"itemId":70000,"hoje":{{token}},"teto":200000}]}""")!;
+
+    private static VistaDrops PorItem(AplicacaoConta app, string item) =>
+        VistaDrops.Montar(app.Drops(null), PreferenciasAutomacao.Padrao, null, VisaoDrops.Item, item, null);
+
+    [Fact]
+    public void Por_item_a_nota_diz_quanto_do_limite_ja_caiu_e_se_ele_acaba_hoje()
+    {
+        var app = Criar();
+        app.Receber(ComOutland(), 0);
+        Assert.Equal(VistaDrops.TextoEsperandoLimite, PorItem(app, "70013").NotaLimite);
+        app.Receber(Limites(2500, 180_000), Agora);
+        var folga = PorItem(app, "70013");
+        Assert.Equal("Limite do servidor: caíram 2.500 de 5.000 hoje. Nesse ritmo não acaba antes de zerar, em 6h 00min.", folga.NotaLimite);
+        Assert.False(folga.LimiteEsgotado);
+        Assert.Contains(folga.NotaLimite!, Tudo(folga));
+        Assert.Contains("O por hora já desconta isso: conta só 83% do dia.", PorItem(app, "70000").NotaLimite);
+    }
+
+    [Fact]
+    public void Por_item_esgotado_avisa_quando_volta_a_cair()
+    {
+        var app = Criar();
+        app.Receber(ComOutland(), 0);
+        app.Receber(Limites(5000, 0), Agora);
+        var v = PorItem(app, "70013");
+        Assert.True(v.LimiteEsgotado);
+        Assert.StartsWith("O limite do servidor acabou por hoje (5.000): só volta a cair em 6h 00min.", v.NotaLimite);
+    }
+
+    [Fact]
+    public void Item_sem_limite_diario_nao_mostra_nota()
+    {
+        var app = Criar();
+        app.Receber(ComOutland(), 0);
+        Assert.Null(PorItem(app, "70018").NotaLimite);
+        app.Receber(Limites(5000, 0), Agora);
+        Assert.Null(PorItem(app, "70018").NotaLimite);
+    }
+
+    [Fact]
+    public void Por_hunt_marca_o_drop_que_acabou_por_hoje()
+    {
+        var app = Criar();
+        app.Receber(ComOutland(), 0);
+        app.Receber(Limites(5000, 0), Agora);
+        var v = VistaDrops.Montar(app.Drops(null), PreferenciasAutomacao.Padrao, null, VisaoDrops.Hunt, null, "outland-1");
+        Assert.EndsWith("acabou por hoje", v.DropsHunt.Single(d => d.Esgotado).Nome);
+        Assert.Contains("O por hora já conta o limite diário do servidor, que zera em 6h 00min.", v.ResumoHunt);
+        Assert.EndsWith("Acabou por hoje: Bicycle Fragment.", v.ResumoHunt);
+    }
+
+    [Fact]
+    public void So_a_aba_pede_o_limite_ao_jogo_e_a_automacao_nao()
+    {
+        var enviados = new List<string>();
+        var app = Criar();
+        app.DefinirPostador((_, c) =>
+        {
+            enviados.Add(c.T);
+            return SituacaoComando.Enviado;
+        });
+        app.Drops(null);
+        Assert.Empty(enviados);
+        app.Receber(ComOutland(), 0);
+        app.DestinoFarm("70013", null);
+        Assert.Empty(enviados);
+        app.Drops(null);
+        app.Drops(null);
+        Assert.Single(enviados, "wiki.economia");
+    }
 }

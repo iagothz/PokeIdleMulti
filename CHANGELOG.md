@@ -148,6 +148,8 @@ de data do repositório (`vAAAA.MM.DD`).
 
 - Economia: o limite diário de drops do servidor (v1.588.9 do jogo) aparece com o que já caiu, o que acabou e a hora de
   zerar, lido da Wiki do jogo. O tempo até o próximo ovo shiny passa a contar só a parte do dia em que o fragmento cai.
+- Drops: o "Por hora" de fragmentos e Boss Token também conta o limite diário. Por item, uma nota diz quanto já caiu no
+  servidor e quando zera; por hunt, o que acabou aparece em amarelo, com "acabou por hoje".
 - Rodapé e diagnóstico: o responsável por esta versão é iagothz; o .zip sai como `PokeIdleDeck-iagothz-diagnostico-….zip`.
 - Mercado: o valor justo passa a ter como teto o anúncio comparável mais barato em ouro (mesma espécie, faixa de nível, nota até 1 ponto e refino), porque ninguém paga mais caro com uma cópia parecida à venda; a Fonte mostra "menor anúncio" quando isso acontece. O padrão de amostras mínimas sobe de 3 para 5.
 - Mercado: as colunas Justo e Fonte aparecem na tabela de oportunidades quando o painel tem largura para elas; no painel estreito continuam no tooltip da linha.

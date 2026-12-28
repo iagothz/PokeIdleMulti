@@ -188,6 +188,7 @@ internal sealed class PainelLateral : UserControl
     internal AbaTime Time => _abaTime;
 
     internal AbaEconomia Economia => _abaEconomia;
+    internal AbaDrops Drops => _abaDrops;
 
     internal bool MercadoMostraJusto => _abaMercado.MostraJusto;
 
