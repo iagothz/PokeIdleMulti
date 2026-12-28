@@ -22,6 +22,7 @@ internal sealed class AbaDrops : AbaRolavel
     private readonly Button _farmar = Botao(VistaDrops.TextoFarmar);
     private readonly Label _avisoFarm = Rotulo(Theme.Warn);
     private readonly Label _avisoDesligada = Rotulo(Theme.Muted);
+    private readonly Label _notaLimite = Rotulo(Theme.Muted);
     private readonly ListView _onde = Tabela(("Onde cai", 240, HorizontalAlignment.Left), ("Chance/abate", 90, HorizontalAlignment.Right), ("1 a cada", 90, HorizontalAlignment.Right), ("Por hora", 80, HorizontalAlignment.Right));
     private readonly ComboBox _hunt = Combo(240);
     private readonly Label _resumoHunt = Rotulo(Theme.Muted);
@@ -40,7 +41,7 @@ internal sealed class AbaDrops : AbaRolavel
 
     public AbaDrops()
     {
-        foreach (var c in new Control[] { _vazio, _controles, _linhaTier, _dica, _controlesItem, _avisoFarm, _avisoDesligada, _onde, _hunt, _resumoHunt, _dropsHunt })
+        foreach (var c in new Control[] { _vazio, _controles, _linhaTier, _dica, _controlesItem, _avisoFarm, _avisoDesligada, _notaLimite, _onde, _hunt, _resumoHunt, _dropsHunt })
             Fluxo.Empilhado(c);
         _tier.AccessibleName = "Tier da Outland";
         _item.AccessibleName = "Item";
@@ -125,16 +126,27 @@ internal sealed class AbaDrops : AbaRolavel
             _dicas.SetToolTip(_farmar, v.FarmHabilitado ? null : VistaDrops.DicaLigar);
             Definir(_avisoFarm, v.AvisoFarm);
             Definir(_avisoDesligada, v.AvisoDesligada);
+            _notaLimite.ForeColor = v.LimiteEsgotado ? Theme.Warn : Theme.Muted;
+            Definir(_notaLimite, v.NotaLimite);
             Preencher(_onde, v.Onde.Select(o => new ListViewItem([o.Nome, o.Chance, o.ACada, o.PorHora]) { ForeColor = o.Grupo ? Theme.Destaque : o.Travada ? Theme.Muted : Theme.Text }).ToList());
             _hunt.Visible = temDados && visao == VisaoDrops.Hunt;
             Opcoes(_hunt, v.Hunts, v.Hunt);
             Definir(_resumoHunt, v.ResumoHunt);
-            Preencher(_dropsHunt, v.DropsHunt.Select(d => new[] { d.Nome, d.Chance, d.Qtd, d.PorHora }));
+            Preencher(_dropsHunt, v.DropsHunt.Select(d => new ListViewItem([d.Nome, d.Chance, d.Qtd, d.PorHora]) { ForeColor = d.Esgotado ? Theme.Warn : Theme.Text }).ToList());
         }
         finally
         {
             _preenchendo = false;
         }
+    }
+
+    internal void Ver(string? item, string? hunt)
+    {
+        _itemEscolhido = item;
+        _huntEscolhida = hunt;
+        _porHunt.Checked = hunt is not null;
+        _porItem.Checked = hunt is null;
+        Redesenhar(PreencherVista);
     }
 
     private static void Opcoes(ComboBox combo, IReadOnlyList<OpcaoVista> opcoes, string? escolhido)

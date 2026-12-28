@@ -10,11 +10,11 @@ public enum FonteDrop
     Ovo,
 }
 
-public sealed record ContextoDrops(CatalogoEspecies Especies, Func<string, Item?> ItemPorNome, ParametrosDrops Parametros, TierOutland? Tier);
+public sealed record ContextoDrops(CatalogoEspecies Especies, Func<string, Item?> ItemPorNome, ParametrosDrops Parametros, TierOutland? Tier, LimitesDoDia? Limites = null);
 
 public sealed record DropNaHunt(string Chave, long? ItemId, string Nome, FonteDrop Fonte, double Chance, double QtdPorAbate);
 
-public sealed record DropPorHora(string Chave, long? ItemId, string Nome, FonteDrop Fonte, double Chance, double QtdPorAbate, double? PorHora);
+public sealed record DropPorHora(string Chave, long? ItemId, string Nome, FonteDrop Fonte, double Chance, double QtdPorAbate, double? PorHora, LimiteDrop? Limite = null);
 
 public sealed record LinhaMapaHunt(string Slug, string Nome, double Nivel, bool Outland, bool Liberada, double? AbatesH, IReadOnlyList<DropPorHora> Drops);
 
@@ -145,9 +145,15 @@ public static class MapaDrops
                 outland,
                 nivelTreinador is double n && nivelAcesso <= n && h.Nivel <= n,
                 abatesH,
-                DropsDaHunt(h, c).Select(d => new DropPorHora(d.Chave, d.ItemId, d.Nome, d.Fonte, d.Chance, d.QtdPorAbate,
-                    abatesH is double ah ? d.QtdPorAbate * ah : null)).ToList());
+                DropsDaHunt(h, c).Select(d => PorHora(d, abatesH, c.Limites)).ToList());
         }).ToList();
+
+    private static DropPorHora PorHora(DropNaHunt d, double? abatesH, LimitesDoDia? limites)
+    {
+        var limite = d.ItemId is long id ? limites?.Do(id) : null;
+        return new DropPorHora(d.Chave, d.ItemId, d.Nome, d.Fonte, d.Chance, d.QtdPorAbate,
+            abatesH is double ah ? d.QtdPorAbate * ah * (limite?.ParcelaDoDia ?? 1) : null, limite);
+    }
 
     public static (LinhaMapaHunt Linha, double PorHora)? MelhorHuntParaItem(string chave, IReadOnlyList<LinhaMapaHunt> linhas)
     {

@@ -49,7 +49,7 @@ public sealed record ModeloFarm(Raridade? Bicicleta, double FatorBike, int Posto
 
 public sealed record AnaliseTime(string HuntSlug, string HuntNome, double HuntNivel, string? AtivoId, IReadOnlyList<AnaliseDoPokemon> Linhas, Calibracao? Calibracao);
 
-public sealed record ModeloDrops(TierOutland? Tier, IReadOnlyList<TierOutland> Tiers, double? NivelTreinador, IReadOnlyList<LinhaMapaHunt> Linhas, IReadOnlyList<BossCatalogo> Bosses, IReadOnlyList<ItemDoMapa> Itens);
+public sealed record ModeloDrops(TierOutland? Tier, IReadOnlyList<TierOutland> Tiers, double? NivelTreinador, IReadOnlyList<LinhaMapaHunt> Linhas, IReadOnlyList<BossCatalogo> Bosses, IReadOnlyList<ItemDoMapa> Itens, LimitesDoDia? Limites = null, long ZeraEmMs = 0);
 
 public sealed record MetaResumo(int Nivel, double? MsAte, bool Definida);
 

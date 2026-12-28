@@ -117,21 +117,24 @@ public sealed partial class AplicacaoConta
 
     public DestinoFarm? DestinoFarm(string item, int? tier)
     {
-        var m = Drops(tier);
+        var m = MontarDrops(tier, null);
         if (MapaDrops.MelhorHuntParaItem(item, m.Linhas) is not { } melhor)
             return null;
         return new DestinoFarm(melhor.Linha.Slug, melhor.Linha.Outland ? m.Tier?.Tier : null);
     }
 
-    public ModeloDrops Drops(int? tier)
+    public ModeloDrops Drops(int? tier) => MontarDrops(tier, _estado.RecebeuWelcome ? LimitesDeHoje() : null);
+
+    private ModeloDrops MontarDrops(int? tier, LimitesDoDia? limites)
     {
         var nivel = _estado.Jogador()?.Level;
         var efetivo = MapaDrops.TierEfetivo(_estado.Drops.Tiers, tier, nivel);
         var abates = (RankingAtual()?.Linhas ?? []).GroupBy(l => l.Slug).ToDictionary(g => g.Key, g => g.First().AbatesH);
         var linhas = MapaDrops.MapaPorHunt(_estado.Hunts, abates, nivel,
-            new ContextoDrops(_especies, ItemPorNome, _estado.Drops, efetivo));
+            new ContextoDrops(_especies, ItemPorNome, _estado.Drops, efetivo, limites));
         var bosses = _estado.Drops.Bosses;
-        return new ModeloDrops(efetivo, _estado.Drops.Tiers, nivel, linhas, bosses, MapaDrops.ItensDoMapa(linhas, bosses));
+        return new ModeloDrops(efetivo, _estado.Drops.Tiers, nivel, linhas, bosses, MapaDrops.ItensDoMapa(linhas, bosses),
+            limites, limites is null ? 0 : Math.Max(0, limites.ZeraEm - _agora()));
     }
 
     private ILogPainel _logAutomacao => _logBase.ComModulo("automacao");

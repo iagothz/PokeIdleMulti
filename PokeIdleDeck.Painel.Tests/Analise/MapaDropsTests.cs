@@ -120,4 +120,18 @@ public class MapaDropsTests
             new(slug, slug, 1, false, liberada, FonteDrop.Especie, 0.1, 0.1, 10, porHora);
         Assert.Equal(["c", "b", "d", "a"], MapaDrops.OrdenarOnde([H("a", false, 99), H("b", true, 1), H("c", true, 5), H("d", true, null)]).Select(o => o.Slug));
     }
+
+    [Fact]
+    public void O_por_hora_desconta_a_parte_do_dia_em_que_o_limite_ja_acabou()
+    {
+        var limites = new LimitesDoDia([new LimiteDrop(70013, 5000, 5000, 0.25), new LimiteDrop(70000, 10, 200_000)], 1);
+        IReadOnlyList<DropPorHora> Da(LimitesDoDia? l) =>
+            MapaDrops.MapaPorHunt([H("out", 150, "outland")], new Dictionary<string, double> { ["out"] = 2000 }, 1500, Contexto() with { Limites = l })[0].Drops;
+        DropPorHora Um(LimitesDoDia? l, string chave) => Da(l).Single(d => d.Chave == chave);
+        Assert.Equal(Um(null, "70013").PorHora!.Value * 0.25, Um(limites, "70013").PorHora!.Value, 12);
+        Assert.Equal(Um(null, "70013").Chance, Um(limites, "70013").Chance);
+        Assert.True(Um(limites, "70013").Limite!.Esgotado);
+        Assert.Equal(Um(null, "70000").PorHora, Um(limites, "70000").PorHora);
+        Assert.Null(Um(limites, "10").Limite);
+    }
 }
