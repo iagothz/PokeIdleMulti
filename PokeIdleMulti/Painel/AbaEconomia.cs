@@ -23,6 +23,7 @@ internal sealed class AbaEconomia : AbaRolavel
     private readonly Label _extras = Rotulo(Theme.Muted);
     private readonly Label _tituloPedras = Titulo(VistaEconomia.TituloPedras);
     private readonly ListView _pedras = Tabela(("Pedra", 130, HorizontalAlignment.Left), ("Ritmo", 200, HorizontalAlignment.Left));
+    private readonly Label _notaPedras = Rotulo(Theme.Muted);
     private readonly Label _ovo = Rotulo(Theme.Muted);
     private readonly Label _tituloLimites = Titulo(VistaEconomia.TituloLimites);
     private readonly ListView _limites = Tabela(("Item", 160, HorizontalAlignment.Left), ("Caíram hoje", 170, HorizontalAlignment.Left));
@@ -35,7 +36,7 @@ internal sealed class AbaEconomia : AbaRolavel
 
     public AbaEconomia()
     {
-        foreach (var c in new Control[] { _vazio, _titulo, _tituloAutocatch, _veredito, _autocatch, _pendencias, _tituloChances, _chances, _notaChances, _tituloCaptura, _capturas, _extras, _tituloPedras, _pedras, _ovo, _tituloLimites, _limites, _notaLimites })
+        foreach (var c in new Control[] { _vazio, _titulo, _tituloAutocatch, _veredito, _autocatch, _pendencias, _tituloChances, _chances, _notaChances, _tituloCaptura, _capturas, _extras, _tituloPedras, _pedras, _notaPedras, _ovo, _tituloLimites, _limites, _notaLimites })
             Fluxo.Empilhado(c);
         foreach (var t in new[] { _autocatch, _chances, _capturas, _pedras, _limites })
             t.Scrollable = false;
@@ -88,6 +89,7 @@ internal sealed class AbaEconomia : AbaRolavel
         _tituloPedras.Visible = tem;
         _pedras.Visible = tem;
         Preencher(_pedras, (tem ? v!.Pedras : []).Select(p => new[] { p.Rotulo, p.Valor }));
+        Definir(_notaPedras, tem ? v!.NotaPedras : null);
         Definir(_ovo, tem ? v!.OvoShiny : null);
         var limites = tem ? v!.Limites ?? [] : [];
         _tituloLimites.Visible = tem;

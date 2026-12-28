@@ -15,6 +15,14 @@ public class CarregadorCatalogosTests
 
     private sealed class Fontes(params string[] falhar) : IFontesCatalogo
     {
+        public Dictionary<string, string> Textos { get; } = new()
+        {
+            [Jogo.AssetGolpes] = Planilha,
+            [Jogo.AssetElosEvolutivos] = "export const CADEIAS_TRUNCADAS = {\n  74: { para: 69, nivel: 100 },\n};\n",
+            [Jogo.AssetRamosEvolutivos] = "export const EVOLUCOES_RAMIFICADAS = {\n  69: [{ para: 70, nivel: 100 }, { para: 74, nivel: 100 }],\n};\n",
+            [Jogo.AssetPedrasHoenn] = "export const ECONOMIA_HOENN = new Map([\n  [74, [100, 200]],\n]);\n",
+        };
+
         private readonly Dictionary<string, JsonNode> _json = new()
         {
             [Jogo.AssetsEspecies[0]] = Json("creatures.json"),
@@ -30,7 +38,7 @@ public class CarregadorCatalogosTests
         public Task<string> BaixarTextoAsync(string caminho, CancellationToken ct) =>
             falhar.Contains(caminho)
                 ? Task.FromException<string>(new HttpRequestException("HTTP 500 em " + caminho))
-                : Task.FromResult(Planilha);
+                : Task.FromResult(Textos[caminho]);
     }
 
     [Fact]
@@ -43,6 +51,27 @@ public class CarregadorCatalogosTests
         Assert.Equal("Potion", itens.Obter(11)!.Name);
         Assert.Contains("Catálogos carregados", log.Mensagens(NivelLog.Info));
         Assert.Equal(EspeciesSemFixture, log.Mensagens(NivelLog.Warn).Count);
+    }
+
+    [Fact]
+    public async Task Liga_evolucoes_e_chances_de_pedra_das_tabelas_do_jogo()
+    {
+        var log = new LogMemoria();
+        var (especies, _) = await CarregadorCatalogos.CarregarAsync(Jogo, new Fontes(), log, CancellationToken.None);
+        Assert.Contains(74, especies.Destinos(69));
+        Assert.Equal(0.002, especies.ChancePedra(74));
+        Assert.Null(especies.ChancePedra(69));
+    }
+
+    [Fact]
+    public async Task Avisa_quando_a_tabela_do_jogo_muda_de_formato()
+    {
+        var log = new LogMemoria();
+        var fontes = new Fontes();
+        fontes.Textos[Jogo.AssetPedrasHoenn] = "export const OUTRO_NOME = 1;";
+        var (especies, _) = await CarregadorCatalogos.CarregarAsync(Jogo, fontes, log, CancellationToken.None);
+        Assert.Null(especies.ChancePedra(74));
+        Assert.Contains("Tabela do jogo vazia ou em formato desconhecido", log.Mensagens(NivelLog.Warn));
     }
 
     [Fact]

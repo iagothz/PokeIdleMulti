@@ -4,7 +4,8 @@ using PokeIdleDeck.Painel.Registro;
 
 namespace PokeIdleDeck.Painel.Configuracao;
 
-public sealed record ConfigJogo(Uri Origem, IReadOnlyList<string> AssetsEspecies, string AssetItens, string AssetOverrides, string AssetGolpes);
+public sealed record ConfigJogo(Uri Origem, IReadOnlyList<string> AssetsEspecies, string AssetItens, string AssetOverrides, string AssetGolpes,
+    string AssetElosEvolutivos, string AssetRamosEvolutivos, string AssetPedrasHoenn);
 
 public sealed record ConfigLogs(long MaxBytesPorSegmento, int MaxSegmentos, int FlushMs);
 
@@ -21,7 +22,10 @@ public sealed record ConfigPainel(NivelLog NivelLog, long SessaoMinimaMs, long P
             new[] { "/assets/creatures.json", "/assets/creatures-novos.json", "/assets/creatures-outland-novos.json", "/assets/creatures-formas.json" },
             "/assets/items.json",
             "/assets/creatures-audit-overrides.json",
-            "/shared/golpes-planilhas.mjs"));
+            "/shared/golpes-planilhas.mjs",
+            "/shared/evolucoes-cruzadas.mjs",
+            "/shared/evolucoes-ramificadas.mjs",
+            "/shared/economia-hoenn.mjs"));
 
     public static (ConfigPainel Config, IReadOnlyList<string> Avisos) Carregar(string? caminhoJson)
     {

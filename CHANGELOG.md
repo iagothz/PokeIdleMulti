@@ -166,6 +166,12 @@ de data do repositório (`vAAAA.MM.DD`).
 
 ### Corrigido
 
+- Drops: as espécies mostram só as pedras de evolução dos tipos delas, o único loot que o jogo solta hoje. Os itens do
+  catálogo antigo (Seed, Rubber Ball e outros) saíram da lista e do "Farmar este item".
+- Economia e Drops: as pedras contam o bônus de loot ativo (loja, guild e evento), e a tela mostra de quanto ele é.
+- Economia: as pedras por hora usam as evoluções ramificadas e entre gerações e a tabela de Hoenn do próprio jogo, baixadas
+  junto com o catálogo. Corrige a chance de 164 espécies, entre elas Rotom (0,2%), as cinco formas dele e os dois
+  Darmanitan Zen (0,35%). O nível máximo de captura de 53 espécies, usado na chance estimada por bola, também muda.
 - Automação: abrindo o Deck em Foco, a conta que ainda não tinha aparecido na tela recusava todos os comandos
   ("A conta não está pronta") e voltava sozinha para Recomendar.
 - Prey: o bônus de captura mostrado na aba Automação segue a v1.571.7 do jogo, com 3% por estrela (até +15%).

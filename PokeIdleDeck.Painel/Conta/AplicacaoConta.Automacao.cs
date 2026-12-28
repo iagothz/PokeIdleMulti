@@ -130,11 +130,12 @@ public sealed partial class AplicacaoConta
         var nivel = _estado.Jogador()?.Level;
         var efetivo = MapaDrops.TierEfetivo(_estado.Drops.Tiers, tier, nivel);
         var abates = (RankingAtual()?.Linhas ?? []).GroupBy(l => l.Slug).ToDictionary(g => g.Key, g => g.First().AbatesH);
+        var bonusLoot = BonusLootPct();
         var linhas = MapaDrops.MapaPorHunt(_estado.Hunts, abates, nivel,
-            new ContextoDrops(_especies, ItemPorNome, _estado.Drops, efetivo, limites));
+            new ContextoDrops(_especies, ItemPorNome, _estado.Drops, efetivo, limites, bonusLoot));
         var bosses = _estado.Drops.Bosses;
         return new ModeloDrops(efetivo, _estado.Drops.Tiers, nivel, linhas, bosses, MapaDrops.ItensDoMapa(linhas, bosses),
-            limites, limites is null ? 0 : Math.Max(0, limites.ZeraEm - _agora()));
+            limites, limites is null ? 0 : Math.Max(0, limites.ZeraEm - _agora()), bonusLoot);
     }
 
     private ILogPainel _logAutomacao => _logBase.ComModulo("automacao");

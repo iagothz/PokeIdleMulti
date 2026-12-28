@@ -26,7 +26,8 @@ public sealed record VistaEconomia(
     IReadOnlyList<LinhaParVista> Pedras,
     string? OvoShiny,
     IReadOnlyList<LinhaLimiteVista>? Limites = null,
-    string? NotaLimites = null)
+    string? NotaLimites = null,
+    string? NotaPedras = null)
 {
     public const string TextoSemHunt = "Entre numa hunt para ver captura, shiny e drops dela.";
     public const string TituloAutocatch = "Vale ligar o autocatch e vender?";
@@ -71,6 +72,8 @@ public sealed record VistaEconomia(
         yield return TituloPedras;
         foreach (var p in Pedras)
             yield return $"{p.Rotulo} {p.Valor}";
+        if (NotaPedras is not null)
+            yield return NotaPedras;
         if (OvoShiny is not null)
             yield return OvoShiny;
         yield return TituloLimites;
@@ -108,6 +111,8 @@ public sealed record VistaEconomia(
             ? $"{texto} No ritmo do servidor, o limite acaba antes do fim do dia; o tempo conta só {Math.Max(1, Math.Round(l.ParcelaDoDia * 100))}% do dia."
             : texto;
     }
+
+    public static string BonusLoot(double pct) => $"+{Formatar.Fracao(pct)}%";
 
     public static string Pct(double v) => double.IsFinite(v) ? $"{Formatar.Fracao(v * 100)}%" : Formatar.Vazio;
 
@@ -209,6 +214,7 @@ public sealed record VistaEconomia(
             (e.Limites ?? []).Select(LinhaLimite).ToList(),
             e.Limites is null
                 ? TextoEsperandoLimites
-                : $"Vale para o servidor inteiro e zera em {Formatar.Duracao(e.ZeraEmMs)}. A chance por abate não muda até o limite acabar.");
+                : $"Vale para o servidor inteiro e zera em {Formatar.Duracao(e.ZeraEmMs)}. A chance por abate não muda até o limite acabar.",
+            e.BonusLootPct > 0 && pedras.Count > 0 ? $"Já conta o seu bônus de loot de {BonusLoot(e.BonusLootPct)}." : null);
     }
 }

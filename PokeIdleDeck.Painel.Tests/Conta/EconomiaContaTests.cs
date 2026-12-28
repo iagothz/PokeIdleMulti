@@ -138,6 +138,17 @@ public sealed class EconomiaContaTests : IDisposable
     }
 
     [Fact]
+    public void As_pedras_avisam_o_bonus_de_loot_que_ja_entra_na_conta()
+    {
+        var app = Criar();
+        app.Receber(Welcome(), 0);
+        Assert.DoesNotContain("bônus de loot", Tudo(VistaEconomia.Montar(app.Economia())));
+        app.Receber(Welcome(e => e["guildBonusPct"] = 10), 0);
+        Assert.Equal(10, app.Economia()!.BonusLootPct);
+        Assert.Contains("Já conta o seu bônus de loot de +10%.", Tudo(VistaEconomia.Montar(app.Economia())));
+    }
+
+    [Fact]
     public void Veredito_do_autocatch_com_gold_liquido_e_xp_por_hora()
     {
         var app = Criar(SessaoComAutocatch());

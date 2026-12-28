@@ -63,6 +63,17 @@ public class ServicoEconomiaTests
         Assert.All(e.PedrasH, p => Assert.Equal(0, p.PorHora));
     }
 
+    [Fact]
+    public void O_bonus_de_loot_aumenta_as_pedras_por_hora()
+    {
+        EconomiaHunt Com(double bonus) => ServicoEconomia.MontarEconomia(new EntradaEconomia(
+            HuntGeodude, [HuntGeodude], Especies, BolasTeste, new Dictionary<string, long>(), ParametrosCaptura.Padrao,
+            null, 600, RitmoProgresso.Sessao, null, 0, BonusLootPct: bonus));
+        Assert.Equal(25, Com(25).BonusLootPct);
+        Assert.All(Com(0).PedrasH.Zip(Com(25).PedrasH), p => Perto(p.First.PorHora * 1.25, p.Second.PorHora, 10));
+        Assert.Equal(Com(0).OvoShiny, Com(25).OvoShiny);
+    }
+
     private static EconomiaHunt ComLimite(long hoje, long restaMs) => ServicoEconomia.MontarEconomia(new EntradaEconomia(
         HuntGeodude, [HuntGeodude], Especies, BolasTeste, new Dictionary<string, long>(), ParametrosCaptura.Padrao, null,
         600_000, RitmoProgresso.Sessao, null, 0,
