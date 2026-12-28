@@ -33,7 +33,7 @@ public static class Economia
         [100] = 4.4681,
     };
 
-    private static readonly double[] ChancePedraPorEstagio = [0.2, 0.35, 0.5];
+    private static readonly double[] ChancePedraPorEstagio = [0.002, 0.0035, 0.005];
 
     private static readonly IReadOnlyDictionary<string, string> PedraPorTipo = new Dictionary<string, string>
     {
@@ -64,44 +64,34 @@ public static class Economia
         108000, 120550, 160300,
     ];
 
-    private static int Profundidade(int id, Func<int, int?> sentido)
+    private static Dictionary<int, int> Alturas(IEnumerable<int> ids, IReadOnlyList<(int De, int Para)> elos)
     {
-        var n = 0;
-        var atual = sentido(id);
-        while (atual is int a && n < ProfundidadeMaxima)
+        var alturas = ids.ToDictionary(id => id, _ => 0);
+        for (var passagem = 0; passagem < ProfundidadeMaxima; passagem++)
         {
-            n++;
-            atual = sentido(a);
+            var mudou = false;
+            foreach (var (de, para) in elos)
+            {
+                if (alturas[de] + 1 <= alturas[para])
+                    continue;
+                alturas[para] = alturas[de] + 1;
+                mudou = true;
+            }
+
+            if (!mudou)
+                break;
         }
 
-        return n;
+        return alturas;
     }
 
     public static IReadOnlyDictionary<int, EstagioEvolutivo> EstagiosEvolutivos(CatalogoEspecies catalogo)
     {
-        var anteriores = new Dictionary<int, int>();
-        foreach (var e in catalogo.Todas())
-        {
-            if (e.EvolvesToId != 0 && e.EvolvesToId != e.PokeId)
-                anteriores[e.EvolvesToId] = e.PokeId;
-        }
-
-        int? Anterior(int x) => anteriores.TryGetValue(x, out var a) ? a : null;
-        int? Proximo(int id)
-        {
-            var destino = catalogo.Obter(id)?.EvolvesToId ?? 0;
-            return destino != 0 && destino != id && catalogo.Obter(destino) is not null ? destino : null;
-        }
-
-        var r = new Dictionary<int, EstagioEvolutivo>();
-        foreach (var e in catalogo.Todas())
-        {
-            var atras = Profundidade(e.PokeId, Anterior);
-            var frente = Profundidade(e.PokeId, Proximo);
-            r[e.PokeId] = new EstagioEvolutivo(atras, atras + frente + 1);
-        }
-
-        return r;
+        var ids = catalogo.Todas().Select(e => e.PokeId).ToList();
+        var elos = ids.SelectMany(id => catalogo.Destinos(id).Select(d => (De: id, Para: d))).ToList();
+        var atras = Alturas(ids, elos);
+        var frente = Alturas(ids, elos.Select(e => (e.Para, e.De)).ToList());
+        return ids.ToDictionary(id => id, id => new EstagioEvolutivo(atras[id], atras[id] + frente[id] + 1));
     }
 
     public static int TetoDeCaptura(int pokeId, IReadOnlyDictionary<int, EstagioEvolutivo> estagios)
@@ -165,20 +155,28 @@ public static class Economia
         return r;
     }
 
-    public static IReadOnlyDictionary<string, double> PedrasPorAbate(Hunt hunt, CatalogoEspecies catalogo)
+    private static double ChancePedraDoEstagio(int pokeId, IReadOnlyDictionary<int, EstagioEvolutivo> estagios) =>
+        !estagios.TryGetValue(pokeId, out var info) || info.Elos <= 1
+            ? ChancePedraPorEstagio[^1]
+            : ChancePedraPorEstagio[Math.Min(info.Estagio, ChancePedraPorEstagio.Length - 1)];
+
+    public static double FatorLoot(double bonusLootPct) => 1 + Math.Max(0, bonusLootPct) / 100;
+
+    public static IReadOnlyDictionary<string, double> PedrasPorAbate(Hunt hunt, CatalogoEspecies catalogo, double bonusLootPct = 0) =>
+        PedrasPorAbate(hunt, catalogo, EstagiosEvolutivos(catalogo), bonusLootPct);
+
+    public static IReadOnlyDictionary<string, double> PedrasPorAbate(Hunt hunt, CatalogoEspecies catalogo, IReadOnlyDictionary<int, EstagioEvolutivo> estagios, double bonusLootPct)
     {
-        var estagios = EstagiosEvolutivos(catalogo);
         var total = PontosTotais(hunt);
         var r = new Dictionary<string, double>();
         foreach (var (pokeId, pontos) in hunt.Especies)
         {
             if (catalogo.Obter(pokeId) is not { } esp)
                 continue;
-            var estagio = !estagios.TryGetValue(pokeId, out var info) || info.Elos <= 1 ? 2 : Math.Min(Math.Max(info.Estagio, 0), 2);
-            var pct = ChancePedraPorEstagio[estagio];
+            var chance = (catalogo.ChancePedra(pokeId) ?? ChancePedraDoEstagio(pokeId, estagios)) * FatorLoot(bonusLootPct);
             var pedras = esp.Tipos.Select(t => PedraPorTipo.GetValueOrDefault(t)).OfType<string>().Distinct();
             foreach (var pedra in pedras)
-                r[pedra] = r.GetValueOrDefault(pedra) + Math.Max(0, pontos) / total * (pct / 100);
+                r[pedra] = r.GetValueOrDefault(pedra) + Math.Max(0, pontos) / total * chance;
         }
 
         return r;

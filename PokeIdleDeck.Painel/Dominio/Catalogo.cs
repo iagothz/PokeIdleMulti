@@ -14,8 +14,6 @@ public sealed record Golpe(string Nome, string Tipo, Categoria Categoria, double
 
 public sealed record Bases(double Hp, double Atk, double Def, double SpAtk, double SpDef, double Speed);
 
-public sealed record LootEspecie(string Nome, double Chance, double Min, double Max);
-
 public sealed record Especie(
     int PokeId,
     string Nome,
@@ -26,14 +24,12 @@ public sealed record Especie(
     IReadOnlyList<Golpe> Golpes,
     int EvolvesToId,
     double EvolveLevel,
-    double PriceNpc,
-    IReadOnlyList<LootEspecie> Loot);
+    double PriceNpc);
 
 internal sealed record GolpeBruto(string? Name, string? Type, string? Category, double? Power, double? CooldownMs, double? LearnLevel);
 
 public sealed class CatalogoEspecies
 {
-    private const double ProbabilidadePorChance = 1d / 100_000;
     private const double PoderEspecial = 600;
     private const double CooldownEspecialMs = 60_000;
 
@@ -43,7 +39,13 @@ public sealed class CatalogoEspecies
         "FLYING", "PSYCHIC", "BUG", "ROCK", "GHOST", "DRAGON", "DARK", "STEEL", "FAIRY",
     };
 
+    private const int OutlandMin = 2001;
+    private const int OutlandMax = 2058;
+
     private readonly Dictionary<int, Especie> _especies = new();
+    private IReadOnlyDictionary<int, int> _elos = new Dictionary<int, int>();
+    private IReadOnlyDictionary<int, IReadOnlyList<int>> _ramos = new Dictionary<int, IReadOnlyList<int>>();
+    private IReadOnlyDictionary<int, double> _chancesPedra = new Dictionary<int, double>();
 
     public int Tamanho => _especies.Count;
 
@@ -90,23 +92,6 @@ public sealed class CatalogoEspecies
         return new Bases(v[0]!.Value, v[1]!.Value, v[2]!.Value, v[3]!.Value, v[4]!.Value, v[5]!.Value);
     }
 
-    private static List<LootEspecie> LerLoot(JsonNode? bruto)
-    {
-        var loot = new List<LootEspecie>();
-        foreach (var l in Json.Lista(bruto))
-        {
-            if (l is not JsonObject o || Json.Texto(o["name"]) is not { Length: > 0 } nome)
-                continue;
-            var chance = Json.CoagirCampo(o, "chance");
-            if (!double.IsFinite(chance) || chance <= 0)
-                continue;
-            double Contagem(string k) => Json.CoagirCampo(o, k) is var d && double.IsFinite(d) && d >= 0 ? d : 1;
-            var min = Contagem("minCount");
-            loot.Add(new LootEspecie(nome, Math.Min(1, chance * ProbabilidadePorChance), min, Math.Max(min, Contagem("maxCount"))));
-        }
-        return loot;
-    }
-
     private static string? TipoNulavel(JsonNode? o, string k) => Json.Texto(Json.Campo(o, k));
 
     public (int Adicionadas, int Invalidas) AdicionarJson(JsonNode? json)
@@ -137,8 +122,7 @@ public sealed class CatalogoEspecies
                 golpes,
                 (int)(Opc(o, "evolvesToId") ?? 0),
                 Opc(o, "evolveLevel") ?? 0,
-                Opc(o, "priceNpc") ?? 0,
-                LerLoot(o["loot"]));
+                Opc(o, "priceNpc") ?? 0);
             adicionadas++;
         }
         return (adicionadas, invalidas);
@@ -202,6 +186,25 @@ public sealed class CatalogoEspecies
             n++;
         }
         return n;
+    }
+
+    public void DefinirElos(IReadOnlyDictionary<int, int> elos) => _elos = elos;
+
+    public void DefinirRamos(IReadOnlyDictionary<int, IReadOnlyList<int>> ramos) => _ramos = ramos;
+
+    public void DefinirChancesPedra(IReadOnlyDictionary<int, double> chances) => _chancesPedra = chances;
+
+    public double? ChancePedra(int pokeId) => _chancesPedra.TryGetValue(pokeId, out var chance) ? chance : null;
+
+    public IReadOnlyList<int> Destinos(int pokeId)
+    {
+        if (pokeId is >= OutlandMin and <= OutlandMax || Obter(pokeId) is not { } e)
+            return [];
+        var padrao = e.EvolvesToId != 0 ? e.EvolvesToId : _elos.GetValueOrDefault(pokeId);
+        return _ramos.GetValueOrDefault(pokeId, []).Append(padrao)
+            .Where(d => d != pokeId && _especies.ContainsKey(d))
+            .Distinct()
+            .ToList();
     }
 
     public Especie? Obter(int? pokeId) => pokeId is int id && _especies.TryGetValue(id, out var e) ? e : null;

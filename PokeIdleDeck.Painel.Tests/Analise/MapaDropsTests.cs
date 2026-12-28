@@ -10,19 +10,20 @@ public class MapaDropsTests
     {
         var c = new CatalogoEspecies();
         c.AdicionarJson(JsonNode.Parse("""
-            [{"pokeId":1,"name":"A","loot":[{"name":"Leaf","chance":50000,"minCount":1,"maxCount":3},
-               {"name":"Nada","chance":0,"minCount":1,"maxCount":1},{"name":"Misterio","chance":1000,"minCount":2,"maxCount":2}]},
-             {"pokeId":2,"name":"B","loot":[{"name":"Leaf","chance":100000,"minCount":1,"maxCount":1}]}]
+            [{"pokeId":1,"name":"A","type1":"GRASS","evolvesToId":2,"loot":[{"name":"Rubber Ball","chance":50000,"minCount":1,"maxCount":3}]},
+             {"pokeId":2,"name":"B","type1":"GRASS","type2":"FIRE","loot":[{"name":"Leaf Stone","chance":100000,"minCount":1,"maxCount":1}]}]
             """));
         return c;
     }
 
     private static Item? ItemPorNome(string n) => n.ToLowerInvariant() switch
     {
-        "leaf" => new Item(10, "Leaf", null, null),
+        "leaf stone" => new Item(10, "Leaf Stone", null, null),
         "bicycle fragment" => new Item(70013, "Bicycle Fragment", null, null),
         _ => null,
     };
+
+    private const double PorAbateLeaf = 0.75 * 0.002 + 0.25 * 0.0035;
 
     private static ContextoDrops Contexto(TierOutland? tier = null) =>
         new(Catalogo(), ItemPorNome, ParametrosDrops.Padrao, tier ?? Drops.TiersOutlandPadrao[0]);
@@ -31,17 +32,26 @@ public class MapaDropsTests
         new(slug, slug.ToUpperInvariant(), nivel, area, null, new[] { new EspecieHunt(1, 3), new EspecieHunt(2, 1) });
 
     [Fact]
-    public void Pondera_o_loot_pelos_pontos_de_cada_especie_e_usa_a_media_de_min_e_max()
+    public void As_especies_soltam_so_as_pedras_dos_tipos_ponderadas_pelos_pontos()
     {
         var d = MapaDrops.DropsDaHunt(H("h", 100), Contexto());
-        var leaf = d.First(x => x.Chave == "10");
-        Assert.Equal(0.75 * 0.5 + 0.25 * 1, leaf.Chance, 10);
-        Assert.Equal(0.75 * 0.5 * 2 + 0.25 * 1, leaf.QtdPorAbate, 10);
-        var misterio = d.First(x => x.Chave == "nome:Misterio");
-        Assert.Null(misterio.ItemId);
-        Assert.Equal("Misterio", misterio.Nome);
-        Assert.Equal(0.75 * 0.01 * 2, misterio.QtdPorAbate, 10);
-        Assert.DoesNotContain(d, x => x.Fonte == FonteDrop.Outland);
+        Assert.Equal(["10", "nome:Fire Stone"], d.Select(x => x.Chave));
+        Assert.Equal(PorAbateLeaf, d[0].Chance, 10);
+        Assert.Equal(PorAbateLeaf, d[0].QtdPorAbate, 10);
+        Assert.Null(d[1].ItemId);
+        Assert.Equal("Fire Stone", d[1].Nome);
+        Assert.Equal(0.25 * 0.0035, d[1].QtdPorAbate, 10);
+        Assert.All(d, x => Assert.Equal(FonteDrop.Especie, x.Fonte));
+    }
+
+    [Fact]
+    public void O_bonus_de_loot_aumenta_as_pedras_e_nao_os_exclusivos_nem_o_ovo()
+    {
+        static double Qtd(Hunt h, string chave, double bonus) =>
+            MapaDrops.DropsDaHunt(h, Contexto() with { BonusLootPct = bonus }).Single(d => d.Chave == chave).QtdPorAbate;
+        Assert.Equal(PorAbateLeaf * 1.25, Qtd(H("h", 5000), "10", 25), 10);
+        Assert.Equal(Qtd(H("h", 5000), "70017", 0), Qtd(H("h", 5000), "70017", 25), 15);
+        Assert.Equal(Qtd(H("out", 150, "outland"), "70013", 0), Qtd(H("out", 150, "outland"), "70013", 25), 15);
     }
 
     [Fact]
@@ -105,11 +115,11 @@ public class MapaDropsTests
     public void Lista_onde_cai_do_maior_por_hora_e_os_bosses()
     {
         var linhas = Linhas();
-        var bosses = new[] { new BossCatalogo("zapdos", "Zapdos", null, null, null, [new DropBoss(10, "Leaf", 0.5, 2)], new Dictionary<string, IReadOnlyList<DropBoss>>()) };
+        var bosses = new[] { new BossCatalogo("zapdos", "Zapdos", null, null, null, [new DropBoss(10, "Leaf Stone", 0.5, 2)], new Dictionary<string, IReadOnlyList<DropBoss>>()) };
         var onde = MapaDrops.MapaPorItem("10", linhas, bosses);
         Assert.Equal(["alta", "out", "baixa", "zapdos"], onde.Select(o => o is OndeCaiHunt h ? h.Slug : ((OndeCaiBoss)o).Key));
         var primeiro = Assert.IsType<OndeCaiHunt>(onde[0]);
-        Assert.True(Math.Abs(1 / (0.75 * 0.5 * 2 + 0.25) - primeiro.AbatesAteUm!.Value) < 5e-7);
+        Assert.True(Math.Abs(1 / PorAbateLeaf - primeiro.AbatesAteUm!.Value) < 5e-7);
         Assert.Contains("Bicycle Fragment", MapaDrops.ItensDoMapa(linhas, bosses).Select(i => i.Nome));
     }
 

@@ -98,9 +98,11 @@ public sealed record VistaDrops(
             .Prepend(new OpcaoVista(Maximo, $"Meu maior liberado{(maximo is not null ? $" ({maximo.Rotulo}, {Mult(maximo)})" : "")}"))
             .ToList();
         var escolhido = prefs.OutlandTier is int tier ? tier.ToString(CultureInfo.InvariantCulture) : Maximo;
-        var dica = m.Tier is { } te
+        var dicaTier = m.Tier is { } te
             ? $"Exclusivos da Outland calculados no {te.Rotulo} ({Mult(te)}). O por hora usa os abates/h do ranking para a sua conta; o tier não muda esses abates/h."
             : null;
+        var dicaLoot = m.BonusLootPct > 0 ? $"As pedras já contam o seu bônus de loot de {VistaEconomia.BonusLoot(m.BonusLootPct)}." : null;
+        var dica = dicaTier is null ? dicaLoot : dicaLoot is null ? dicaTier : $"{dicaTier} {dicaLoot}";
         var itens = m.Itens.Select(i => new OpcaoVista(i.Chave, i.Nome)).ToList();
         var hunts = m.Linhas.Select(l => new OpcaoVista(l.Slug, $"{l.Nome} · nv {Formatar.Numero(l.Nivel)}")).ToList();
         if (visao == VisaoDrops.Item)

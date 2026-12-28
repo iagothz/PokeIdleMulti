@@ -10,7 +10,10 @@ public enum FonteDrop
     Ovo,
 }
 
-public sealed record ContextoDrops(CatalogoEspecies Especies, Func<string, Item?> ItemPorNome, ParametrosDrops Parametros, TierOutland? Tier, LimitesDoDia? Limites = null);
+public sealed record ContextoDrops(CatalogoEspecies Especies, Func<string, Item?> ItemPorNome, ParametrosDrops Parametros, TierOutland? Tier, LimitesDoDia? Limites = null, double BonusLootPct = 0)
+{
+    public IReadOnlyDictionary<int, EstagioEvolutivo> Estagios { get; } = Economia.EstagiosEvolutivos(Especies);
+}
 
 public sealed record DropNaHunt(string Chave, long? ItemId, string Nome, FonteDrop Fonte, double Chance, double QtdPorAbate);
 
@@ -97,19 +100,12 @@ public static class MapaDrops
                 ordem.Add(d.Chave);
             }
         }
-        var total = hunt.Especies.Sum(e => Math.Max(0, e.Pontos));
-        if (total > 0)
-            foreach (var e in hunt.Especies)
-            {
-                var peso = Math.Max(0, e.Pontos) / total;
-                foreach (var l in c.Especies.Obter(e.PokeId)?.Loot ?? Array.Empty<LootEspecie>())
-                {
-                    var item = c.ItemPorNome(l.Nome);
-                    var itemId = item?.Id;
-                    Somar(new DropNaHunt(ChaveDoItem(itemId, l.Nome), itemId, string.IsNullOrEmpty(item?.Name) ? l.Nome : item.Name,
-                        FonteDrop.Especie, peso * l.Chance, peso * l.Chance * ((l.Min + l.Max) / 2)));
-                }
-            }
+        foreach (var (nome, porAbate) in Economia.PedrasPorAbate(hunt, c.Especies, c.Estagios, c.BonusLootPct))
+        {
+            var item = c.ItemPorNome(nome);
+            Somar(new DropNaHunt(ChaveDoItem(item?.Id, nome), item?.Id, string.IsNullOrEmpty(item?.Name) ? nome : item.Name,
+                FonteDrop.Especie, porAbate, porAbate));
+        }
         if (EhOutland(hunt))
         {
             var mult = c.Tier?.Mult ?? 1;

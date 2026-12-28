@@ -124,6 +124,23 @@ public sealed class DropsTests : IDisposable
         Assert.Contains("Boss Token", Tudo(v));
     }
 
+    [Theory]
+    [InlineData(VisaoDrops.Item)]
+    [InlineData(VisaoDrops.Hunt)]
+    public void Avisa_o_bonus_de_loot_que_ja_entra_nas_pedras(VisaoDrops visao)
+    {
+        var app = Criar();
+        string Dica()
+        {
+            var m = app.Drops(null);
+            return VistaDrops.Montar(m, PreferenciasAutomacao.Padrao, m.Tier, visao, null, null).DicaTier!;
+        }
+        app.Receber(Welcome(), 0);
+        Assert.DoesNotContain("bônus de loot", Dica());
+        app.Receber(Welcome(e => e["guildBonusPct"] = 10), 0);
+        Assert.EndsWith("As pedras já contam o seu bônus de loot de +10%.", Dica());
+    }
+
     [Fact]
     public void Multiplicador_do_tier_mostra_ate_tres_casas()
     {

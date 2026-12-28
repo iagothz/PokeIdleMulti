@@ -20,7 +20,8 @@ public sealed record EntradaEconomia(
     SessaoEconomia? Sessao,
     long FragmentosOvo,
     LimitesDoDia? Limites = null,
-    long Agora = 0);
+    long Agora = 0,
+    double BonusLootPct = 0);
 
 public sealed record ChanceDaBola(long BolaId, string Nome, double Preco, ChanceCalibrada Chance);
 
@@ -44,7 +45,8 @@ public sealed record EconomiaHunt(
     FatorCaptura? FatorCaptura,
     OvoShiny? OvoShiny,
     IReadOnlyList<LimiteDrop>? Limites = null,
-    long ZeraEmMs = 0);
+    long ZeraEmMs = 0,
+    double BonusLootPct = 0);
 
 public static class ServicoEconomia
 {
@@ -96,7 +98,7 @@ public static class ServicoEconomia
             BolasComEstoque(e.InventarioBolas),
             tentativas > 0 && e.Sessao is { } comTentativas ? (double)comTentativas.Capturas / tentativas : null,
             Shiny(e.ChanceShiny, bolasPorHora),
-            EconomiaAnalise.PedrasPorAbate(e.Hunt, e.Especies)
+            EconomiaAnalise.PedrasPorAbate(e.Hunt, e.Especies, e.BonusLootPct)
                 .Select(kv => new PedraPorHora(kv.Key, kv.Value * e.AbatesH))
                 .OrderByDescending(p => p.PorHora)
                 .ToList(),
@@ -105,7 +107,8 @@ public static class ServicoEconomia
             null,
             Ovo(e.Hunt, e.AbatesH, e.FragmentosOvo, e.Limites?.Do(Drops.FragmentoOvoShinyId), zeraEmMs),
             e.Limites?.Itens,
-            zeraEmMs);
+            zeraEmMs,
+            e.BonusLootPct);
     }
 
     public static double? ChanceMediaDaBola(IReadOnlyList<CapturaDaEspecie> capturas, long? bolaId)

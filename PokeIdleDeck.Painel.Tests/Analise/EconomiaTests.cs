@@ -97,6 +97,59 @@ public class EconomiaTests
         Perto(0.5 * 0.005, r["Darkness Stone"], 10);
     }
 
+    private static CatalogoEspecies CatalogoComRamos()
+    {
+        var c = new CatalogoEspecies();
+        c.AdicionarJson(J("""
+            [
+              {"pokeId":273,"name":"Seedot","type1":"GRASS","evolvesToId":274},
+              {"pokeId":274,"name":"Nuzleaf","type1":"GRASS","type2":"DARK","evolvesToId":275},
+              {"pokeId":275,"name":"Shiftry","type1":"GRASS","type2":"DARK","evolvesToId":0},
+              {"pokeId":479,"name":"Rotom","type1":"ELECTRIC","type2":"GHOST","evolvesToId":0},
+              {"pokeId":1479,"name":"Mow Rotom","type1":"ELECTRIC","type2":"GRASS","evolvesToId":0},
+              {"pokeId":8479,"name":"Heat Rotom","type1":"ELECTRIC","type2":"FIRE","evolvesToId":0},
+              {"pokeId":554,"name":"Darumaka","type1":"FIRE","evolvesToId":555},
+              {"pokeId":555,"name":"Darmanitan","type1":"FIRE","evolvesToId":0},
+              {"pokeId":8555,"name":"Darmanitan Zen","type1":"FIRE","type2":"PSYCHIC","evolvesToId":0},
+              {"pokeId":2011,"name":"Ancient Dragonair","type1":"DRAGON","evolvesToId":149},
+              {"pokeId":149,"name":"Dragonite","type1":"DRAGON","evolvesToId":0}
+            ]
+            """));
+        c.DefinirElos(new Dictionary<int, int> { [479] = 1479, [555] = 9999, [273] = 8479 });
+        c.DefinirRamos(new Dictionary<int, IReadOnlyList<int>> { [479] = [1479, 8479, 12479], [554] = [555, 8555] });
+        c.DefinirChancesPedra(new Dictionary<int, double> { [274] = 0.002, [275] = 0.005 });
+        return c;
+    }
+
+    [Theory]
+    [InlineData(479, "Thunder Stone", 0.002)]
+    [InlineData(1479, "Leaf Stone", 0.0035)]
+    [InlineData(8479, "Fire Stone", 0.0035)]
+    [InlineData(554, "Fire Stone", 0.002)]
+    [InlineData(555, "Fire Stone", 0.0035)]
+    [InlineData(8555, "Enigma Stone", 0.0035)]
+    [InlineData(273, "Leaf Stone", 0.002)]
+    [InlineData(274, "Leaf Stone", 0.002)]
+    [InlineData(275, "Darkness Stone", 0.005)]
+    [InlineData(2011, "Ancient Stone", 0.005)]
+    [InlineData(149, "Ancient Stone", 0.005)]
+    public void Pedras_seguem_os_ramos_e_a_tabela_de_Hoenn_do_jogo(int pokeId, string pedra, double chance)
+    {
+        var r = Economia.PedrasPorAbate(NovaHunt(new EspecieHunt(pokeId, 1)), CatalogoComRamos());
+        Perto(chance, r[pedra], 10);
+    }
+
+    [Fact]
+    public void Estagio_conta_ramos_e_ignora_destino_fora_do_catalogo()
+    {
+        var e = Economia.EstagiosEvolutivos(CatalogoComRamos());
+        Assert.Equal(new EstagioEvolutivo(0, 2), e[479]);
+        Assert.Equal(new EstagioEvolutivo(1, 2), e[8479]);
+        Assert.Equal(new EstagioEvolutivo(1, 2), e[555]);
+        Assert.Equal(new EstagioEvolutivo(0, 3), e[273]);
+        Assert.Equal(40, Economia.TetoDeCaptura(479, e));
+    }
+
     [Fact]
     public void Fragmento_de_ovo_shiny_por_degrau_a_partir_do_nivel_5000_nunca_no_Outland()
     {

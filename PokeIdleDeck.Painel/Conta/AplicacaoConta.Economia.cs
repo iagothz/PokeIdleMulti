@@ -44,6 +44,12 @@ public sealed partial class AplicacaoConta
         return validos;
     }
 
+    private double BonusLootPct()
+    {
+        var agora = _agora();
+        return Multiplicadores.Calcular(EntradaMultiplicadores.De(_estado.Bonus(agora), agora)).BonusLootPct;
+    }
+
     public EconomiaHunt? Economia()
     {
         if (!_estado.RecebeuWelcome)
@@ -71,7 +77,8 @@ public sealed partial class AplicacaoConta
             atual is null ? null : new SessaoEconomia(atual.Capturas, atual.Fugas, atual.Bolas.Values.Sum(), atual.MsAtivo),
             idFragmento is long id ? jogador.Itens.GetValueOrDefault(id.ToString(CultureInfo.InvariantCulture)) : 0,
             LimitesDeHoje(),
-            _agora()));
+            _agora(),
+            BonusLootPct()));
         var (amostras, fator) = CalibracaoDeCaptura(atual);
         var chances = bolas
             .Where(b => (b.CatchRate ?? 0) > 0)

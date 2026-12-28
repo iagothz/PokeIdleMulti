@@ -102,19 +102,6 @@ public class CatalogoTests
     }
 
     [Fact]
-    public void O_catalogo_guarda_o_loot_das_especies_como_probabilidade_por_abate()
-    {
-        var c = new CatalogoEspecies();
-        c.AdicionarJson(J("""
-            [{"pokeId":1,"name":"A","loot":[
-               {"name":"Leaf","chance":50000,"minCount":1,"maxCount":3},
-               {"name":"Nada","chance":0,"minCount":1,"maxCount":1},
-               {"name":"Misterio","chance":1000,"minCount":2,"maxCount":2}]}]
-            """));
-        Assert.Equal(new[] { new LootEspecie("Leaf", 0.5, 1, 3), new LootEspecie("Misterio", 0.01, 2, 2) }, c.Obter(1)!.Loot);
-    }
-
-    [Fact]
     public void Itens_por_id_e_por_nome()
     {
         var itens = Catalogos().Itens;
