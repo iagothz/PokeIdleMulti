@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Mercado;
@@ -21,7 +20,6 @@ public sealed class ServicoMercadoTests : IDisposable
     {
         foreach (var b in _abertos)
             b.Dispose();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }

@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
 using PokeIdleDeck.Painel.Configuracao;
@@ -28,7 +27,6 @@ public sealed class BestiarioContaTests : IDisposable
     public void Dispose()
     {
         _banco.Dispose();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }

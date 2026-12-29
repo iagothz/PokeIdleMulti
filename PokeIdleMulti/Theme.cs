@@ -101,6 +101,14 @@ internal static class Theme
             e.ArrowColor = Text;
             base.OnRenderArrow(e);
         }
+
+        protected override void OnRenderOverflowButtonBackground(ToolStripItemRenderEventArgs e)
+        {
+            var area = new Rectangle(Point.Empty, e.Item.Size);
+            using (var fundo = new SolidBrush(e.Item.Selected || e.Item.Pressed ? Hover : Bar))
+                e.Graphics.FillRectangle(fundo, area);
+            TextRenderer.DrawText(e.Graphics, "»", e.Item.Font, area, Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
     }
 
     private sealed class DarkColors : ProfessionalColorTable

@@ -155,6 +155,11 @@ de data do repositório (`vAAAA.MM.DD`).
 
 ### Corrigido
 
+- Top Catch e Automação: as tabelas usam o mesmo cabeçalho escuro das outras abas.
+- Cabeçalho da conta: em colunas estreitas, os botões que não cabiam (lives, voto e extensões) sumiam; agora ficam no
+  menu **»**.
+- Banco da conta: fechar o banco libera o arquivo na hora. Isso também acaba com a falha intermitente dos testes.
+- Autoteste: remove as extensões de teste das execuções anteriores, que enchiam o cabeçalho da conta 1.
 - Drops: as espécies mostram só as pedras de evolução dos tipos delas, o único loot que o jogo solta hoje. Os itens do
   catálogo antigo (Seed, Rubber Ball e outros) saíram da lista.
 - Economia e Drops: as pedras contam o bônus de loot ativo (loja, guild e evento), e a tela mostra de quanto ele é.

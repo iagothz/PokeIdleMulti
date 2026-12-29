@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Persistencia;
 
 namespace PokeIdleDeck.Painel.Tests.Persistencia;
@@ -9,7 +8,6 @@ public sealed class BancoContaTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }
@@ -24,6 +22,16 @@ public sealed class BancoContaTests : IDisposable
             Assert.Contains(("table", tabela), objetos);
         foreach (var indice in new[] { "porHunt", "porInicio", "porSegmento", "porUltimaVez", "porSumiuEm", "porEm", "porEspecie" })
             Assert.Contains(("index", indice), objetos);
+    }
+
+    [Fact]
+    public void Fechar_o_banco_libera_o_arquivo_na_hora()
+    {
+        var banco = BancoConta.Abrir(_pasta, "Ash");
+        banco.GravarMeta("x", "1");
+        banco.Dispose();
+        File.Delete(Path.Combine(_pasta, NomeArquivoConta.De("Ash")));
+        Assert.Empty(Directory.GetFiles(_pasta));
     }
 
     [Fact]

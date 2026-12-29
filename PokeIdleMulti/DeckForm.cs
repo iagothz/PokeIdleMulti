@@ -3616,6 +3616,7 @@ internal sealed partial class DeckForm : Form
                 $"+ {zoomedIn} · −− {zoomedOut} · no máximo o + apaga {top} · {_zoomButton.Text}");
             SetZoomAll(1);
 
+            await RemoverExtensoesDeTesteAsync();
             var folder = _store.CopyUnpacked(Path.Combine(_root, "ext-teste"));
             var info = await _store.InstallAsync(_panes[0].Profile!, folder);
             await RefreshExtensionButtonsAsync();
@@ -4929,6 +4930,8 @@ internal sealed partial class DeckForm : Form
             var headerPicture = Path.Combine(Path.GetTempPath(), "PokeIdleDeck-cabecalho.png");
             var shots = new List<Bitmap>();
             var cut = new Dictionary<DeckLayout, string>();
+            var noMenu = new Dictionary<DeckLayout, string>();
+            bool menuEscuro = true;
             foreach (var shape in new[] { DeckLayout.Grid, DeckLayout.Columns })
             {
                 SetLayout(shape);
@@ -4939,6 +4942,19 @@ internal sealed partial class DeckForm : Form
                 shots.Add(shot);
                 cut[shape] = string.Join(" ", header.Items.Cast<ToolStripItem>()
                     .Where(i => i.Available && i.Placement == ToolStripItemPlacement.None).Select(i => i.Text ?? i.ToolTipText));
+                noMenu[shape] = string.Join(" ", header.Items.Cast<ToolStripItem>()
+                    .Where(i => i.Available && i.Placement == ToolStripItemPlacement.Overflow).Select(i => i.Text ?? i.ToolTipText));
+                if (noMenu[shape].Length > 0)
+                {
+                    header.OverflowButton.ShowDropDown();
+                    await Task.Delay(200);
+                    var menu = header.OverflowButton.DropDown;
+                    using var imagem = new Bitmap(Math.Max(1, menu.Width), Math.Max(1, menu.Height));
+                    menu.DrawToBitmap(imagem, new Rectangle(Point.Empty, imagem.Size));
+                    imagem.Save(Path.Combine(Path.GetTempPath(), "PokeIdleDeck-cabecalho-menu.png"));
+                    menuEscuro &= imagem.GetPixel(4, 4).GetBrightness() < 0.3f && imagem.GetPixel(imagem.Width - 5, imagem.Height - 5).GetBrightness() < 0.3f;
+                    header.OverflowButton.HideDropDown();
+                }
             }
             SetLayout(DeckLayout.Grid);
             using (var both = new Bitmap(shots.Max(b => b.Width), shots.Sum(b => b.Height) + 8))
@@ -4952,9 +4968,9 @@ internal sealed partial class DeckForm : Form
                 both.Save(headerPicture);
             }
             shots.ForEach(b => b.Dispose());
-            Check("cabeçalho: botões maiores, e nenhum some (em colunas sai o \"rodando há\" e o voto fica só 🗳)",
-                cut[DeckLayout.Grid].Length == 0 && cut[DeckLayout.Columns].Length == 0 && _panes[0].VoteText == "🗳 2 h 05 min",
-                $"cortados na grade='{cut[DeckLayout.Grid]}' em colunas='{cut[DeckLayout.Columns]}' (imagem em {headerPicture})");
+            Check("cabeçalho: botões maiores, e nenhum some (em colunas sai o \"rodando há\" e o que não cabe vai para o menu »)",
+                menuEscuro && cut[DeckLayout.Grid].Length == 0 && noMenu[DeckLayout.Grid].Length == 0 && cut[DeckLayout.Columns].Length == 0 && _panes[0].VoteText == "🗳 2 h 05 min",
+                $"cortados na grade='{cut[DeckLayout.Grid]}' em colunas='{cut[DeckLayout.Columns]}' no menu »='{noMenu[DeckLayout.Columns]}' menu escuro={menuEscuro} (imagem em {headerPicture})");
             try
             {
                 Check("Kick responde se a live está no ar (precisa de internet)", await KickLive.IsLiveAsync("biscoitao") is not null);

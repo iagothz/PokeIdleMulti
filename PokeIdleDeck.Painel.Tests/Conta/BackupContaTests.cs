@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Dominio.Sessao;
@@ -26,7 +25,6 @@ public sealed class BackupContaTests : IDisposable
     public void Dispose()
     {
         _banco.Dispose();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }

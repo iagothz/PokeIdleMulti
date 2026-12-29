@@ -527,6 +527,19 @@ internal sealed partial class DeckForm
         bmp.Save(Path.Combine(Path.GetTempPath(), arquivo));
     }
 
+    private async Task RemoverExtensoesDeTesteAsync()
+    {
+        var perfis = _panes.Select(p => p.Profile).OfType<Microsoft.Web.WebView2.Core.CoreWebView2Profile>().ToList();
+        foreach (var perfil in perfis)
+            foreach (var extensao in await perfil.GetBrowserExtensionsAsync())
+                if (_store.Find(extensao.Id) is not null)
+                    await extensao.RemoveAsync();
+        await _store.CleanupAsync(perfis);
+    }
+
+    private static IEnumerable<ListView> TabelasDe(Control raiz) =>
+        raiz.Controls.Cast<Control>().SelectMany(c => c is ListView lv ? [lv] : TabelasDe(c));
+
     private async Task SelfTestTopCatchAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval, string socket)
     {
         string semana = TopCatch.SemanaDe(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -543,6 +556,10 @@ internal sealed partial class DeckForm
         check("painel: a aba Top Catch desenha o placar da semana e onde pegar",
             desenhou && _painel.TextoDaAbaTopCatch.Contains("Próximo marco"),
             $"texto='{Resumir(_painel.TextoDaAbaTopCatch)}'");
+        var tabelas = TabelasDe(_painel).ToList();
+        check("painel: todas as tabelas têm o cabeçalho escuro",
+            tabelas.Count > 0 && tabelas.All(t => t.OwnerDraw),
+            $"tabelas={tabelas.Count} claras={string.Join(" / ", tabelas.Where(t => !t.OwnerDraw).Select(t => string.Join(",", t.Columns.Cast<ColumnHeader>().Select(c => c.Text))))}");
         _painel.Aba = abaAntes;
     }
 
