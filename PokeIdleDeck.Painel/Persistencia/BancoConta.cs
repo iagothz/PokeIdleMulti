@@ -58,6 +58,7 @@ public sealed class BancoConta : IDisposable
             DataSource = caminho,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Cache = SqliteCacheMode.Private,
+            Pooling = false,
         }.ToString());
         try
         {

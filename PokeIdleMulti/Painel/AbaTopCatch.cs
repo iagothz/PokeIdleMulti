@@ -119,22 +119,4 @@ internal sealed class AbaTopCatch : UserControl
     }
 
     private static Button Botao(string texto) => ControlesPainel.Botao(texto);
-
-    private static ListView Tabela(params (string Titulo, int Largura, HorizontalAlignment Alinhamento)[] colunas)
-    {
-        var lv = new ListView
-        {
-            View = View.Details,
-            FullRowSelect = true,
-            HeaderStyle = ColumnHeaderStyle.Nonclickable,
-            BackColor = Theme.Bar,
-            ForeColor = Theme.Text,
-            BorderStyle = BorderStyle.None,
-            Scrollable = false,
-            Margin = new Padding(2, 6, 2, 4),
-        };
-        foreach (var (titulo, largura, alinhamento) in colunas)
-            lv.Columns.Add(titulo, largura, alinhamento);
-        return lv;
-    }
 }

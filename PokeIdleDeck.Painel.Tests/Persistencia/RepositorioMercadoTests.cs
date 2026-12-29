@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Persistencia;
 using PokeIdleDeck.Painel.Registro;
@@ -38,7 +37,6 @@ public sealed class RepositorioMercadoTests : IDisposable
     public void Dispose()
     {
         _banco.Dispose();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }

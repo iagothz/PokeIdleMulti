@@ -22,17 +22,7 @@ internal sealed class AbaAutomacao : UserControl
     private readonly TextBox _margem = Campo();
     private readonly Label _textoRecomendacao = Rotulo(Theme.Muted);
     private readonly Label _tituloComandos = Titulo("Últimas ações");
-    private readonly ListView _comandos = new()
-    {
-        View = View.Details,
-        HeaderStyle = ColumnHeaderStyle.Nonclickable,
-        BackColor = Theme.Bar,
-        ForeColor = Theme.Text,
-        BorderStyle = BorderStyle.None,
-        Scrollable = false,
-        FullRowSelect = true,
-        Margin = new Padding(2, 4, 2, 4),
-    };
+    private readonly ListView _comandos = Tabela(("Ação", 200, HorizontalAlignment.Left), ("Hora", 70, HorizontalAlignment.Left), ("Origem", 80, HorizontalAlignment.Left), ("Situação", 90, HorizontalAlignment.Left));
     private ModeloConta? _modelo;
     private bool _emEdicao;
     private string? _nickDaEdicao;
@@ -69,10 +59,6 @@ internal sealed class AbaAutomacao : UserControl
         foreach (var o in VistaAutomacao.Criterios)
             _criterio.Items.Add(o.Texto);
         _autoVenda.CheckedChanged += (_, _) => MudarAutoVenda();
-        _comandos.Columns.Add("Ação", 200);
-        _comandos.Columns.Add("Hora", 70);
-        _comandos.Columns.Add("Origem", 80);
-        _comandos.Columns.Add("Situação", 90);
         _cancelar.Click += (_, _) => CancelarViagem?.Invoke();
         _criterio.SelectedIndexChanged += (_, _) =>
         {

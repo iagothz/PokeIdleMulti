@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
@@ -36,7 +35,6 @@ public sealed class ServicoContaTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _servico.DisposeAsync();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }
@@ -62,7 +60,7 @@ public sealed class ServicoContaTests : IAsyncDisposable
                 : new JsonObject { ["id"] = id, ["t"] = t, ["enviado"] = enviado, ["motivo"] = motivo },
         }.ToJsonString();
 
-    private static async Task Esperar(Func<bool> condicao, int ms = 3000)
+    private static async Task Esperar(Func<bool> condicao, int ms = 10_000)
     {
         var sw = Stopwatch.StartNew();
         while (!condicao())

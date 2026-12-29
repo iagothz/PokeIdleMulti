@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using PokeIdleDeck.Painel.Dominio.Sessao;
 using PokeIdleDeck.Painel.Persistencia;
 using PokeIdleDeck.Painel.Registro;
@@ -22,7 +21,6 @@ public sealed class RepositorioSessoesTests : IDisposable
     public void Dispose()
     {
         _banco.Dispose();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }

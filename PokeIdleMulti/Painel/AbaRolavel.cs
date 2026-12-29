@@ -54,36 +54,7 @@ internal abstract class AbaRolavel : UserControl
 
     protected static FlowLayoutPanel Linha() => new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(2, 2, 2, 2) };
 
-    protected static ListView Tabela(params (string Titulo, int Largura, HorizontalAlignment Alinhamento)[] colunas)
-    {
-        var lv = new ListView
-        {
-            View = View.Details,
-            FullRowSelect = true,
-            HeaderStyle = ColumnHeaderStyle.Nonclickable,
-            BackColor = Theme.Bar,
-            ForeColor = Theme.Text,
-            BorderStyle = BorderStyle.None,
-            Scrollable = false,
-            OwnerDraw = true,
-            Margin = new Padding(2, 6, 2, 4),
-        };
-        foreach (var (titulo, largura, alinhamento) in colunas)
-            lv.Columns.Add(titulo, largura, alinhamento);
-        lv.DrawColumnHeader += (_, e) =>
-        {
-            using var fundo = new SolidBrush(Theme.Back);
-            e.Graphics.FillRectangle(fundo, e.Bounds);
-            using var linha = new Pen(Theme.Border);
-            e.Graphics.DrawLine(linha, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | (e.Header!.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
-            var area = new Rectangle(e.Bounds.X + 4, e.Bounds.Y, e.Bounds.Width - 8, e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text, lv.Font, area, Theme.Muted, flags);
-        };
-        lv.DrawItem += (_, e) => e.DrawDefault = true;
-        lv.DrawSubItem += (_, e) => e.DrawDefault = true;
-        return lv;
-    }
+    protected static ListView Tabela(params (string Titulo, int Largura, HorizontalAlignment Alinhamento)[] colunas) => ControlesPainel.Tabela(colunas);
 
     protected static void Preencher(ListView lv, IReadOnlyList<ListViewItem> itens)
     {

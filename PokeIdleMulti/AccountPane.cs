@@ -65,7 +65,12 @@ internal sealed class AccountPane : UserControl
         Theme.Style(_header);
         _header.Dock = DockStyle.Top;
         _header.Padding = new Padding(6, 2, 4, 2);
-        _header.CanOverflow = false;
+        _header.CanOverflow = true;
+        _header.OverflowButton.DropDown.BackColor = Theme.Bar;
+        _header.OverflowButton.DropDown.ForeColor = Theme.Text;
+        _header.OverflowButton.ToolTipText = "Botões que não couberam";
+        foreach (var fixo in new ToolStripItem[] { _dot, _name, _info, _power, _focus, _reload, _mute })
+            fixo.Overflow = ToolStripItemOverflow.Never;
         // Letra e ícones maiores que o padrão de 9 pt: com 4 contas na tela, os botões ficavam pequenos demais.
         _header.Font = new Font("Segoe UI", 10f);
         _header.ImageScalingSize = new Size(20, 20);
@@ -1000,7 +1005,8 @@ internal sealed class AccountPane : UserControl
             button.Click += (_, _) =>
             {
                 var bounds = button.Bounds;
-                PopupRequested?.Invoke(this, extension, _header.PointToScreen(new Point(bounds.Right, bounds.Bottom)));
+                var dono = button.GetCurrentParent() ?? _header;
+                PopupRequested?.Invoke(this, extension, dono.PointToScreen(new Point(bounds.Right, bounds.Bottom)));
             };
             _extensionItems.Add(button);
             _header.Items.Add(button);
@@ -1079,7 +1085,7 @@ internal sealed class AccountPane : UserControl
             if (Needed() > room)
                 return true;
             _header.PerformLayout();
-            return _header.Items.Cast<ToolStripItem>().Any(i => i.Available && i.Placement == ToolStripItemPlacement.None);
+            return _header.Items.Cast<ToolStripItem>().Any(i => i.Available && i.Placement != ToolStripItemPlacement.Main);
         }
         var buttons = _header.Items.Cast<ToolStripItem>().Where(i => i.Alignment == ToolStripItemAlignment.Right).ToList();
         buttons.ForEach(b => Roomy(b));

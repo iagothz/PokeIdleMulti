@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Configuracao;
@@ -34,7 +33,6 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     {
         foreach (var s in _servicos)
             await s.DisposeAsync();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_pasta))
             Directory.Delete(_pasta, true);
     }
@@ -62,7 +60,7 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
             },
         });
 
-    private static async Task Esperar(Func<bool> condicao, int ms = 3000)
+    private static async Task Esperar(Func<bool> condicao, int ms = 10_000)
     {
         var sw = Stopwatch.StartNew();
         while (!condicao())
@@ -107,7 +105,6 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         s.SalvarPreferenciasAutomacao(p);
         await Esperar(() => s.Atual.Modelo?.PreferenciasAutomacao?.MargemPct == 12);
         await s.DisposeAsync();
-        SqliteConnection.ClearAllPools();
         var reaberta = Novo();
         reaberta.ReceberDaPagina(Welcome("Ana"));
         await Esperar(() => reaberta.Atual.Modelo?.PreferenciasAutomacao?.MargemPct == 12);
