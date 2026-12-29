@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using PokeIdleDeck.Painel.Analise;
 using PokeIdleDeck.Painel.Apresentacao;
-using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Configuracao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Dominio;
@@ -57,37 +56,6 @@ public class VistaTopCatchTests
         var v = VistaTopCatch.Montar(Cenario().Modelo(), _agora);
         Assert.Contains(v.OndePegar.Linhas, l => l.Hunt.StartsWith("Oddish", StringComparison.Ordinal));
         Assert.Contains(v.OndePegar.Linhas, l => l.Hunt.StartsWith("Geodude", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Cacando_devolve_o_alvo_so_indo_ou_cacando()
-    {
-        var alvo = new AlvoTopCatch("oddish", "Oddish", 5, new[] { 43 });
-        ModeloAutomacao Com(FaseCaca f) => new(true, true, null, null, [], null, new StatusCaca(f, alvo, null, 1, []));
-        Assert.Equal("Oddish", VistaTopCatch.Cacando(Com(FaseCaca.Indo)));
-        Assert.Equal("Oddish", VistaTopCatch.Cacando(Com(FaseCaca.Cacando)));
-        Assert.Null(VistaTopCatch.Cacando(Com(FaseCaca.Concluido)));
-        Assert.Null(VistaTopCatch.Cacando(null));
-    }
-
-    [Fact]
-    public void Faixa_mostra_cacando_quando_a_caca_esta_ativa()
-    {
-        var alvo = new AlvoTopCatch("oddish", "Oddish", 5, new[] { 43 });
-        var m = Cenario().Modelo() with { };
-        var com = m with { Automacao = new ModeloAutomacao(true, true, null, null, [], null, new StatusCaca(FaseCaca.Cacando, alvo, null, 1, [])) };
-        Assert.Contains(VistaSessao.Faixa(com), i => i.Rotulo == "Top Catch" && i.Valor == "caçando Oddish");
-        Assert.DoesNotContain(VistaSessao.Faixa(m), i => i.Rotulo == "Top Catch");
-    }
-
-    [Fact]
-    public void Ligar_caca_desliga_farm()
-    {
-        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, Farm = new PreferenciasFarm(true, "70013", "Bike") };
-        var novo = VistaTopCatch.LigarCaca(p, true);
-        Assert.True(novo.TopCatch.Ligado);
-        Assert.False(novo.Farm.Ligado);
-        Assert.True(VistaTopCatch.LigarCaca(p, false).Farm.Ligado);
     }
 
     [Fact]

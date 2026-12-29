@@ -303,7 +303,7 @@ public sealed partial class AplicacaoConta
             HuntDasAnalises(atual, jogador),
             ativo is not null)
         {
-            Automacao = Automacao.Modelo() with { Aviso = _avisoAutomacao },
+            Automacao = Automacao.Modelo(),
             TopCatch = MontarTopCatchMemo(jogador),
             Shinies = _estado.RecebeuWelcome ? MontarShiniesMemo(agora) : null,
             PreferenciasAutomacao = _preferenciasAutomacao,
@@ -432,7 +432,7 @@ public sealed partial class AplicacaoConta
     {
         if (_cacheRanking is null || jogador?.Level is not double nivel || ativo is null)
             return null;
-        return Recomendacoes.Recomendar(_cacheRanking.Linhas, atual?.HuntSlug ?? jogador.HuntSlug, _preferenciasAutomacao.CriterioRecomendacao, nivel, _preferenciasAutomacao.MargemRecomendacao);
+        return Recomendacoes.Recomendar(_cacheRanking.Linhas, atual?.HuntSlug ?? jogador.HuntSlug, _preferenciasAutomacao.Criterio, nivel, _preferenciasAutomacao.MargemRecomendacao);
     }
 
     private EstadoJogo NovoEstado()

@@ -99,8 +99,6 @@ internal sealed class PainelLateral : UserControl
         _abas.TabPages["hunts"]!.Controls.Add(_abaHunts);
         _abas.TabPages["topcatch"]!.Controls.Add(_abaTopCatch);
         _abaTopCatch.AtualizarPedido += () => TopCatchPedido?.Invoke();
-        _abaTopCatch.PularHunt += slug => PularHuntTopCatch?.Invoke(slug);
-        _abaTopCatch.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abas.TabPages["automacao"]!.Controls.Add(_abaAutomacao);
         _abas.TabPages["progresso"]!.Controls.Add(_abaProgresso);
         _abas.TabPages["time"]!.Controls.Add(_abaTime);
@@ -120,7 +118,6 @@ internal sealed class PainelLateral : UserControl
         _abaProgresso.MetaAlterada += nivel => MetaAlterada?.Invoke(nivel);
         _abaAutomacao.PreferenciasAlteradas += (mudar, nick) => PreferenciasAutomacaoAlteradas?.Invoke(mudar, nick);
         _abaAutomacao.CancelarViagem += () => CancelarViagem?.Invoke();
-        _abaAutomacao.RetomarPedido += () => RetomarAutomacaoPedido?.Invoke();
         _abaHunts.FiltrosAlterados += f => FiltrosHuntsAlterados?.Invoke(f);
         _abaHunts.ViajarPedido += slug => ViajarPedido?.Invoke(slug);
         _ladoAviso.Controls.Add(_entendi);
@@ -202,8 +199,6 @@ internal sealed class PainelLateral : UserControl
 
     public event Action<Func<PreferenciasMercado, PreferenciasMercado>, string?>? PreferenciasMercadoAlteradas;
 
-    public event Action<string>? PularHuntTopCatch;
-
     public event Action<Func<PreferenciasAutomacao, PreferenciasAutomacao>, string?>? PreferenciasAutomacaoAlteradas;
 
     internal string TextoDaAbaTopCatch => _abaTopCatch.TextoDaAba;
@@ -229,8 +224,6 @@ internal sealed class PainelLateral : UserControl
     };
 
     public event Action? CancelarViagem;
-
-    public event Action? RetomarAutomacaoPedido;
 
     public event Action<string>? ViajarPedido;
 
@@ -313,7 +306,7 @@ internal sealed class PainelLateral : UserControl
         _abaSessao.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _abaHunts.Mostrar(modelo);
         _abaTopCatch.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        _abaAutomacao.Mostrar(modelo, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _abaAutomacao.Mostrar(modelo);
         _ultimoModelo = modelo;
         MostrarAbaSobDemanda();
     }

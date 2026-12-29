@@ -219,8 +219,6 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
 
     public void PedirTopCatch(bool ranking) => NoLaco(() => _aplicacao.Automacao.PedirTopCatch(ranking));
 
-    public void PularHuntTopCatch(string slug) => NoLaco(() => _aplicacao.Automacao.PularHuntTopCatch(slug));
-
     public Task<T> Consultar<T>(Func<AplicacaoConta, T> consulta)
     {
         var resposta = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -250,10 +248,6 @@ public sealed class ServicoConta : IAsyncDisposable, IConsultaConta
         comando is not null && Comandos.DeLeitura.Contains(comando.T)
             ? EnviarAsync(comando, ct)
             : Task.FromResult(Registrar(new ResultadoComando(0, comando?.T ?? "", false, MotivoRecusa.Invalido)));
-
-    public void PausarAutomacao(DateTimeOffset ate) => NoLaco(() => _aplicacao.PausarAutomacao(ate.ToUnixTimeMilliseconds()));
-
-    public void RetomarAutomacao() => NoLaco(_aplicacao.RetomarAutomacao);
 
     private void LerConexao(string bruto)
     {

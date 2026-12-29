@@ -84,35 +84,6 @@ public sealed class DropsTests : IDisposable
     }
 
     [Fact]
-    public void Farmar_item_desliga_topcatch()
-    {
-        var p = PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, TopCatch = PreferenciasAutomacao.Padrao.TopCatch with { Ligado = true } };
-        var farmando = VistaDrops.Farmar(p, "70013", "Bicycle Fragment");
-        Assert.Equal(new PreferenciasFarm(true, "70013", "Bicycle Fragment"), farmando.Farm);
-        Assert.False(farmando.TopCatch.Ligado);
-        var parado = VistaDrops.PararFarm(farmando);
-        Assert.False(parado.Farm.Ligado);
-        Assert.Equal("70013", parado.Farm.Item);
-    }
-
-    [Fact]
-    public void Farmando_mostra_aviso_e_botao_de_parar()
-    {
-        var app = Criar();
-        app.Receber(ComOutland(), 0);
-        var m = app.Drops(null);
-        var p = VistaDrops.Farmar(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }, "70013", "Bicycle Fragment");
-        var v = VistaDrops.Montar(m, p, m.Tier, VisaoDrops.Item, "70013", null);
-        Assert.Equal("Parar de farmar", v.BotaoFarm);
-        Assert.StartsWith("Farmando Bicycle Fragment", v.AvisoFarm);
-        Assert.Null(v.AvisoDesligada);
-        var desligada = VistaDrops.Montar(m, PreferenciasAutomacao.Padrao, m.Tier, VisaoDrops.Item, "70013", null);
-        Assert.Equal("Farmar este item", desligada.BotaoFarm);
-        Assert.False(desligada.FarmHabilitado);
-        Assert.NotNull(desligada.AvisoDesligada);
-    }
-
-    [Fact]
     public void Visao_por_hunt_lista_os_drops_da_hunt()
     {
         var app = Criar();
@@ -222,7 +193,7 @@ public sealed class DropsTests : IDisposable
     }
 
     [Fact]
-    public void So_a_aba_pede_o_limite_ao_jogo_e_a_automacao_nao()
+    public void So_a_aba_pede_o_limite_ao_jogo_e_o_tique_nao()
     {
         var enviados = new List<string>();
         var app = Criar();
@@ -234,7 +205,7 @@ public sealed class DropsTests : IDisposable
         app.Drops(null);
         Assert.Empty(enviados);
         app.Receber(ComOutland(), 0);
-        app.DestinoFarm("70013", null);
+        app.TiqueAutomacao();
         Assert.Empty(enviados);
         app.Drops(null);
         app.Drops(null);

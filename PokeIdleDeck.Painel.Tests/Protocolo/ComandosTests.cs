@@ -22,10 +22,6 @@ public class ComandosTests
     public void Aceita_so_os_tipos_da_lista_branca_com_os_campos_esperados()
     {
         Assert.True(Aceita("""{"t":"hunt.select","slug":"pineco-1"}"""));
-        Assert.True(Aceita("""{"t":"team.active","pokemonId":"42"}"""));
-        Assert.True(Aceita("""{"t":"outland.tier","tier":140}"""));
-        Assert.False(Aceita("""{"t":"outland.tier","tier":7}"""));
-        Assert.False(Aceita("""{"t":"outland.tier","tier":101.5}"""));
         Assert.False(Aceita("""{"t":"chat.send","texto":"oi"}"""));
         Assert.False(Aceita("""{"t":"hello","token":"x"}"""));
         Assert.False(Aceita("""{"t":"hunt.select","slug":"../x"}"""));
@@ -90,11 +86,9 @@ public class ComandosTests
     public void Fabricas_montam_o_json_que_o_jogo_espera_e_recusam_valores_invalidos()
     {
         Assert.Equal("""{"t":"hunt.select","slug":"pineco-1"}""", Comando.HuntSelect("pineco-1")!.ParaJson());
-        Assert.Equal("""{"t":"team.active","pokemonId":"42"}""", Comando.TeamActive("42")!.ParaJson());
         Assert.Equal("""{"t":"topcatch.pedir"}""", Comando.TopCatchPedir().ParaJson());
         Assert.Equal("""{"t":"ranking.pedir","aba":"capturas"}""", Comando.RankingPedir().ParaJson());
         Assert.Null(Comando.HuntSelect("../x"));
-        Assert.Null(Comando.OutlandTier(7));
     }
 
     [Fact]
@@ -105,25 +99,4 @@ public class ComandosTests
         Assert.Equal(7, env.GetProperty("id").GetInt32());
         Assert.Equal("topcatch.pedir", env.GetProperty("comando").GetProperty("t").GetString());
     }
-
-    [Theory]
-    [InlineData("""{"t":"passe.resgatar"}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"tudo","dia":"2026-12-11","n":0}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":1,"categoria":"tudo","dia":"2026-12-11","n":0}""")]
-    [InlineData("""{"t":"prey.escolher","cartela":0,"dia":"2026-12-11","pk":4}""")]
-    public void Passe_e_prey_gratis_passam(string json) => Assert.True(Aceita(json));
-
-    [Theory]
-    [InlineData("""{"t":"passe.comprarVip"}""")]
-    [InlineData("""{"t":"passe.resgatar","vip":true}""")]
-    [InlineData("""{"t":"prey.desbloquear"}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"pokemon","dia":"2026-12-11","n":0}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"bonus","dia":"2026-12-11","n":0}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"estrelas","dia":"2026-12-11","n":0}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"tudo","dia":"2026-12-11","n":1}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":2,"categoria":"tudo","dia":"2026-12-11","n":0}""")]
-    [InlineData("""{"t":"prey.roletar","cartela":0,"categoria":"tudo","dia":"hoje","n":0}""")]
-    [InlineData("""{"t":"prey.escolher","cartela":0,"dia":"2026-12-11"}""")]
-    [InlineData("""{"t":"prey.escolher","cartela":0,"dia":"2026-12-11","pk":0}""")]
-    public void Passe_e_prey_pagos_ou_invalidos_nao_passam(string json) => Assert.False(Aceita(json));
 }

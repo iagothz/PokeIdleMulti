@@ -6,27 +6,21 @@ namespace PokeIdleDeck.Painel.Tests.Automacao;
 
 public class EmissorTests
 {
-    private static PreferenciasAutomacao Prefs(ModoAutomacao modo = ModoAutomacao.Automatico) =>
-        PreferenciasAutomacao.Padrao with { Modo = modo, Viagem = true };
-
-    private static Guardiao G(Func<PreferenciasAutomacao>? prefs = null, Func<bool>? conectado = null, Func<long?>? pausaAte = null, Func<long>? agora = null) =>
-        new(prefs ?? (() => Prefs()), conectado ?? (() => true), () => false, pausaAte ?? (() => null), agora ?? (() => 0));
+    private static Guardiao G(Func<bool>? conectado = null) => new(conectado ?? (() => true), () => false);
 
     [Fact]
-    public void Envia_em_automatico_e_registra_o_resultado()
+    public void Envia_o_clique_do_usuario_e_registra_o_resultado()
     {
         var log = new LogMemoria();
         var postados = new List<(int Id, Comando C)>();
-        var modo = ModoAutomacao.Manual;
-        var e = new Emissor((id, c) => { postados.Add((id, c)); return SituacaoComando.Enviado; }, G(() => Prefs(modo)), () => 5, log);
-        Assert.False(e.Enviar(Comando.HuntSelect("a"), "viagem"));
-        Assert.Empty(e.Historico());
-        modo = ModoAutomacao.Automatico;
-        Assert.True(e.Enviar(Comando.HuntSelect("a"), "viagem"));
-        Assert.False(e.Enviar(Comando.HuntSelect("../x"), "viagem"));
+        var e = new Emissor((id, c) => { postados.Add((id, c)); return SituacaoComando.Enviado; }, G(), () => 5, log);
+        Assert.False(e.Enviar(Comando.HuntSelect("a"), "rotacao"));
+        Assert.Empty(postados);
+        Assert.Equal((SituacaoComando.Segurado, "só com o seu clique"), (e.Historico()[0].Situacao, e.Historico()[0].Motivo));
+        Assert.True(e.Enviar(Comando.HuntSelect("a"), "usuario"));
+        Assert.False(e.Enviar(Comando.HuntSelect("../x"), "usuario"));
         Assert.Single(postados);
-        Assert.Equal(1, postados[0].Id);
-        e.AoResultado(1, false, MotivoRecusa.Limite);
+        e.AoResultado(postados[0].Id, false, MotivoRecusa.Limite);
         var r = e.Historico()[0];
         Assert.Equal(SituacaoComando.Recusado, r.Situacao);
         Assert.Equal("limite", r.Motivo);
@@ -35,24 +29,19 @@ public class EmissorTests
     }
 
     [Fact]
-    public void Recomendar_registra_simulado_sem_postar()
+    public void Postador_que_nao_envia_devolve_false()
     {
-        var log = new LogMemoria();
-        var postados = 0;
-        var e = new Emissor((_, _) => { postados++; return SituacaoComando.Enviado; }, G(() => Prefs(ModoAutomacao.Recomendar)), () => 0, log);
-        Assert.True(e.Enviar(Comando.HuntSelect("a"), "viagem"));
-        Assert.Equal(0, postados);
-        Assert.Equal(SituacaoComando.Simulado, e.Historico()[0].Situacao);
-        Assert.Equal(SituacaoComando.Simulado, e.UltimaSituacao);
-        Assert.Contains(log.Linhas, l => l.Msg == "Comando simulado");
+        var e = new Emissor((_, _) => SituacaoComando.Recusado, G(), () => 0, new LogMemoria());
+        Assert.False(e.Enviar(Comando.HuntSelect("a"), "usuario"));
+        Assert.Equal(SituacaoComando.Recusado, e.UltimaSituacao);
     }
 
     [Fact]
     public void Escrita_segurada_vira_Segurado_com_motivo_e_devolve_false()
     {
         var postados = 0;
-        var e = new Emissor((_, _) => { postados++; return SituacaoComando.Enviado; }, G(conectado: () => false), () => 0, new LogMemoria());
-        Assert.False(e.Enviar(Comando.HuntSelect("a"), "viagem"));
+        var e = new Emissor((_, _) => { postados++; return SituacaoComando.Enviado; }, G(() => false), () => 0, new LogMemoria());
+        Assert.False(e.Enviar(Comando.HuntSelect("a"), "usuario"));
         Assert.Equal(0, postados);
         var r = Assert.Single(e.Historico());
         Assert.Equal(SituacaoComando.Segurado, r.Situacao);
@@ -64,33 +53,15 @@ public class EmissorTests
     {
         var log = new LogMemoria();
         var agora = 0L;
-        var e = new Emissor((_, _) => SituacaoComando.Enviado, G(conectado: () => false), () => agora, log);
+        var e = new Emissor((_, _) => SituacaoComando.Enviado, G(() => false), () => agora, log);
         for (var i = 0; i < 50; i++)
         {
             agora = i * 1000;
-            e.Enviar(Comando.HuntSelect("a"), "viagem");
+            e.Enviar(Comando.HuntSelect("a"), "usuario");
         }
         var r = Assert.Single(e.Historico());
         Assert.Equal(49_000, r.Em);
         Assert.Single(log.Linhas, l => l.Msg == "Comando segurado");
-    }
-
-    [Fact]
-    public void Cinco_falhas_de_escrita_disparam_Recuou_e_leituras_nao_contam()
-    {
-        var e = new Emissor((_, _) => SituacaoComando.Enviado, G(), () => 0, new LogMemoria());
-        MotivoRecusa? recuou = null;
-        e.Recuou += m => recuou = m;
-        e.Enviar(Comando.TopCatchPedir(), "top-catch");
-        for (var i = 0; i < 5; i++)
-            e.AoResultado(1, false, MotivoRecusa.Erro);
-        Assert.Null(recuou);
-        for (var i = 0; i < 5; i++)
-        {
-            e.Enviar(Comando.HuntSelect("h" + i), "viagem");
-            e.AoResultado(e.ProximoId - 1, false, MotivoRecusa.Timeout);
-        }
-        Assert.Equal(MotivoRecusa.Timeout, recuou);
     }
 
     [Fact]
@@ -104,19 +75,18 @@ public class EmissorTests
     }
 
     [Fact]
-    public void Leitura_vai_mesmo_em_manual()
+    public void Leitura_vai_mesmo_sem_conexao()
     {
-        var e = new Emissor((_, _) => SituacaoComando.Enviado, G(() => Prefs(ModoAutomacao.Manual)), () => 0, new LogMemoria());
+        var e = new Emissor((_, _) => SituacaoComando.Enviado, G(() => false), () => 0, new LogMemoria());
         Assert.True(e.Enviar(Comando.TopCatchPedir(), "top-catch"));
     }
 
     [Fact]
     public void Resumos_iguais_aos_da_extensao()
     {
-        Assert.Equal("Outland 50", Emissor.Resumir(Comando.OutlandTier(150)!));
         Assert.Equal("lista do Top Catch", Emissor.Resumir(Comando.TopCatchPedir()));
         Assert.Equal("ranking do Top Catch", Emissor.Resumir(Comando.RankingPedir()));
-        Assert.Equal("7", Emissor.Resumir(Comando.TeamActive("7")!));
+        Assert.Equal("a", Emissor.Resumir(Comando.HuntSelect("a")!));
     }
 
     [Fact]
@@ -127,7 +97,7 @@ public class EmissorTests
         for (var i = 0; i < 25; i++)
         {
             agora = i;
-            e.Enviar(Comando.HuntSelect("h" + i), "viagem");
+            e.Enviar(Comando.HuntSelect("h" + i), "usuario");
         }
         Assert.Equal(Emissor.MaximoRegistros, e.Historico().Count);
         Assert.Equal("h24", e.Historico()[0].Resumo);
@@ -139,7 +109,7 @@ public class EmissorTests
         var leituras = 0;
         var fim = new TaskCompletionSource();
         var p = new PostadorJogo(_ => { leituras++; return Task.FromResult(new ResultadoComando(9, "topcatch.pedir", true, null)); }, a => { a(); fim.TrySetResult(); }, new LogMemoria());
-        var e = new Emissor(p.Postar, G(() => Prefs(ModoAutomacao.Manual)), () => 0, new LogMemoria());
+        var e = new Emissor(p.Postar, G(), () => 0, new LogMemoria());
         p.Resultado += e.AoResultado;
         Assert.True(e.Enviar(Comando.TopCatchPedir(), "top-catch"));
         await fim.Task.WaitAsync(TimeSpan.FromSeconds(5));

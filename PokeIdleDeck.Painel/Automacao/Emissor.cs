@@ -10,7 +10,6 @@ public enum SituacaoComando
     Enviado,
     Confirmado,
     Recusado,
-    Simulado,
     Segurado,
 }
 
@@ -42,10 +41,6 @@ public sealed class Emissor
 
     public SituacaoComando? UltimaSituacao { get; private set; }
 
-    public event Action<MotivoRecusa>? Recuou;
-
-    public event Action<string>? Recusou;
-
     public bool Enviar(Comando? comando, string origem)
     {
         if (comando is null)
@@ -53,17 +48,8 @@ public sealed class Emissor
             _log.Error("Comando fora do esquema não enviado", Ctx.De(("origem", origem)));
             return false;
         }
-        var leitura = Comandos.DeLeitura.Contains(comando.T);
-        if (!leitura && origem != OrigensAutomacao.Usuario && _guardiao.Manual)
-            return false;
         var resumo = Resumir(comando);
         var decisao = _guardiao.Avaliar(comando, origem);
-        if (decisao.Razao == RazaoBloqueio.Simulado)
-        {
-            Registrar(_proximoId++, comando.T, resumo, origem, SituacaoComando.Simulado, null);
-            _log.Info("Comando simulado", Ctx.De(("t", comando.T), ("resumo", resumo), ("origem", origem)));
-            return true;
-        }
         if (!decisao.Liberado)
         {
             Segurar(comando.T, resumo, origem, decisao.Motivo);
@@ -72,16 +58,15 @@ public sealed class Emissor
         var id = _proximoId++;
         var situacao = _postar(id, comando);
         Registrar(id, comando.T, resumo, origem, situacao, null);
-        _log.Info(situacao == SituacaoComando.Simulado ? "Comando simulado" : "Comando enviado",
+        _log.Info(situacao == SituacaoComando.Enviado ? "Comando enviado" : "Comando não enviado",
             Ctx.De(("id", id), ("t", comando.T), ("resumo", resumo), ("origem", origem)));
-        return true;
+        return situacao == SituacaoComando.Enviado;
     }
 
     public void AoResultado(int id, bool enviado, MotivoRecusa? recusa)
     {
         var motivo = recusa?.ToString().ToLowerInvariant();
         var i = _registros.FindIndex(r => r.Id == id);
-        var escritaEnviada = i >= 0 && _registros[i].Situacao == SituacaoComando.Enviado && !Comandos.DeLeitura.Contains(_registros[i].T);
         if (i >= 0)
             _registros[i] = _registros[i] with
             {
@@ -90,10 +75,6 @@ public sealed class Emissor
             };
         if (!enviado)
             _log.Warn("Comando recusado pela captura", Ctx.De(("id", id), ("enviado", false), ("motivo", motivo)));
-        if (!enviado && i >= 0)
-            Recusou?.Invoke(_registros[i].Origem);
-        if (escritaEnviada && _guardiao.RegistrarResultado(enviado, recusa) && recusa is { } r)
-            Recuou?.Invoke(r);
     }
 
     private void Registrar(int id, string t, string resumo, string origem, SituacaoComando situacao, string? motivo)
@@ -127,16 +108,11 @@ public sealed class Emissor
         return c.T switch
         {
             "hunt.select" => S("slug"),
-            "team.active" => S("pokemonId"),
-            "outland.tier" => "Outland " + (int.Parse(S("tier"), CultureInfo.InvariantCulture) - 100).ToString(CultureInfo.InvariantCulture),
             "topcatch.pedir" => "lista do Top Catch",
             "ranking.pedir" => "ranking do Top Catch",
             "wiki.economia" => "limite de drops do dia",
             "market.listar" => $"mercado p.{(o["pagina"] is JsonValue p ? p.GetValue<int>() + 1 : 1)}",
             "market.historicoGlobal" => o["busca"] is JsonValue b2 ? $"preços de {b2}" : $"preços p.{(o["pagina"] is JsonValue p2 ? p2.GetValue<int>() + 1 : 1)}",
-            "passe.resgatar" => "prêmio do dia",
-            "prey.roletar" => $"roleta grátis da cartela {int.Parse(S("cartela"), CultureInfo.InvariantCulture) + 1}",
-            "prey.escolher" => $"pokémon {S("pk")} na cartela {int.Parse(S("cartela"), CultureInfo.InvariantCulture) + 1}",
             "market.anuncio" => $"conferir o anúncio {S("id")}",
             "market.historicoCompras" => "conferir as compras",
             "market.comprar" => $"anúncio {S("id")} por {S("preco")} Coins",

@@ -1,4 +1,3 @@
-using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Conta;
 
 namespace PokeIdleDeck.Painel.Tests.Conta;
@@ -6,7 +5,7 @@ namespace PokeIdleDeck.Painel.Tests.Conta;
 public class GeradorAvisosTests
 {
     private const long Minuto = 60_000;
-    private static readonly FotoConta Calma = new(true, "ash", null, [], null, null);
+    private static readonly FotoConta Calma = new(true, "ash", [], null);
 
     private static List<TipoAviso> Tipos(IReadOnlyList<AvisoDeck> a) => a.Select(x => x.Tipo).ToList();
 
@@ -14,7 +13,7 @@ public class GeradorAvisosTests
     public void A_primeira_foto_e_a_troca_de_conta_so_servem_de_base()
     {
         var g = new GeradorAvisos();
-        var cheia = new FotoConta(true, "ash", "recuou", ["1"], "c1", "sem opção");
+        var cheia = new FotoConta(true, "ash", ["1"], "c1");
         Assert.Empty(g.Avaliar(cheia, 0));
         Assert.Empty(g.Avaliar(cheia with { Nick = "misty", Oportunidades = ["2"] }, 1));
     }
@@ -24,10 +23,10 @@ public class GeradorAvisosTests
     {
         var g = new GeradorAvisos();
         g.Avaliar(Calma, 0);
-        var nova = new FotoConta(true, "ash", "recuou", ["1", "2"], "c1", "sem opção");
+        var nova = new FotoConta(true, "ash", ["1", "2"], "c1");
         var avisos = g.Avaliar(nova, 1);
-        Assert.Equal(new[] { TipoAviso.Recuou, TipoAviso.Oportunidade, TipoAviso.Compra, TipoAviso.Prey }, Tipos(avisos));
-        Assert.Contains("2 oportunidades", avisos[1].Texto);
+        Assert.Equal(new[] { TipoAviso.Oportunidade, TipoAviso.Compra }, Tipos(avisos));
+        Assert.Contains("2 oportunidades", avisos[0].Texto);
         Assert.Empty(g.Avaliar(nova, 2));
     }
 
@@ -101,17 +100,6 @@ public class GeradorAvisosTests
         var g = new GeradorAvisos();
         g.Avaliar(Calma with { UltimaCompra = "c1", ChaveCompra = "7" }, 0);
         Assert.Single(g.Avaliar(Calma with { UltimaCompra = "c1", ChaveCompra = "8" }, 1));
-    }
-
-    [Fact]
-    public void Prey_que_some_e_volta_no_mesmo_dia_nao_repete()
-    {
-        var g = new GeradorAvisos();
-        g.Avaliar(Calma, 0);
-        Assert.Single(g.Avaliar(Calma with { PreySemOpcao = "Cartela 1" }, 1));
-        g.Avaliar(Calma, 2);
-        Assert.Empty(g.Avaliar(Calma with { PreySemOpcao = "Cartela 1" }, 60 * Minuto));
-        Assert.Single(g.Avaliar(Calma with { PreySemOpcao = "Cartela 2" }, 61 * Minuto));
     }
 
     [Fact]

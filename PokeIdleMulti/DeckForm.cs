@@ -82,7 +82,6 @@ internal sealed partial class DeckForm : Form
     private readonly ToolStripButton _extensionsButton = new("🧩 Extensões");
     private readonly ToolStripButton _fullscreenButton = new("⛶ Tela cheia");
     private readonly ToolStripButton _painelButton = new("▤ Painel");
-    private readonly ToolStripButton _pausaButton = new(TextoPausarTudo);
     private readonly PainelLateral _painel = new() { Dock = DockStyle.Right };
     private readonly Splitter _divisor = new() { Dock = DockStyle.Right, Width = 4, BackColor = Theme.Border, MinSize = PainelLateral.LarguraMinima, MinExtra = 300 };
     private readonly ServicoConta[] _servicos = new ServicoConta[Accounts];
@@ -176,7 +175,6 @@ internal sealed partial class DeckForm : Form
             pane.FocusRequested += p => ToggleFocus(p.Index);
             pane.ReloadRequested += p => _ = p.ReloadCleanAsync();
             pane.FullscreenRequested += _ => ToggleFullscreen();
-            pane.PauseRequested += _ => PausarTudo();
             pane.SettingsChanged += OnPaneSettingsChanged;
             pane.Clicked += (p, click) => _ = EchoAsync(p, click);
             pane.PowerRequested += p => _ = SetPaneOffAsync(p.Index, !p.Off);
@@ -291,11 +289,7 @@ internal sealed partial class DeckForm : Form
         _painelButton.Alignment = ToolStripItemAlignment.Right;
         _painelButton.ToolTipText = "Mostra ou esconde o painel da direita, com os dados de uma conta por vez";
         _painelButton.Click += (_, _) => AlternarPainel();
-        _pausaButton.Alignment = ToolStripItemAlignment.Right;
-        _pausaButton.ToolTipText = "Para as automações da aba Automação em todas as contas por 30 min (F8). Os seus cliques continuam valendo.";
-        _pausaButton.Click += (_, _) => AlternarPausa();
         _bar.Items.Add(_painelButton);
-        _bar.Items.Add(_pausaButton);
         _bar.Items.Add(_fullscreenButton);
         _bar.Items.Add(_ultraButton);
         _bar.Items.Add(_extensionsButton);
@@ -720,11 +714,6 @@ internal sealed partial class DeckForm : Form
         if (e.KeyCode == Keys.F11)
         {
             ToggleFullscreen();
-            e.Handled = true;
-        }
-        else if (e.KeyCode == Keys.F8)
-        {
-            PausarTudo();
             e.Handled = true;
         }
         base.OnKeyDown(e);

@@ -19,15 +19,11 @@ internal sealed class AbaDrops : AbaRolavel
     private readonly Label _dica = Rotulo(Theme.Muted);
     private readonly FlowLayoutPanel _controlesItem = Linha();
     private readonly ComboBox _item = Combo(200);
-    private readonly Button _farmar = Botao(VistaDrops.TextoFarmar);
-    private readonly Label _avisoFarm = Rotulo(Theme.Warn);
-    private readonly Label _avisoDesligada = Rotulo(Theme.Muted);
     private readonly Label _notaLimite = Rotulo(Theme.Muted);
     private readonly ListView _onde = Tabela(("Onde cai", 240, HorizontalAlignment.Left), ("Chance/abate", 90, HorizontalAlignment.Right), ("1 a cada", 90, HorizontalAlignment.Right), ("Por hora", 80, HorizontalAlignment.Right));
     private readonly ComboBox _hunt = Combo(240);
     private readonly Label _resumoHunt = Rotulo(Theme.Muted);
     private readonly ListView _dropsHunt = Tabela(("Item", 220, HorizontalAlignment.Left), ("Chance/abate", 90, HorizontalAlignment.Right), ("Qtd/abate", 80, HorizontalAlignment.Right), ("Por hora", 80, HorizontalAlignment.Right));
-    private readonly ToolTip _dicas = new();
     private IConsultaConta? _consulta;
     private ModeloConta? _modelo;
     private (ModeloDrops Drops, TierOutland? Maximo)? _dados;
@@ -41,7 +37,7 @@ internal sealed class AbaDrops : AbaRolavel
 
     public AbaDrops()
     {
-        foreach (var c in new Control[] { _vazio, _controles, _linhaTier, _dica, _controlesItem, _avisoFarm, _avisoDesligada, _notaLimite, _onde, _hunt, _resumoHunt, _dropsHunt })
+        foreach (var c in new Control[] { _vazio, _controles, _linhaTier, _dica, _controlesItem, _notaLimite, _onde, _hunt, _resumoHunt, _dropsHunt })
             Fluxo.Empilhado(c);
         _tier.AccessibleName = "Tier da Outland";
         _item.AccessibleName = "Item";
@@ -49,7 +45,7 @@ internal sealed class AbaDrops : AbaRolavel
         _hunt.Margin = new Padding(2, 4, 2, 2);
         _controles.Controls.AddRange([_porItem, _porHunt]);
         _linhaTier.Controls.AddRange([new Label { Text = "Tier da Outland", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(2, 8, 6, 0) }, _tier]);
-        _controlesItem.Controls.AddRange([_item, _farmar]);
+        _controlesItem.Controls.Add(_item);
         _porItem.CheckedChanged += (_, _) =>
         {
             if (!_preenchendo)
@@ -70,7 +66,6 @@ internal sealed class AbaDrops : AbaRolavel
             _huntEscolhida = _vista?.Hunts[_hunt.SelectedIndex].Valor;
             Redesenhar(PreencherVista);
         };
-        _farmar.Click += (_, _) => AoFarmar();
         _onde.MouseClick += (_, e) =>
         {
             if (_onde.GetItemAt(e.X, e.Y) is not { } item || _vista is null || item.Index >= _vista.Onde.Count || !_vista.Onde[item.Index].Grupo)
@@ -107,7 +102,7 @@ internal sealed class AbaDrops : AbaRolavel
     {
         var visao = _porHunt.Checked ? VisaoDrops.Hunt : VisaoDrops.Item;
         var vazio = new ModeloDrops(null, [], null, [], [], []);
-        var v = VistaDrops.Montar(_dados?.Drops ?? vazio, Prefs, _dados?.Maximo, visao, _itemEscolhido, _huntEscolhida, _modelo?.Sessao?.HuntSlug, _modelo?.Automacao?.Farm, _outlandAberta);
+        var v = VistaDrops.Montar(_dados?.Drops ?? vazio, Prefs, _dados?.Maximo, visao, _itemEscolhido, _huntEscolhida, _modelo?.Sessao?.HuntSlug, _outlandAberta);
         _vista = v;
         TextoDaAba = string.Join("\n", v.Textos());
         _preenchendo = true;
@@ -121,11 +116,6 @@ internal sealed class AbaDrops : AbaRolavel
             var porItem = temDados && visao == VisaoDrops.Item;
             _controlesItem.Visible = porItem;
             Opcoes(_item, v.Itens, v.Item);
-            _farmar.Text = v.BotaoFarm ?? VistaDrops.TextoFarmar;
-            _farmar.Enabled = v.FarmHabilitado;
-            _dicas.SetToolTip(_farmar, v.FarmHabilitado ? null : VistaDrops.DicaLigar);
-            Definir(_avisoFarm, v.AvisoFarm);
-            Definir(_avisoDesligada, v.AvisoDesligada);
             _notaLimite.ForeColor = v.LimiteEsgotado ? Theme.Warn : Theme.Muted;
             Definir(_notaLimite, v.NotaLimite);
             Preencher(_onde, v.Onde.Select(o => new ListViewItem([o.Nome, o.Chance, o.ACada, o.PorHora]) { ForeColor = o.Grupo ? Theme.Destaque : o.Travada ? Theme.Muted : Theme.Text }).ToList());
@@ -171,17 +161,6 @@ internal sealed class AbaDrops : AbaRolavel
         var tier = VistaDrops.TierDe(_vista.Tiers[_tier.SelectedIndex].Valor);
         PreferenciasAlteradas?.Invoke(p => p with { OutlandTier = tier }, _modelo?.Nick);
         Consultar(true, tier);
-    }
-
-    private void AoFarmar()
-    {
-        if (_vista?.Item is not { } item)
-            return;
-        var nome = _vista.Itens.FirstOrDefault(i => i.Valor == item)?.Texto ?? item;
-        if (_vista.BotaoFarm == VistaDrops.Parar)
-            PreferenciasAlteradas?.Invoke(VistaDrops.PararFarm, _modelo?.Nick);
-        else
-            PreferenciasAlteradas?.Invoke(p => VistaDrops.Farmar(p, item, nome), _modelo?.Nick);
     }
 
     private void Consultar(bool agora, int? tierForcado = null)

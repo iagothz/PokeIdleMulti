@@ -67,11 +67,7 @@ public sealed record VistaSessao(
             new("Autonomia", r?.AutonomiaMs is double a ? $"~{Formatar.Duracao(a)}" : Formatar.Vazio),
             new(meta is null ? "Meta" : $"nv {Formatar.Numero(meta.Nivel)}", meta?.MsAte is double ms ? $"~{Formatar.Duracao(ms)}" : Formatar.Vazio),
         };
-        if (m?.Automacao is { } auto && auto.Modo != ModoAutomacao.Manual)
-            itens.Add(new("Automação", auto.PausaAte is not null ? "Pausada" : auto.Modo == ModoAutomacao.Automatico ? "Ligada" : "Sugere"));
-        if (VistaTopCatch.Cacando(m?.Automacao) is { } cacando)
-            itens.Add(new("Top Catch", $"caçando {cacando}"));
-        else if (r?.MelhorHunt is { Vale: true } melhor)
+        if (r?.MelhorHunt is { Vale: true } melhor)
             itens.Add(new("Melhor hunt", $"{melhor.Melhor.Nome} {VistaHunts.TextoGanho(melhor.Ganho)}"));
         return itens;
     }

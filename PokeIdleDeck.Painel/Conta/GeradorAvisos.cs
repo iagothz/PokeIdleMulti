@@ -1,5 +1,4 @@
 using PokeIdleDeck.Painel.Apresentacao;
-using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Dominio;
 using PokeIdleDeck.Painel.Mercado;
 
@@ -8,10 +7,8 @@ namespace PokeIdleDeck.Painel.Conta;
 public enum TipoAviso
 {
     Queda,
-    Recuou,
     Oportunidade,
     Compra,
-    Prey,
     Depot,
     Colecao,
 }
@@ -21,26 +18,20 @@ public sealed record AvisoDeck(TipoAviso Tipo, string Texto);
 public sealed record FotoConta(
     bool Conectada,
     string? Nick,
-    string? Recuo,
     IReadOnlyList<string> Oportunidades,
     string? UltimaCompra,
-    string? PreySemOpcao,
     string? ChaveCompra = null,
     TetoPokemon? Teto = null)
 {
     public static FotoConta De(Instantaneo i)
     {
         var m = i.Modelo;
-        var prey = m?.Automacao?.Prey;
-        var cartela = prey?.Motivos.ToList().IndexOf(PreyAutomatico.MotivoNenhumServe) ?? -1;
         var compra = m?.Mercado?.Compra?.Compras.FirstOrDefault(c => c.Situacao == SituacaoCompra.Comprada);
         return new FotoConta(
             i.Conectado,
             m?.Nick,
-            m?.Automacao?.Aviso,
             m?.Mercado?.Oportunidades.Select(o => o.Anuncio.Id).ToList() ?? [],
             compra is null ? null : $"{compra.Nome} por {Formatar.Curto(compra.Preco)} Coins",
-            cartela >= 0 ? $"Cartela {cartela + 1} ({prey!.Dia.Dia}): {PreyAutomatico.MotivoNenhumServe}" : null,
             compra?.Id,
             m?.Teto);
     }
@@ -79,7 +70,6 @@ public sealed class GeradorAvisos
             GuardarBase(foto);
             return avisos;
         }
-        Novidade(TipoAviso.Recuou, foto.Recuo, foto.Recuo ?? "");
         var novas = foto.Oportunidades.Where(id => !_oportunidades.Contains(id)).ToList();
         if (novas.Count > 0 && Livre(TipoAviso.Oportunidade, agora))
         {
@@ -89,7 +79,6 @@ public sealed class GeradorAvisos
             Emitir(TipoAviso.Oportunidade, novas.Count == 1 ? "1 oportunidade nova no Mercado." : $"{novas.Count} oportunidades novas no Mercado.");
         }
         Novidade(TipoAviso.Compra, foto.ChaveCompra ?? foto.UltimaCompra, $"Compra feita: {foto.UltimaCompra}.");
-        Novidade(TipoAviso.Prey, foto.PreySemOpcao, $"Prey sem opção. {foto.PreySemOpcao}.");
         Lado(TipoAviso.Depot, foto.Teto?.Depot, VistaTeto.Depot);
         Lado(TipoAviso.Colecao, foto.Teto?.Colecao, VistaTeto.Colecao);
         return avisos;
@@ -106,13 +95,7 @@ public sealed class GeradorAvisos
 
         void Novidade(TipoAviso tipo, object? valor, string texto)
         {
-            if (valor is null)
-            {
-                if (tipo == TipoAviso.Recuou)
-                    _avisado.Remove(tipo);
-                return;
-            }
-            if (Equals(_avisado.GetValueOrDefault(tipo), valor) || !Livre(tipo, agora))
+            if (valor is null || Equals(_avisado.GetValueOrDefault(tipo), valor) || !Livre(tipo, agora))
                 return;
             _avisado[tipo] = valor;
             Emitir(tipo, texto);
@@ -148,9 +131,7 @@ public sealed class GeradorAvisos
     {
         _nick = foto.Nick;
         _oportunidades = [.. foto.Oportunidades];
-        _avisado[TipoAviso.Recuou] = foto.Recuo;
         _avisado[TipoAviso.Compra] = foto.ChaveCompra ?? foto.UltimaCompra;
-        _avisado[TipoAviso.Prey] = foto.PreySemOpcao;
         _avisado[TipoAviso.Depot] = foto.Teto?.Depot.Nivel;
         _avisado[TipoAviso.Colecao] = foto.Teto?.Colecao.Nivel;
     }

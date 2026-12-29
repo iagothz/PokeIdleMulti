@@ -12,15 +12,12 @@ namespace PokeIdleDeck.Painel.Mercado;
 public sealed record DepsCompra(
     Func<Comando, string, SituacaoComando?> Enviar,
     Func<long> Agora,
-    Func<PreferenciasMercado> Prefs,
     Func<Jogador?> Jogador,
     Func<IReadOnlyList<Oportunidade>> Oportunidades,
-    Func<bool> PodeAutomatico,
     LivroCompras Livro,
-    ILogPainel Log,
-    Func<ModoAutomacao>? Modo = null);
+    ILogPainel Log);
 
-public sealed record StatusCompra(string Texto, double Gasto24h, IReadOnlyList<CompraRegistrada> Compras, string? Mensagem = null, bool Ocupada = false);
+public sealed record StatusCompra(string? Texto, double Gasto24h, IReadOnlyList<CompraRegistrada> Compras, string? Mensagem = null, bool Ocupada = false);
 
 public sealed class CompraMercado(DepsCompra d)
 {
@@ -30,21 +27,17 @@ public sealed class CompraMercado(DepsCompra d)
     public const long SorteioMaximoMs = 10 * 60_000;
     public const long EsperaHistoricoMs = 60_000;
     public const string OrigemLeitura = "mercado";
-    public const string Texto2fa = "O jogo pediu 2FA e a compra automática parou. No jogo, cancele esse pedido: o código pode confirmar a sua última compra manual, e não a do Deck. Para voltar, desligue e ligue a chave.";
-    private const long RepetirAnuncioMs = 5 * 60_000;
-    private const long RepetirSeguradoMs = 60_000;
+    public const string Texto2fa = "O jogo pediu 2FA nesta compra. No jogo, cancele esse pedido: o código pode confirmar a sua última compra manual, e não a do Deck. Se ainda quiser o pokémon, compre direto no jogo.";
     private const long ToleranciaRelogioMs = 120_000;
     private const int PrimeiraSequencia = 500_000_000;
 
-    private readonly Dictionary<string, long> _ignorarAte = new();
-    private readonly HashSet<string> _simulados = [];
     private Conferencia? _conferindo;
     private long? _historicoEm;
     private int _seq = PrimeiraSequencia;
     private bool _pediu2fa;
     private string? _mensagem;
 
-    private sealed record Conferencia(string Id, long Preco, FichaMercado Ficha, bool Automatica, long Ate);
+    private sealed record Conferencia(string Id, long Preco, FichaMercado Ficha, long Ate);
 
     public StatusCompra Status => new(Texto(), d.Livro.Gasto(d.Agora()), d.Livro.Compras, _mensagem, _conferindo is not null || d.Livro.Pendente is not null);
 
@@ -60,36 +53,21 @@ public sealed class CompraMercado(DepsCompra d)
             return "Este anúncio já foi comprado pelo Deck.";
         if (d.Jogador()?.Gold is not double gold || gold < preco)
             return "Coins insuficientes para esta compra.";
-        return Conferir(o, automatica: false) ? null : "Não consegui conferir o anúncio; tente de novo em alguns segundos.";
+        return Conferir(o) ? null : "Não consegui conferir o anúncio; tente de novo em alguns segundos.";
     }
 
     public void Tique()
     {
         var agora = d.Agora();
-        if (!d.Prefs().CompraAutomatica)
-            _pediu2fa = false;
         if (_conferindo is { } c)
         {
             if (agora < c.Ate)
                 return;
             _conferindo = null;
-            _ignorarAte[c.Id] = agora + RepetirAnuncioMs;
             _mensagem = "O jogo não respondeu à conferência do anúncio; nada foi comprado.";
         }
         if (d.Livro.Pendente is { } pendente)
-        {
             AcompanharPendente(pendente, agora);
-            return;
-        }
-        if (_pediu2fa || Bloqueio() is not null || !d.PodeAutomatico())
-            return;
-        foreach (var o in d.Oportunidades())
-            if (Disponivel(o.Anuncio.Id, agora) && DentroDosLimites(o, agora))
-            {
-                if (!Conferir(o, automatica: true))
-                    _ignorarAte[o.Anuncio.Id] = agora + RepetirSeguradoMs;
-                return;
-            }
     }
 
     public void Receber(JsonNode? dados)
@@ -140,9 +118,8 @@ public sealed class CompraMercado(DepsCompra d)
             case "market.comprar" when d.Livro.Pendente is { } p && motivo is MotivoRecusa.Invalido or MotivoRecusa.Limite or MotivoRecusa.SemConexao:
                 Concluir(p, SituacaoCompra.NaoComprada, "o comando não saiu do Deck");
                 break;
-            case "market.anuncio" when _conferindo is { } c:
+            case "market.anuncio" when _conferindo is not null:
                 _conferindo = null;
-                _ignorarAte[c.Id] = d.Agora() + RepetirSeguradoMs;
                 _mensagem = "Não consegui conferir o anúncio; nada foi comprado.";
                 break;
         }
@@ -161,26 +138,7 @@ public sealed class CompraMercado(DepsCompra d)
 
     private string? ColecaoCheia() => d.Jogador()?.Teto?.Colecao is { Nivel: NivelTeto.Cheio } lado ? VistaTeto.Colecao(lado) : null;
 
-    private bool Disponivel(string id, long agora) =>
-        d.Livro.Obter(id) is null
-        && !_simulados.Contains(ChaveSimulado(id))
-        && (!_ignorarAte.TryGetValue(id, out var ate) || agora >= ate);
-
-    private string ChaveSimulado(string id) => $"{d.Modo?.Invoke()}:{id}";
-
-    private bool DentroDosLimites(Oportunidade o, long agora) =>
-        o.MargemPct >= d.Prefs().MargemCompraPct && PrecoDentroDosLimites(o.Anuncio.Preco, agora);
-
-    private bool PrecoDentroDosLimites(double preco, long agora)
-    {
-        var p = d.Prefs();
-        return p is { CompraAutomatica: true, PrecoMaxCompra: long maximo, GastoMaxDia: long porDia, ReservaGold: long reserva }
-            && preco <= maximo
-            && d.Livro.Gasto(agora) + preco <= porDia
-            && d.Jogador()?.Gold is double gold && gold - preco >= reserva;
-    }
-
-    private bool Conferir(Oportunidade o, bool automatica)
+    private bool Conferir(Oportunidade o)
     {
         if (!long.TryParse(o.Anuncio.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
             || o.Anuncio.Preco is < 1 or > PreferenciasMercado.PrecoMaximo
@@ -189,7 +147,7 @@ public sealed class CompraMercado(DepsCompra d)
             || d.Enviar(comando, OrigemLeitura) != SituacaoComando.Enviado)
             return false;
         _mensagem = null;
-        _conferindo = new Conferencia(o.Anuncio.Id, (long)o.Anuncio.Preco, o.Anuncio, automatica, d.Agora() + EsperaAnuncioMs);
+        _conferindo = new Conferencia(o.Anuncio.Id, (long)o.Anuncio.Preco, o.Anuncio, d.Agora() + EsperaAnuncioMs);
         return true;
     }
 
@@ -201,21 +159,12 @@ public sealed class CompraMercado(DepsCompra d)
         var agora = d.Agora();
         if (MotivoParaNaoComprar(c, m["anuncio"], agora) is { } motivo)
         {
-            _ignorarAte[c.Id] = Json.NumeroFinito(Json.Campo(m["anuncio"], "compravelEm")) is double livre && livre > agora && livre < agora + LivroCompras.JanelaGastoMs
-                ? (long)livre
-                : long.MaxValue;
             _mensagem = $"{c.Ficha.Nome}: {motivo}; nada foi comprado.";
             return;
         }
         if (ColecaoCheia() is { } cheia)
         {
-            _ignorarAte[c.Id] = agora + RepetirSeguradoMs;
             _mensagem = $"{cheia}; nada foi comprado.";
-            return;
-        }
-        if (c.Automatica && (!d.PodeAutomatico() || !PrecoDentroDosLimites(c.Preco, agora)))
-        {
-            _ignorarAte[c.Id] = agora + RepetirSeguradoMs;
             return;
         }
         Comprar(c, agora);
@@ -242,28 +191,21 @@ public sealed class CompraMercado(DepsCompra d)
     {
         if (Comando.MarketComprarPokemon(long.Parse(c.Id, CultureInfo.InvariantCulture), c.Preco) is not { } comando)
             return;
-        var compra = new CompraRegistrada(c.Id, VistaMercado.NomeFicha(c.Ficha), c.Ficha.EspecieId, c.Ficha.Nivel, c.Preco, agora, SituacaoCompra.Pendente, c.Automatica);
+        var compra = new CompraRegistrada(c.Id, VistaMercado.NomeFicha(c.Ficha), c.Ficha.EspecieId, c.Ficha.Nivel, c.Preco, agora, SituacaoCompra.Pendente, Automatica: false);
         if (!d.Livro.Adicionar(compra))
         {
-            _ignorarAte[c.Id] = agora + RepetirAnuncioMs;
             _mensagem = "Não consegui gravar a compra no banco do Deck; nada foi comprado.";
             return;
         }
         _historicoEm = null;
-        var situacao = d.Enviar(comando, c.Automatica ? OrigensAutomacao.Compra : OrigensAutomacao.Usuario);
-        if (situacao == SituacaoComando.Enviado)
+        _pediu2fa = false;
+        if (d.Enviar(comando, OrigensAutomacao.Usuario) == SituacaoComando.Enviado)
         {
-            d.Log.Info("Compra do Mercado enviada", Ctx.De(("anuncio", c.Id), ("preco", c.Preco), ("automatica", c.Automatica)));
+            d.Log.Info("Compra do Mercado enviada", Ctx.De(("anuncio", c.Id), ("preco", c.Preco)));
             return;
         }
         d.Livro.Remover(c.Id);
-        if (situacao == SituacaoComando.Simulado)
-            _simulados.Add(ChaveSimulado(c.Id));
-        else
-            _ignorarAte[c.Id] = agora + RepetirSeguradoMs;
-        _mensagem = situacao == SituacaoComando.Simulado
-            ? $"Compraria {compra.Nome} por {Formatar.Curto(compra.Preco)}: no Automático a compra seria enviada."
-            : $"A compra de {compra.Nome} foi segurada: sem conexão, pausado ou na Torre.";
+        _mensagem = $"A compra de {compra.Nome} foi segurada: sem conexão ou na Torre.";
     }
 
     private void AcompanharPendente(CompraRegistrada p, long agora)
@@ -355,6 +297,7 @@ public sealed class CompraMercado(DepsCompra d)
             return;
         d.Livro.Atualizar(compra with { Situacao = situacao, Motivo = motivo });
         _historicoEm = null;
+        _pediu2fa = false;
         _mensagem = situacao == SituacaoCompra.Comprada
             ? $"Comprado: {compra.Nome} por {Formatar.Curto(compra.Preco)}."
             : $"{compra.Nome} não foi comprado: {TextoMotivo(motivo)}.";
@@ -369,7 +312,7 @@ public sealed class CompraMercado(DepsCompra d)
         _ => "o jogo recusou",
     };
 
-    private string Texto()
+    private string? Texto()
     {
         if (d.Livro.Ilegivel)
             return Bloqueio()!;
@@ -381,21 +324,9 @@ public sealed class CompraMercado(DepsCompra d)
                 : $"Sem resposta da compra de {p.Nome} por {Formatar.Curto(p.Preco)}: conferindo no histórico do jogo. Novas compras esperam.";
         if (_conferindo is { } c)
             return $"Conferindo o anúncio de {c.Ficha.Nome}.";
-        var prefs = d.Prefs();
-        if (!prefs.CompraAutomatica)
-            return "Compra automática desligada.";
         if (ColecaoCheia() is { } cheia)
-            return $"{cheia}. A compra automática volta quando abrir vaga.";
-        var faltam = new List<string>();
-        if (prefs.PrecoMaxCompra is null)
-            faltam.Add("preço máximo por compra");
-        if (prefs.GastoMaxDia is null)
-            faltam.Add("gasto máximo por dia");
-        if (prefs.ReservaGold is null)
-            faltam.Add("reserva de Coins");
-        return faltam.Count > 0
-            ? $"Nada será comprado até você preencher: {string.Join(", ", faltam)}."
-            : $"Gasto nas últimas 24 h: {Formatar.Curto(d.Livro.Gasto(d.Agora()))} de {Formatar.Curto(prefs.GastoMaxDia)}.";
+            return $"{cheia}. Abra uma vaga para comprar.";
+        return d.Livro.Gasto(d.Agora()) is > 0 and var gasto ? $"Gasto nas últimas 24 h: {Formatar.Curto(gasto)}." : null;
     }
 
     private static bool PrecoIgual(double a, double b) => Math.Abs(a - b) < 0.5;

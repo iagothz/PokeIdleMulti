@@ -9,7 +9,7 @@ internal sealed class AbaHunts : UserControl
 {
     private const int AlturaLinha = 36;
     private const int MaxTextosAvancado = 4;
-    private const string DicaIrAgora = "Ligue a automação e a viagem na aba Automação";
+    private const string DicaIrAgora = "Sem login no jogo ou na Torre Eterna não dá para trocar de hunt";
     private const string DicaLinha = "Duplo clique para viajar para esta hunt";
     private readonly Pilha _fluxo = new() { Location = new Point(0, 0) };
     private readonly Label _vazio = Rotulo(Theme.Muted);

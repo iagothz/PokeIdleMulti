@@ -24,11 +24,11 @@ navegadores diferentes. Por cima disso ele traz o que ajuda a caçar com várias
 Twitch/Kick para o bônus de XP, a análise da caça, a troca de hunt, o voto no TopIdle, o
 eco de cliques e o Modo ULTRA Economia em todas as contas de uma vez.
 
-> Projeto de fã, não oficial, sem ligação com o pokeidle.io. As automações usam os mesmos pedidos dos
-> botões do próprio jogo, mas use por sua conta e respeite as regras do jogo.
+> Projeto de fã, não oficial, sem ligação com o pokeidle.io. Use por sua conta e respeite as regras do jogo.
 >
-> Desde a v1.588.9 do jogo, o deck não faz mais o que a janela **Automações** do jogo já faz: pokébola, poção,
-> revive, repor itens, Torre Eterna, fila de PvP e o Rotom Sniper.
+> Desde a v1.595.10 do jogo, os Termos de Uso proíbem programa de fora que jogue por você. O painel do deck só analisa
+> e avisa: nenhuma troca de hunt, compra ou coleta no jogo sai sem o seu clique. O que é automático fica na janela
+> **Automações** do próprio jogo.
 
 Esta versão é mantida por **iagothz**, a partir do [PokeIdleMulti](https://github.com/artbruno35/PokeIdleMulti) de
 Artur Bruno (licença MIT).
@@ -230,32 +230,22 @@ Já estão prontos a base, a sessão de caça e a aba Hunts:
 - **Aba Hunts:** o ranking das hunts para o pokémon ativo, como na extensão: simulação de combate calibrada pelo
   seu ritmo real, projeção do histórico e a estimativa combinada das duas. Mostra o card de recomendação ("Vá
   para…", "Você já está na melhor hunt" ou empate), XP/h ou Lucro/h, "só as liberadas" e, em "Avançado", a base
-  do ranking e os bônus de agora. Os filtros ficam salvos no `deck.json`. O botão "Ir agora" chega com a
-  Automação. A análise roda no laço da conta e é refeita no welcome, ao salvar uma sessão, ao trocar de hunt, ao
+  do ranking e os bônus de agora. Os filtros ficam salvos no `deck.json`. O botão "Ir agora" pede a
+  troca de hunt ao jogo. A análise roda no laço da conta e é refeita no welcome, ao salvar uma sessão, ao trocar de hunt, ao
   vencer um bônus ou, nos deltas de estado, no máximo a cada 10 s.
 - **Aviso do dia sazonal:** quando o tipo do dia muda, um aviso entre o status e a faixa explica o efeito no
   pokémon ativo; "Entendi" esconde o aviso e grava isso no banco da conta.
-- **Ainda não:** o "caçando X" do Top Catch na faixa e o botão "Ver na aba Time" da dica do tipo do dia.
-- **Aba Automação:** o seletor do topo escolhe o modo da conta. **Manual** não decide nada; **Recomendar** decide
-  e registra em "Últimas ações", sem enviar; **Automático** envia ao jogo as ações marcadas na aba (viagem,
-  Pokémon ativo, rotação, Passe, Prey), no máximo uma por segundo de cada tipo. Uma ação que não pode sair agora
-  aparece como "segurado: motivo" (sem conexão, na Torre, pausado, ação desligada). Depois de 5 recusas
-  seguidas a conta volta para Recomendar, com um aviso. Pokébola, poção, revive e
-  reposição ficam na janela Automações do jogo.
+- **Aba Automação:** não joga por você. Mostra a viagem que você pediu, o critério e a margem de empate da melhor
+  hunt, o Passe e o Prey (só para acompanhar), a Auto Venda do jogo e as últimas ações. "Ir agora" ou o duplo clique
+  numa hunt envia **um** pedido de troca; se o jogo não trocar em 60 s, a aba avisa e um novo pedido depende de você.
+  Sem conexão ou na Torre, o pedido aparece como "segurado: motivo".
 - **Potencial de nível** (aba Time, em "Time por elementos"): com "Considerar potencial" ligado, quem está abaixo do
   nível-alvo entra na comparação com a força que terá nele. Deixe o alvo vazio para usar o segundo nível mais alto da
   equipe, ou escolha outro até treinador + 5. "Treinar até o nv…" lista quem do time sugerido falta treinar e o XP.
-  A simulação da hunt, o XP/h e a automação continuam no nível real.
-- **Passe e Prey** (aba Automação): "Coletar o Passe todo dia" resgata o prêmio do dia (vira à meia-noite de
-  Brasília) e o VIP, se a conta tiver, inclusive com a conta na Torre; o jogo abre a janela do prêmio na hora.
-  "Prey do dia" faz só a roleta grátis (vira às 18h) e escolhe um pokémon da hunt atual; se nenhum dos sorteados
-  aparecer nela, usa uma das 10 melhores hunts do ranking; se nem assim, avisa e deixa a escolha com você. Nenhum dos dois gasta Coins ou diamantes.
-- **⏸ Pausar tudo / F8:** para a automação de todas as contas por 30 min. O segundo clique (ou o "Retomar" da
-  aba) volta antes. Os seus cliques continuam valendo.
-- **Compra no Mercado** (aba Mercado): cada oportunidade tem o botão "Comprar", que pede confirmação e só exige Coins
-  suficientes. "Comprar sozinho as oportunidades" só age no Automático e exige os três limites preenchidos: preço
-  máximo por compra, gasto máximo por dia (últimas 24 h, contando as compras do botão) e reserva de Coins. Só compra
-  pokémon por Coins, um de cada vez. Se o jogo pedir 2FA, a compra para até você desligar e ligar a chave.
+  A simulação da hunt e o XP/h continuam no nível real.
+- **Compra no Mercado** (aba Mercado): cada oportunidade tem o botão "Comprar", que pede confirmação e exige Coins
+  suficientes. O deck confere o anúncio, compra um pokémon por vez, só por Coins, e nunca compra sem o seu clique. Se o
+  jogo pedir 2FA, cancele o pedido no jogo.
 - **Lives** (aba Lives): o que o menu Lives faz, para a conta mostrada no painel. Mostra o tempo de cada bônus no jogo, o
   vínculo com a Twitch e a Kick, e cada canal com foto, espectadores, saldo, preço do pacote e pontos na última hora.
   O bônus, a guarda e as vagas mudam na hora e só nesta conta; o baú da Twitch vale para todas.

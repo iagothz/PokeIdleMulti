@@ -53,8 +53,6 @@ public sealed record VistaHunts(
 
     public string? DestinoRecomendado { get; init; }
 
-    public static Criterio CriterioDaRotacao(PreferenciasAutomacao p) => p.CriterioRecomendacao;
-
     public const string TextoVazio = "O ranking aparece depois do login no jogo.";
     public const string TextoSemRecomendacao = "Ainda sem dados para recomendar. Entre numa hunt e cace alguns minutos.";
     public const string TextoAvisoNivel = "O nível do treinador ainda não foi identificado; mostrando todas as hunts.";
@@ -148,7 +146,7 @@ public sealed record VistaHunts(
     }
 
     public static bool PodeViajarCom(ModeloConta? m) =>
-        m?.PreferenciasAutomacao is { Ligada: true, Viagem: true } && m.Automacao?.NaTorre != true;
+        m?.Automacao is { NaTorre: false };
 
     public static VistaHunts Montar(ModeloConta? m, FiltrosHunts f)
     {
@@ -190,7 +188,7 @@ public sealed record VistaHunts(
         {
             PodeViajar = PodeViajarCom(m),
             DestinoRecomendado = recomendacao is { Vale: true } r ? r.Melhor.Slug : null,
-            TextoViagem = m.Automacao?.Viagem is { } viagem ? $"Indo para {viagem.Alvo} · tentativa {Formatar.Numero(viagem.Tentativas)}" : null,
+            TextoViagem = m.Automacao?.Viagem is { } viagem ? VistaAutomacao.TextoIndo(viagem) : null,
         };
     }
 

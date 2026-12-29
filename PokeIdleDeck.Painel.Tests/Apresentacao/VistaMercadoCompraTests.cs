@@ -20,7 +20,7 @@ public class VistaMercadoCompraTests
         null,
         PreferenciasMercado.Padrao)
     {
-        Compra = compra ?? new StatusCompra("Compra automática desligada.", 0, []),
+        Compra = compra ?? new StatusCompra(null, 0, []),
     };
 
     [Fact]
@@ -58,29 +58,11 @@ public class VistaMercadoCompraTests
         Assert.Contains("Gasto", v.Textos());
     }
 
-    [Fact]
-    public void Campos_da_compra_aceitam_vazio_e_a_margem_nao_fica_abaixo_de_um()
-    {
-        var p = PreferenciasMercado.Padrao;
-        Assert.Equal("", VistaMercado.ValorCampo(p, CampoMercado.PrecoMaxCompra));
-        Assert.Equal("", VistaMercado.ValorCampo(p, CampoMercado.GastoMaxDia));
-        Assert.Equal("", VistaMercado.ValorCampo(p, CampoMercado.ReservaGold));
-        Assert.Equal("30", VistaMercado.ValorCampo(p, CampoMercado.MargemCompra));
-        p = VistaMercado.AplicarCampo(p, CampoMercado.PrecoMaxCompra, "1000000");
-        p = VistaMercado.AplicarCampo(p, CampoMercado.GastoMaxDia, "2000000");
-        p = VistaMercado.AplicarCampo(p, CampoMercado.ReservaGold, "0");
-        p = VistaMercado.AplicarCampo(p, CampoMercado.MargemCompra, "45");
-        Assert.Equal((1_000_000L, 2_000_000L, 0L, 45d), (p.PrecoMaxCompra, p.GastoMaxDia, p.ReservaGold, p.MargemCompraPct));
-        Assert.Null(VistaMercado.AplicarCampo(p, CampoMercado.GastoMaxDia, "").GastoMaxDia);
-        Assert.Null(VistaMercado.AplicarCampo(p, CampoMercado.ReservaGold, "abc").ReservaGold);
-        Assert.Equal(45, VistaMercado.AplicarCampo(p, CampoMercado.MargemCompra, "0").MargemCompraPct);
-    }
-
     [Theory]
     [InlineData("1.500.000", 1_500_000)]
     [InlineData("1,5", 1)]
     [InlineData("1.5", 1)]
     [InlineData("1 500 000", 1_500_000)]
     public void Valores_em_coins_com_separador_de_milhar_nao_viram_outro_valor(string texto, long esperado) =>
-        Assert.Equal(esperado, VistaMercado.AplicarCampo(PreferenciasMercado.Padrao, CampoMercado.PrecoMaxCompra, texto).PrecoMaxCompra);
+        Assert.Equal(esperado, VistaMercado.AplicarCampo(PreferenciasMercado.Padrao, CampoMercado.PrecoMax, texto).PrecoMax);
 }
