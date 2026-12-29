@@ -9,25 +9,13 @@ de data do repositório (`vAAAA.MM.DD`).
 
 ### Adicionado
 
-- Automação com envio real e segurança:
-  - modos **Manual**, **Recomendar** e **Automático** na aba Automação. Só o Automático envia ao jogo, e só as
-    ações marcadas; a primeira vez pede confirmação. O seu clique em Viajar vale em qualquer modo;
-  - **guardião** central: segura a ação sem conexão com o jogo, na Torre (só o Passe segue), com a ação desmarcada ou durante a pausa, e mostra "segurado: motivo" em Últimas ações;
-  - **⏸ Pausar tudo** e **F8** param todas as contas por 30 min; "Retomar" na aba volta antes;
-  - depois de uma reconexão, a automação só volta com o login novo do jogo, para nunca agir com os dados da
-    conta anterior;
-  - depois de 5 recusas seguidas (comando inválido, sem resposta ou erro), a conta volta para Recomendar e avisa;
-  - a faixa de resumo mostra "Automação: Ligada / Sugere / Pausada".
-- **Passe e Prey automáticos** (aba Automação, desligados de fábrica, só enviam no Automático):
-  - coleta o prêmio do dia do Passe, e o VIP se a conta tiver, para a sequência não zerar;
-  - faz a roleta grátis de cada cartela liberada do Prey e escolhe um pokémon da hunt atual ou, se não houver, de
-    uma das 10 melhores do ranking; lista roletada pelo jogador fica como está;
-  - nunca gasta Coins nem diamantes: o validador só aceita a roleta grátis, e os dias seguem o relógio do jogo;
-  - a aba mostra o dia da trilha e, por cartela, o pokémon, o bônus e as estrelas.
+- Envio de ações ao jogo com segurança:
+  - **guardião** central: só passa o que veio de um clique seu, com conexão e fora da Torre; o resto aparece como
+    "segurado: motivo" em Últimas ações;
+  - depois de uma reconexão, o clique só vale com o login novo do jogo, para nunca agir com os dados da conta anterior.
+- **Passe e Prey** (aba Automação), só para acompanhar: o dia da trilha e, por cartela, o pokémon, o bônus e as estrelas.
 - **Compra no Mercado** (aba Mercado):
   - botão **Comprar** em cada oportunidade, com confirmação de nome, preço e margem;
-  - **compra automática**, desligada de fábrica e só no Automático: margem mínima (30%), preço máximo por compra,
-    gasto máximo por dia e reserva de Coins; limite vazio impede a compra;
   - só pokémon por Coins, um de cada vez: confere o anúncio antes, espera o sorteio e nunca repete sozinho o mesmo
     anúncio. Sem resposta do jogo, o valor conta como gasto até a conferência do histórico de compras;
   - o registro fica no banco da conta e resiste a fechar o Deck; se não puder ser lido ou gravado, nada é comprado.
@@ -44,9 +32,9 @@ de data do repositório (`vAAAA.MM.DD`).
 - **Auto Venda do jogo** (aba Automação): liga e desliga a chave do próprio jogo, com confirmação das regras ao ligar.
 - **Limite de pokémon** (v1.563.6 do jogo): o painel avisa em qualquer aba quando o Depot ou a Coleção passa de 95% e
   quando enche, contando anunciados e lances; a aba Automação mostra as duas contagens. Com a Coleção cheia, a compra
-  do Mercado (automática e pelo botão) espera abrir vaga. Também vira aviso do Windows, se eles estiverem ligados.
+  do Mercado espera abrir vaga. Também vira aviso do Windows, se eles estiverem ligados.
 - **Bandeja e avisos do Windows** (aba Opções, desligados de fábrica): minimizar para o ícone ao lado do relógio e
-  avisos de conta caída, automação que recuou, oportunidade nova, compra feita e Prey sem opção.
+  avisos de conta caída, oportunidade nova, compra feita e Depot ou Coleção enchendo.
 - **Reconectar sozinho** (aba Opções, ligado por padrão): se o jogo cair, recarrega a conta após 90 s e tenta de
   novo em 1, 2, 5 e 10 min. Aberta em outro aparelho, retoma uma vez depois de 5 min; na segunda vez espera o
   botão "Retomar sessão" no cabeçalho. Aviso do jogo e tela de login não recarregam.
@@ -82,16 +70,11 @@ de data do repositório (`vAAAA.MM.DD`).
   - aviso quando o dia sazonal muda, com "Entendi" gravado no banco da conta;
   - log "Resumo da sessão" ao fechar cada sessão, como na extensão;
   - 3 verificações novas no autoteste.
-- Painel nativo, fase 3b (Top Catch e automação, em modo simulação):
-  - aba **Top Catch**, com o placar da semana, o próximo marco e o prêmio, a posição no ranking, a caça de
-    espécies novas, "onde pegar" e os shinies vistos e nunca capturados;
-  - aba **Automação**, com viagem, troca do ativo, rotação de hunts, tier da Outland e as últimas ações;
-  - motor de automação completo, portado da extensão com os testes dela: viagem, melhor ativo, rotação, farm de item e caça do Top Catch, com preferências por nick no
-    banco da conta;
-  - **modo simulação**: as ações são decididas e registradas como "simulado", mas nada é enviado ao jogo; só os
-    pedidos de leitura (Top Catch e ranking) vão de verdade;
-  - aba Hunts: "Ir agora" e duplo clique viajam pela automação; a margem de empate e o critério da faixa vêm das
-    preferências da rotação; "caçando X" na faixa durante a caça do Top Catch;
+- Painel nativo, fase 3b (Top Catch e viagem):
+  - aba **Top Catch**, com o placar da semana, o próximo marco e o prêmio, a posição no ranking, "onde pegar" e os shinies vistos e nunca capturados;
+  - aba **Automação**, com a viagem e as últimas ações;
+  - aba Hunts: "Ir agora" e duplo clique pedem a troca de hunt; a margem de empate e o critério da faixa são
+    configuráveis;
   - 3 verificações novas no autoteste.
 - Painel nativo, fase 4a (abas de análise):
   - aba **Progresso**, com as metas do treinador e do ativo, a curva de nível, o XP Share, os pokémons travados e
@@ -100,7 +83,7 @@ de data do repositório (`vAAAA.MM.DD`).
     nível mínimo;
   - aba **Economia**, com o veredito do autocatch, a chance real de captura calibrada pelas suas sessões, a
     captura por espécie e bola, o shiny, as pedras por hora e o fragmento de ovo shiny;
-  - aba **Drops**, com o mapa por item e por hunt e "Farmar este item" pela automação;
+  - aba **Drops**, com o mapa por item e por hunt;
   - aba **Bestiário**, com os degraus por espécie e elemento e o ritmo das suas sessões;
   - aba **Histórico**, com as sessões em páginas de 50, filtro por hunt, resumo, projeção de hoje e os detalhes
     da sessão;
@@ -113,8 +96,7 @@ de data do repositório (`vAAAA.MM.DD`).
     os testes dela;
   - anúncios e vendas gravados no banco da conta no formato do IndexedDB da extensão, e as preferências na
     tabela `meta`;
-  - a varredura só manda pedidos de leitura (`market.listar` e `market.historicoGlobal`), liberados também no
-    modo simulação, e pausa na Torre ou com o jogo sem responder;
+  - a varredura só manda pedidos de leitura (`market.listar` e `market.historicoGlobal`), e pausa na Torre ou com o jogo sem responder;
   - 1 verificação nova no autoteste.
 - Painel nativo, fase 5 (fechamento):
   - aba **Opções**:
@@ -137,12 +119,19 @@ de data do repositório (`vAAAA.MM.DD`).
 
 ### Removido
 
+- Tudo o que jogava sem o seu clique (Termos de Uso do jogo, v1.595.10):
+  - os modos Manual, Recomendar e Automático, "Pausar tudo" e a tecla F8;
+  - rotação de hunts, "Farmar este item", caça do Top Catch e troca do Pokémon ativo;
+  - coleta do Passe e Prey do dia;
+  - compra automática no Mercado e os seus limites.
+- Os comandos do Pokémon ativo, do tier da Outland, do Passe e do Prey saíram do validador e da ponte com a página. As
+  configurações antigas são ignoradas e não ligam nada de volta.
+- "Viajar" não repete mais o pedido por até 1 minuto: cada clique envia um só.
 - Tudo o que a janela Automações do jogo passou a fazer (v1.588.9, que proíbe automação de fora para isso):
   - reposição de itens, a da aba Automação e a recompra do cabeçalho;
   - cura e revive, arremesso de bolas, captura da pokédex e o "lançar sem parar" do Top Catch;
   - subida da Torre Eterna, fila de PvP e o botão do Rotom Sniper.
 - Os comandos dessas ações saíram do validador e da ponte com a página: configuração antiga não liga nada de volta.
-  Troca de hunt, Passe, Prey, Pokémon ativo, Mercado em Coins e resgates das lives continuam.
 
 ### Alterado
 
@@ -167,21 +156,19 @@ de data do repositório (`vAAAA.MM.DD`).
 ### Corrigido
 
 - Drops: as espécies mostram só as pedras de evolução dos tipos delas, o único loot que o jogo solta hoje. Os itens do
-  catálogo antigo (Seed, Rubber Ball e outros) saíram da lista e do "Farmar este item".
+  catálogo antigo (Seed, Rubber Ball e outros) saíram da lista.
 - Economia e Drops: as pedras contam o bônus de loot ativo (loja, guild e evento), e a tela mostra de quanto ele é.
 - Economia: as pedras por hora usam as evoluções ramificadas e entre gerações e a tabela de Hoenn do próprio jogo, baixadas
   junto com o catálogo. Corrige a chance de 164 espécies, entre elas Rotom (0,2%), as cinco formas dele e os dois
   Darmanitan Zen (0,35%). O nível máximo de captura de 53 espécies, usado na chance estimada por bola, também muda.
-- Automação: abrindo o Deck em Foco, a conta que ainda não tinha aparecido na tela recusava todos os comandos
-  ("A conta não está pronta") e voltava sozinha para Recomendar.
+- Abrindo o Deck em Foco, a conta que ainda não tinha aparecido na tela recusava todos os comandos
+  ("A conta não está pronta").
 - Prey: o bônus de captura mostrado na aba Automação segue a v1.571.7 do jogo, com 3% por estrela (até +15%).
 - Resgate dos pontos das lives: um resgate sem resposta, do automático, da guarda ou do lote, segura o canal por 2 min
   para não gastar duas vezes; trocar o bônus ou desligar a guarda no meio interrompe os resgates seguintes; e o
   resgate em lote não roda mais junto com outro no mesmo canal.
 - O registro dos resgates não grava mais a resposta inteira do site (com os ids da conta) quando a guarda falha.
 
-- Automação no modo simulação: a viagem tenta uma vez e encerra como "simulada", e a caça do
-  Top Catch não repete a mesma decisão simulada a cada tique.
 - Automação: preferências com chave repetida valem pela última, os ids de comando continuam crescendo depois de
   reiniciar a automação, e a confirmação de um comando aparece na aba sem esperar o próximo tique.
 - Painel mais leve: Top Catch, Shinies, itens compráveis, curva da hunt e anúncios ativos do Mercado não são mais

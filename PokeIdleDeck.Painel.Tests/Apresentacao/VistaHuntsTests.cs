@@ -180,7 +180,7 @@ public class VistaHuntsTests
         m with
         {
             PreferenciasAutomacao = p,
-            Automacao = new ModeloAutomacao(p.Ligada, false, viagem, null, [], null, null, naTorre),
+            Automacao = new ModeloAutomacao(viagem, null, [], naTorre),
         };
 
     [Fact]
@@ -189,7 +189,7 @@ public class VistaHuntsTests
         var linhas = new[] { Linha("a", 1, 1000), Linha("b", 1, 800) };
         var m = Modelo(linhas, huntAtual: "b");
         Assert.True(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao), Xp).CardRecomendacao!.Vale);
-        var largo = PreferenciasAutomacao.Padrao with { Rotacao = PreferenciasAutomacao.Padrao.Rotacao with { MargemPct = 50 } };
+        var largo = PreferenciasAutomacao.Padrao with { MargemPct = 50 };
         var card = VistaHunts.Montar(ComPrefs(m, largo), Xp).CardRecomendacao!;
         Assert.False(card.Vale);
         Assert.StartsWith("✓ Você está numa das melhores hunts", card.Titulo);
@@ -200,7 +200,7 @@ public class VistaHuntsTests
     {
         var app = App();
         app.Receber(Fixture.Json("welcome.json"), T0);
-        var p = PreferenciasAutomacao.Padrao with { Rotacao = new PreferenciasRotacao(false, CriterioRotacao.Xp, 15, 50) };
+        var p = new PreferenciasAutomacao(Criterio.Xp, 50, null);
         app.SalvarPreferenciasAutomacao(p);
         var m = app.Modelo();
         var esperado = Recomendacoes.Recomendar(m.Ranking!.Linhas, m.HuntAtual, Criterio.Xp, m.NivelTreinador, 0.5);
@@ -208,28 +208,22 @@ public class VistaHuntsTests
         Assert.Equal(esperado!.Melhor.Slug, m.Recomendacao!.Melhor.Slug);
         Assert.Equal(esperado.Ganho, m.Recomendacao.Ganho);
         Assert.Equal(esperado.Vale, m.Recomendacao.Vale);
-        Assert.Equal(Criterio.Xp, VistaHunts.CriterioDaRotacao(p));
-        Assert.Equal(Criterio.Xp, VistaHunts.CriterioDaRotacao(p with { Rotacao = p.Rotacao with { Criterio = CriterioRotacao.Nivel } }));
-        Assert.Equal(Criterio.Lucro, VistaHunts.CriterioDaRotacao(PreferenciasAutomacao.Padrao));
     }
 
     [Fact]
-    public void Ir_agora_desabilitado_sem_automacao_ligada()
+    public void Ir_agora_vale_com_login_e_fora_da_torre()
     {
         var m = Modelo(new[] { Linha("a", 1, 1000), Linha("b", 1, 800) }, huntAtual: "b");
         Assert.False(VistaHunts.Montar(m, Xp).PodeViajar);
-        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao), Xp).PodeViajar);
-        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, Viagem = false }), Xp).PodeViajar);
-        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }, naTorre: true), Xp).PodeViajar);
+        Assert.False(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao, naTorre: true), Xp).PodeViajar);
+        Assert.True(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao), Xp).PodeViajar);
     }
 
     [Fact]
-    public void Ir_agora_habilitado_com_automacao_e_viagem()
+    public void Viagem_em_andamento_aparece_na_aba()
     {
         var m = Modelo(new[] { Linha("a", 1, 1000), Linha("b", 1, 800) }, huntAtual: "b");
-        var v = VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }, viagem: new StatusViagem("a", T0, 3)), Xp);
-        Assert.True(v.PodeViajar);
-        Assert.Equal("Indo para a · tentativa 3", v.TextoViagem);
-        Assert.Null(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar }), Xp).TextoViagem);
+        Assert.Equal("Pedido enviado: indo para a", VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao, viagem: new StatusViagem("a", T0)), Xp).TextoViagem);
+        Assert.Null(VistaHunts.Montar(ComPrefs(m, PreferenciasAutomacao.Padrao), Xp).TextoViagem);
     }
 }

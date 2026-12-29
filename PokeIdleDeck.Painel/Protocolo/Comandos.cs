@@ -11,9 +11,8 @@ public static partial class Comandos
 
     public static IReadOnlyList<string> Tipos { get; } = new[]
     {
-        "hunt.select", "team.active", "outland.tier",
+        "hunt.select",
         "topcatch.pedir", "ranking.pedir", "market.listar", "market.historicoGlobal",
-        "passe.resgatar", "prey.roletar", "prey.escolher",
         "market.anuncio", "market.historicoCompras", "market.comprar",
         "shop.autoVendaDepot", "wiki.economia",
     };
@@ -38,14 +37,8 @@ public static partial class Comandos
     [GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,63}$", RegexOptions.IgnoreCase)]
     private static partial Regex Slug();
 
-    [GeneratedRegex(@"^\d{1,12}$")]
-    private static partial Regex IdTexto();
-
     [GeneratedRegex(@"^\d{1,15}(\.\d{1,4})?$")]
     private static partial Regex NumeroTexto();
-
-    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}\z")]
-    private static partial Regex DiaTexto();
 
     public static Comando? Ler(JsonNode? no)
     {
@@ -54,15 +47,10 @@ public static partial class Comandos
         var valido = t switch
         {
             "hunt.select" => So(o, "slug") && Texto(o["slug"]) is string s && Slug().IsMatch(s),
-            "team.active" => So(o, "pokemonId") && (IdPositivo(o["pokemonId"]) || (Texto(o["pokemonId"]) is string p && IdTexto().IsMatch(p))),
-            "outland.tier" => So(o, "tier") && Inteiro(o["tier"], 101, 200),
             "topcatch.pedir" or "wiki.economia" => So(o),
             "ranking.pedir" => So(o, "aba") && Texto(o["aba"]) == "capturas",
             "market.listar" => LerMarketListar(o),
             "market.historicoGlobal" => LerHistoricoGlobal(o),
-            "passe.resgatar" => So(o),
-            "prey.roletar" => So(o, "cartela", "categoria", "dia", "n") && CartelaDoDia(o) && Texto(o["categoria"]) == "tudo" && Inteiro(o["n"], 0, 0),
-            "prey.escolher" => So(o, "cartela", "dia", "pk") && CartelaDoDia(o) && IdPositivo(o["pk"]),
             "market.anuncio" => So(o, "id") && IdPositivo(o["id"]),
             "market.historicoCompras" => So(o, "pagina", "seq") && Inteiro(o["pagina"], 0, 500) && Inteiro(o["seq"], 0, IdMaximo),
             "market.comprar" => So(o, "id", "qtd", "preco", "moeda", "sorteioUi") && IdPositivo(o["id"]) && Inteiro(o["qtd"], 1, 1)
@@ -74,9 +62,6 @@ public static partial class Comandos
     }
 
     public static Comando? Ler(JsonElement elemento) => Ler(JsonNode.Parse(elemento.GetRawText()));
-
-    private static bool CartelaDoDia(JsonObject o) =>
-        Inteiro(o["cartela"], 0, 1) && Texto(o["dia"]) is string dia && DiaTexto().IsMatch(dia);
 
     private static bool LerMarketListar(JsonObject o)
     {

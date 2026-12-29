@@ -1,22 +1,10 @@
 using System.Globalization;
-using PokeIdleDeck.Painel.Automacao;
 using PokeIdleDeck.Painel.Conta;
 using PokeIdleDeck.Painel.Dominio;
 
 namespace PokeIdleDeck.Painel.Apresentacao;
 
-public sealed record SecaoCaca(
-    bool Ligado,
-    bool Habilitado,
-    int LimiteMin,
-    string RotuloLimite,
-    string? AvisoLigar,
-    string? Status,
-    bool Destaque,
-    string? AlvoSlug,
-    string? Pulados);
-
-public sealed record LinhaOndePegar(string Slug, string Hunt, string Nivel, string Faltam, bool Alvo, bool Pulada);
+public sealed record LinhaOndePegar(string Slug, string Hunt, string Nivel, string Faltam);
 
 public sealed record SecaoOndePegar(bool Visivel, string Resumo, IReadOnlyList<LinhaOndePegar> Linhas, string? Mais);
 
@@ -24,12 +12,10 @@ public sealed record LinhaShiny(string Quando, string Hunt, string Bolas, string
 
 public sealed record SecaoShinies(IReadOnlyList<LinhaShiny> Linhas, string? Vazio, string? NuncaCapturados);
 
-public sealed record VistaTopCatch(IReadOnlyList<string> Placar, SecaoCaca Automacao, SecaoOndePegar OndePegar, SecaoShinies Shinies)
+public sealed record VistaTopCatch(IReadOnlyList<string> Placar, SecaoOndePegar OndePegar, SecaoShinies Shinies)
 {
     public const string TextoSemLogin = "O Top Catch aparece depois do login no jogo.";
-    public const string TextoExplicacao = "Vai para a hunt liberada de menor nível com espécie que falta na semana, fica até capturar e segue para a próxima. Enquanto houver espécie a pegar, a rotação de hunts e o farm de item ficam pausados. A bola é por sua conta: ligue a Pokébola na janela Automações do jogo.";
     public const string TextoNotaShinies = "Por sessão gravada: “Bolas” conta os arremessos em shiny, como o contador “shiny vistos” do jogo.";
-    public const int LimiteMaximoMin = 240;
     private const int MaxLinhasAlvos = 40;
     private const int MaxLinhasShiny = 20;
 
@@ -48,36 +34,10 @@ public sealed record VistaTopCatch(IReadOnlyList<string> Placar, SecaoCaca Autom
         _ => "Shiny Boost",
     };
 
-    private static string TextoFase(FaseCaca f) => f switch
-    {
-        FaseCaca.AguardandoLista => "Esperando a lista de espécies da semana chegar do jogo…",
-        FaseCaca.Indo => "Indo para",
-        FaseCaca.Cacando => "Caçando em",
-        FaseCaca.Concluido => "Nenhuma espécie nova ao seu alcance nesta semana. A rotação de hunts voltou a valer.",
-        _ => "Precisa de VIP: a captura automática do jogo é benefício VIP.",
-    };
-
-    public static string? Cacando(ModeloAutomacao? a) =>
-        a?.TopCatch is { Fase: FaseCaca.Indo or FaseCaca.Cacando, Alvo: { } alvo } ? alvo.Nome : null;
-
-    public static PreferenciasAutomacao LigarCaca(PreferenciasAutomacao p, bool ligado) => p with
-    {
-        TopCatch = p.TopCatch with { Ligado = ligado },
-        Farm = ligado ? p.Farm with { Ligado = false } : p.Farm,
-    };
-
-    public static PreferenciasAutomacao DefinirLimite(PreferenciasAutomacao p, int minutos) =>
-        p with { TopCatch = p.TopCatch with { LimiteMin = Math.Clamp(minutos, 0, LimiteMaximoMin) } };
-
-    public static VistaTopCatch Montar(ModeloConta m, long agora)
-    {
-        var status = m.Automacao?.TopCatch;
-        return new VistaTopCatch(
-            m.TopCatch is { } tc ? MontarPlacar(tc, agora) : new[] { TextoSemLogin },
-            Caca(m.PreferenciasAutomacao ?? PreferenciasAutomacao.Padrao, status, agora),
-            m.TopCatch is { } t ? MontarOndePegar(t, status) : new SecaoOndePegar(false, "", [], null),
-            MontarShinies(m.Shinies));
-    }
+    public static VistaTopCatch Montar(ModeloConta m, long agora) => new(
+        m.TopCatch is { } tc ? MontarPlacar(tc, agora) : new[] { TextoSemLogin },
+        m.TopCatch is { } t ? MontarOndePegar(t) : new SecaoOndePegar(false, "", [], null),
+        MontarShinies(m.Shinies));
 
     private static IReadOnlyList<string> MontarPlacar(ModeloTopCatch m, long agora)
     {
@@ -102,52 +62,17 @@ public sealed record VistaTopCatch(IReadOnlyList<string> Placar, SecaoCaca Autom
         return linhas;
     }
 
-    private static SecaoCaca Caca(PreferenciasAutomacao prefs, StatusCaca? status, long agora)
-    {
-        var tc = prefs.TopCatch;
-        string? texto = null;
-        string? pulados = null;
-        string? alvo = null;
-        if (tc.Ligado && status is not null)
-        {
-            texto = TextoFase(status.Fase);
-            if (status.Alvo is { } a)
-            {
-                alvo = a.Slug;
-                texto += $" {a.Nome} (nv {Formatar.Numero(a.Nivel)})";
-                if (status.Desde is long desde)
-                    texto += $" · há {Formatar.Duracao(Math.Max(0, agora - desde))}" + (tc.LimiteMin > 0 ? $" de {Formatar.Numero(tc.LimiteMin)} min" : "");
-                texto += $" · {Formatar.Numero(status.Restantes)} hunts na fila";
-            }
-            if (status.Pulados.Count > 0)
-                pulados = "Puladas: " + string.Join(", ", status.Pulados);
-        }
-        return new SecaoCaca(
-            tc.Ligado,
-            prefs.Ligada,
-            tc.LimiteMin,
-            tc.LimiteMin == 0 ? "min (0 = nunca desiste)" : "min sem captura",
-            prefs.Ligada ? null : "Para caçar sozinho, ligue as automações na aba Automação.",
-            texto,
-            status?.Fase is FaseCaca.Indo or FaseCaca.Cacando,
-            alvo,
-            pulados);
-    }
-
-    private static SecaoOndePegar MontarOndePegar(ModeloTopCatch m, StatusCaca? status)
+    private static SecaoOndePegar MontarOndePegar(ModeloTopCatch m)
     {
         if (!m.ListaConhecida)
             return new SecaoOndePegar(true, "Carregando do jogo a lista de espécies que você já pegou nesta semana… Se demorar, abra o Top Catch na Pokedex do jogo uma vez.", [], null);
         var faltam = m.Alvos.Sum(a => a.Alvo.Faltam.Count);
-        var pulados = new HashSet<string>(status?.Pulados ?? [], StringComparer.Ordinal);
         var resumo = $"{Formatar.Numero(faltam)} espécies que você ainda não pegou nesta semana em {Formatar.Numero(m.Alvos.Count)} hunts liberadas ({Formatar.Numero(m.Alcancaveis)} espécies ao seu alcance no nv {Formatar.Numero(m.NivelTreinador)}).";
         var linhas = m.Alvos.Take(MaxLinhasAlvos).Select(a => new LinhaOndePegar(
             a.Alvo.Slug,
             a.Alvo.Nome,
             Formatar.Numero(a.Alvo.Nivel),
-            string.Join(", ", a.Nomes),
-            status?.Alvo?.Slug == a.Alvo.Slug,
-            pulados.Contains(a.Alvo.Slug))).ToList();
+            string.Join(", ", a.Nomes))).ToList();
         return new SecaoOndePegar(true, resumo, linhas, m.Alvos.Count > MaxLinhasAlvos ? $"e mais {Formatar.Numero(m.Alvos.Count - MaxLinhasAlvos)} hunts" : null);
     }
 

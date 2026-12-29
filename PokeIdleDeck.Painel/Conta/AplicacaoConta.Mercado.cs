@@ -141,13 +141,10 @@ public sealed partial class AplicacaoConta
         _compra = new CompraMercado(new DepsCompra(
             (c, origem) => Automacao.Emissor.Enviar(c, origem) ? Automacao.Emissor.UltimaSituacao : null,
             AgoraDoJogo,
-            () => _preferenciasMercado,
             () => _estado.Jogador(),
             () => _mercado?.Modelo.Oportunidades ?? [],
-            () => Automacao.PodeComprarSozinho(),
             new LivroCompras(() => banco.LerMeta(LivroCompras.ChaveMeta), t => banco.GravarMeta(LivroCompras.ChaveMeta, t), log),
-            log,
-            () => _preferenciasAutomacao.Modo));
+            log));
     }
 
     private void AvisarMercado() => MercadoMudou?.Invoke();

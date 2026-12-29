@@ -9,108 +9,82 @@ public enum FimViagem
     TempoEsgotado,
     Cancelada,
     TrocaManual,
-    Simulada,
+    NaoEnviada,
 }
 
-public sealed record StatusViagem(string Alvo, long Desde, int Tentativas, string Dono = OrigensAutomacao.Viagem);
+public sealed record StatusViagem(string Alvo, long Desde);
 
-public sealed record ResultadoViagem(string Alvo, FimViagem Fim, long Em, int Tentativas);
+public sealed record ResultadoViagem(string Alvo, FimViagem Fim, long Em);
 
-public sealed class Viagem
+public sealed class Viagem(IContextoAutomacao ctx, long limiteMs = Viagem.LimiteViagemMs)
 {
-    public const long IntervaloViagemMs = 1_000;
     public const long LimiteViagemMs = 60_000;
+    public const long CliqueRepetidoMs = 1_000;
 
-    private readonly IContextoAutomacao _ctx;
-    private readonly long _intervaloMs;
-    private readonly long _limiteMs;
-    private Andamento? _andamento;
+    private string? _slugVisto;
 
-    public Viagem(IContextoAutomacao ctx, long intervaloMs = IntervaloViagemMs, long limiteMs = LimiteViagemMs)
-    {
-        _ctx = ctx;
-        _intervaloMs = intervaloMs;
-        _limiteMs = limiteMs;
-    }
-
-    public StatusViagem? Status => _andamento is { } a ? new StatusViagem(a.Alvo, a.Desde, a.Tentativas, a.Dono) : null;
+    public StatusViagem? Status { get; private set; }
 
     public ResultadoViagem? Ultimo { get; private set; }
 
-    public void Iniciar(string alvo, string dono = OrigensAutomacao.Viagem)
+    public void Iniciar(string alvo)
     {
-        var j = _ctx.Jogador();
-        if (_andamento is { } atual)
-            Terminar(atual, FimViagem.Cancelada);
-        _andamento = new Andamento(alvo, _ctx.Agora(), j?.HuntSlug, dono);
-        _ctx.Log.Info("Viagem iniciada", Ctx.De(("alvo", alvo), ("dono", dono)));
-        Tique();
+        var agora = ctx.Agora();
+        if (Status is { } atual)
+        {
+            if (atual.Alvo == alvo && agora - atual.Desde < CliqueRepetidoMs)
+                return;
+            Terminar(FimViagem.Cancelada);
+        }
+        _slugVisto = ctx.Jogador()?.HuntSlug;
+        Status = new StatusViagem(alvo, agora);
+        ctx.Log.Info("Viagem iniciada", Ctx.De(("alvo", alvo)));
+        if (Chegou())
+            Terminar(FimViagem.Chegou);
+        else if (!ctx.Enviar(Comando.HuntSelect(alvo), OrigensAutomacao.Usuario))
+            Terminar(FimViagem.NaoEnviada);
     }
 
-    public void Cancelar()
+    public void Cancelar() => Terminar(FimViagem.Cancelada);
+
+    public void AoRecusar(string alvo)
     {
-        if (_andamento is { } a)
-            Terminar(a, FimViagem.Cancelada);
+        if (Status?.Alvo == alvo)
+            Terminar(FimViagem.NaoEnviada);
     }
 
     public void Tique()
     {
-        if (_andamento is not { } a)
+        if (Status is not { } s)
             return;
-        var agora = _ctx.Agora();
-        var j = _ctx.Jogador();
-        var slug = j?.HuntSlug;
-        if (j is not null && slug == a.Alvo && !j.NoCentro)
+        var slug = ctx.Jogador()?.HuntSlug;
+        if (Chegou())
         {
-            Terminar(a, FimViagem.Chegou);
+            Terminar(FimViagem.Chegou);
             return;
         }
-        if (slug != a.SlugVisto && slug is not null && slug != a.Alvo)
+        if (slug != _slugVisto && slug is not null && slug != s.Alvo)
         {
-            Terminar(a, FimViagem.TrocaManual);
+            Terminar(FimViagem.TrocaManual);
             return;
         }
-        a.SlugVisto = slug;
-        if (agora - a.Desde >= _limiteMs)
-        {
-            Terminar(a, a.Simulada ? FimViagem.Simulada : FimViagem.TempoEsgotado);
-            return;
-        }
-        if (a.Simulada || (a.UltimaTentativa is long u && agora - u < _intervaloMs))
-            return;
-        a.UltimaTentativa = agora;
-        if (_ctx.Enviar(Comando.HuntSelect(a.Alvo), a.Dono))
-        {
-            a.Tentativas++;
-            a.Simulada = _ctx.UltimoEnvioSimulado;
-        }
+        _slugVisto = slug;
+        if (ctx.Agora() - s.Desde >= limiteMs)
+            Terminar(FimViagem.TempoEsgotado);
     }
 
-    private void Terminar(Andamento a, FimViagem fim)
+    private bool Chegou() => ctx.Jogador() is { NoCentro: false } j && j.HuntSlug == Status?.Alvo;
+
+    private void Terminar(FimViagem fim)
     {
-        _andamento = null;
-        Ultimo = new ResultadoViagem(a.Alvo, fim, _ctx.Agora(), a.Tentativas);
-        var contexto = Ctx.De(("alvo", a.Alvo), ("fim", fim.ToString()), ("tentativas", a.Tentativas));
-        if (fim is FimViagem.Chegou or FimViagem.Cancelada or FimViagem.Simulada)
-            _ctx.Log.Info("Viagem encerrada", contexto);
+        if (Status is not { } s)
+            return;
+        Status = null;
+        Ultimo = new ResultadoViagem(s.Alvo, fim, ctx.Agora());
+        var contexto = Ctx.De(("alvo", s.Alvo), ("fim", fim.ToString()));
+        if (fim is FimViagem.Chegou or FimViagem.Cancelada)
+            ctx.Log.Info("Viagem encerrada", contexto);
         else
-            _ctx.Log.Warn("Viagem interrompida", contexto);
-    }
-
-    private sealed class Andamento(string alvo, long desde, string? slugVisto, string dono)
-    {
-        public string Dono { get; } = dono;
-
-        public string Alvo { get; } = alvo;
-
-        public long Desde { get; } = desde;
-
-        public int Tentativas { get; set; }
-
-        public long? UltimaTentativa { get; set; }
-
-        public bool Simulada { get; set; }
-
-        public string? SlugVisto { get; set; } = slugVisto;
+            ctx.Log.Warn("Viagem interrompida", contexto);
     }
 }

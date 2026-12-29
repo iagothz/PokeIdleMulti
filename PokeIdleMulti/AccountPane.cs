@@ -15,7 +15,7 @@ internal sealed class AccountPane : UserControl
 {
     // F11 dentro da página não chega na janela do deck; o script avisa por mensagem.
     private const string KeyScript =
-        "addEventListener('keydown', e => { if ((e.key === 'F11' || e.key === 'F8') && !e.repeat) { e.preventDefault(); chrome.webview.postMessage(e.key); } }, true);";
+        "addEventListener('keydown', e => { if (e.key === 'F11' && !e.repeat) { e.preventDefault(); chrome.webview.postMessage(e.key); } }, true);";
 
     private readonly ToolStrip _header = new ClickThroughToolStrip();
     private readonly ToolStripLabel _dot = new("●");
@@ -112,8 +112,6 @@ internal sealed class AccountPane : UserControl
     public event Action<AccountPane>? FocusRequested;
     public event Action<AccountPane>? ReloadRequested;
     public event Action<AccountPane>? FullscreenRequested;
-
-    public event Action<AccountPane>? PauseRequested;
     public event Action<AccountPane>? SettingsChanged;
     public event Action<AccountPane, ExtensionInfo, Point>? PopupRequested;
     public event Action<AccountPane>? VoteRequested;
@@ -264,8 +262,6 @@ internal sealed class AccountPane : UserControl
                 Diag?.Page(message);
             else if (message == "F11")
                 FullscreenRequested?.Invoke(this);
-            else if (message == "F8")
-                PauseRequested?.Invoke(this);
             else if (message is not null && Echo.Parse(message) is Echo.Click click)
                 Clicked?.Invoke(this, click);
         };

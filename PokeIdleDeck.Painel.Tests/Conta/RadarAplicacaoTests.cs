@@ -77,30 +77,20 @@ public sealed class RadarAplicacaoTests : IDisposable
     }
 
     [Fact]
-    public void Margem_de_compra_acima_do_teto_fica_no_teto() =>
-        Assert.Equal(1000, PokeIdleDeck.Painel.Apresentacao.VistaMercado.AplicarCampo(PreferenciasMercado.Padrao, PokeIdleDeck.Painel.Apresentacao.CampoMercado.MargemCompra, "1500").MargemCompraPct);
-
-    [Fact]
-    public void Compra_sozinha_exige_modo_ligado_conexao_e_sem_pausa()
+    public void Preferencia_antiga_com_compra_automatica_nao_compra_nada_e_perde_as_chaves()
     {
+        const string Antiga = """{"margemMinimaPct":25,"compraAutomatica":true,"margemCompraPct":30,"precoMaxCompra":9000000,"gastoMaxDia":9000000,"reservaGold":0}""";
+        _banco.GravarMeta(PreferenciasMercado.Chave, Antiga);
         var app = Criar();
-        Assert.False(app.Automacao.PodeComprarSozinho());
-        app.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, AutomaticoConfirmado = true });
-        Assert.True(app.Automacao.PodeComprarSozinho());
-        app.PausarAutomacao(_agora + Hora);
-        Assert.False(app.Automacao.PodeComprarSozinho());
-        app.RetomarAutomacao();
-        app.DefinirConexao(() => false);
-        Assert.False(app.Automacao.PodeComprarSozinho());
-    }
-
-    [Fact]
-    public void Preferencias_novas_nascem_desligadas_e_sao_regravadas()
-    {
-        Assert.False(PreferenciasMercado.Padrao.CompraAutomatica);
-        var app = Criar();
-        app.SalvarPreferenciasMercado(PreferenciasMercado.Padrao with { CompraAutomatica = true, PrecoMaxCompra = 10, GastoMaxDia = 20, ReservaGold = 0, MargemCompraPct = 40 });
-        var lida = Criar().Mercado!.Prefs;
-        Assert.Equal((true, 10L, 20L, 0L, 40d), (lida.CompraAutomatica, lida.PrecoMaxCompra, lida.GastoMaxDia, lida.ReservaGold, lida.MargemCompraPct));
+        Assert.Equal(25, app.Mercado!.Prefs.MargemMinimaPct);
+        for (var i = 0; i < 120; i++)
+        {
+            _agora += 1_000;
+            app.TiqueAutomacao();
+            app.TiqueMercado();
+        }
+        Assert.DoesNotContain(_enviados, c => c.T is "market.comprar" or "market.anuncio");
+        app.SalvarPreferenciasMercado(app.Mercado.Prefs with { MargemMinimaPct = 26 });
+        Assert.DoesNotContain("ompra", _banco.LerMeta(PreferenciasMercado.Chave));
     }
 }

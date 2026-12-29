@@ -14,25 +14,46 @@ public class CompraMercadoTests
     private static readonly TetoPokemon ColecaoCheia = new(new(10, 5000), new(5000, 5000));
 
     [Fact]
-    public void Colecao_cheia_segura_a_compra_automatica_e_a_manual_e_volta_ao_abrir_vaga()
+    public void Oportunidades_na_tela_nunca_viram_compra_sozinhas()
+    {
+        var c = new Cenario { Oportunidades = [Op("7", 800_000, 90), Op("9", 1, 90)] };
+        for (var i = 0; i < 600; i++)
+            c.Avancar(1_000);
+        Assert.Empty(c.Enviados);
+        Assert.Empty(c.M.Status.Compras);
+        Assert.Null(c.M.Status.Texto);
+    }
+
+    [Fact]
+    public void Um_clique_compra_uma_vez_e_nao_segue_para_a_proxima_oportunidade()
+    {
+        var c = new Cenario { Oportunidades = [Op("7", 800_000), Op("9", 300_000)] };
+        c.AteComprar();
+        c.Evento("""{"k":"mktSorteio","id":7,"fase":"fim","ok":true}""");
+        for (var i = 0; i < 600; i++)
+            c.Avancar(1_000);
+        Assert.Equal(["market.anuncio", "market.comprar"], c.Tipos);
+        Assert.False(c.M.Status.Compras.Single().Automatica);
+    }
+
+    [Fact]
+    public void Colecao_cheia_segura_a_compra_e_volta_ao_abrir_vaga()
     {
         var c = new Cenario { Teto = ColecaoCheia };
-        c.M.Tique();
-        Assert.Empty(c.Enviados);
         Assert.Contains("Coleção cheia", c.M.Status.Texto);
         Assert.Contains("Coleção cheia", c.M.Pedir("7", 800_000));
         Assert.Empty(c.Enviados);
         c.Teto = ColecaoCheia with { Colecao = new(4999, 5000) };
-        c.M.Tique();
+        Assert.Null(c.M.Pedir("7", 800_000));
         Assert.Equal(["market.anuncio"], c.Tipos);
         Assert.DoesNotContain("Coleção cheia", c.M.Status.Texto);
     }
 
     [Fact]
-    public void Colecao_que_enche_durante_a_conferencia_nao_compra_e_tenta_depois()
+    public void Colecao_que_enche_durante_a_conferencia_nao_compra_e_so_um_novo_clique_tenta()
     {
         var c = new Cenario();
-        c.M.Tique();
+        c.M.Pedir("7", 800_000);
         c.Teto = ColecaoCheia;
         c.Anuncio("7", 800_000);
         Assert.Equal(0, c.Compras);
@@ -40,6 +61,8 @@ public class CompraMercadoTests
         c.Teto = null;
         c.Avancar(60_000);
         c.Anuncio("7", 800_000);
+        Assert.Equal(0, c.Compras);
+        c.AteComprar();
         Assert.Equal(1, c.Compras);
     }
 
@@ -47,24 +70,14 @@ public class CompraMercadoTests
     public void Depot_cheio_nao_segura_a_compra()
     {
         var c = new Cenario { Teto = new(new(5000, 5000), new(10, 5000)) };
-        c.M.Tique();
+        c.M.Pedir("7", 800_000);
         Assert.Single(c.Enviados);
     }
-
-    private static readonly PreferenciasMercado Limites = PreferenciasMercado.Padrao with
-    {
-        CompraAutomatica = true,
-        PrecoMaxCompra = 1_000_000,
-        GastoMaxDia = 1_500_000,
-        ReservaGold = 100_000,
-    };
 
     private sealed class Cenario
     {
         public long Agora = 1_800_000_000_000;
-        public PreferenciasMercado Prefs = Limites;
         public double? Gold = 5_000_000;
-        public bool PodeAutomatico = true;
         public TetoPokemon? Teto;
         public SituacaoComando? Resposta = SituacaoComando.Enviado;
         public string? Gravado;
@@ -84,10 +97,8 @@ public class CompraMercadoTests
                 return Resposta;
             },
             () => Agora,
-            () => Prefs,
             () => JogadorDe(gold: Gold) with { Teto = Teto },
             () => Oportunidades,
-            () => PodeAutomatico,
             new LivroCompras(() => Gravado, t =>
             {
                 if (FalharGravacao)
@@ -115,7 +126,7 @@ public class CompraMercadoTests
 
         public void AteComprar()
         {
-            M.Tique();
+            M.Pedir("7", 800_000);
             Anuncio("7", 800_000);
         }
 
@@ -141,11 +152,11 @@ public class CompraMercadoTests
     public void Confere_o_anuncio_antes_e_so_depois_compra_uma_vez()
     {
         var c = new Cenario();
-        c.M.Tique();
+        c.M.Pedir("7", 800_000);
         Assert.Equal(new[] { "market.anuncio" }, c.Tipos);
         c.Anuncio("7", 800_000);
         Assert.Equal("""{"t":"market.comprar","id":7,"qtd":1,"preco":800000,"moeda":"gold","sorteioUi":1}""", c.Enviados[1].C.ParaJson());
-        Assert.Equal(OrigensAutomacao.Compra, c.Enviados[1].Origem);
+        Assert.Equal(OrigensAutomacao.Usuario, c.Enviados[1].Origem);
         Assert.Equal(SituacaoCompra.Pendente, c.Situacao);
         c.Avancar(1000);
         c.Anuncio("7", 800_000);
@@ -201,7 +212,7 @@ public class CompraMercadoTests
     public void Anuncio_diferente_do_que_o_radar_viu_nao_e_comprado(string caso)
     {
         var c = new Cenario();
-        c.M.Tique();
+        c.M.Pedir("7", 800_000);
         switch (caso)
         {
             case "preco": c.Anuncio("7", 800_001); break;
@@ -221,65 +232,25 @@ public class CompraMercadoTests
     public void Anuncio_que_nao_existe_mais_e_abandonado()
     {
         var c = new Cenario();
-        c.M.Tique();
+        c.M.Pedir("7", 800_000);
         c.M.Receber(JsonNode.Parse("""{"t":"market","aba":"anuncio","id":7,"anuncio":null}"""));
         c.Avancar(1000);
         Assert.Single(c.Enviados);
     }
 
-    [Theory]
-    [InlineData("precoMax")]
-    [InlineData("gasto")]
-    [InlineData("reserva")]
-    [InlineData("desligada")]
-    [InlineData("margem")]
-    [InlineData("caro")]
-    [InlineData("acimaDoDia")]
-    [InlineData("semReserva")]
-    [InlineData("semGold")]
-    [InlineData("modo")]
-    public void Sem_passar_em_todos_os_limites_nao_compra(string caso)
-    {
-        var c = new Cenario();
-        switch (caso)
-        {
-            case "precoMax": c.Prefs = Limites with { PrecoMaxCompra = null }; break;
-            case "gasto": c.Prefs = Limites with { GastoMaxDia = null }; break;
-            case "reserva": c.Prefs = Limites with { ReservaGold = null }; break;
-            case "desligada": c.Prefs = Limites with { CompraAutomatica = false }; break;
-            case "margem": c.Oportunidades = [Op("7", 800_000, 29)]; break;
-            case "caro": c.Oportunidades = [Op("7", 1_000_001)]; break;
-            case "acimaDoDia": c.Prefs = Limites with { GastoMaxDia = 799_999 }; break;
-            case "semReserva": c.Gold = 899_999; break;
-            case "semGold": c.Gold = null; break;
-            case "modo": c.PodeAutomatico = false; break;
-        }
-        c.M.Tique();
-        Assert.Empty(c.Enviados);
-    }
-
     [Fact]
-    public void Limite_apertado_entre_a_conferencia_e_a_resposta_cancela()
-    {
-        var c = new Cenario();
-        c.M.Tique();
-        c.Prefs = Limites with { CompraAutomatica = false };
-        c.Anuncio("7", 800_000);
-        Assert.Equal(0, c.Compras);
-    }
-
-    [Fact]
-    public void O_gasto_em_24_horas_vale_depois_de_reabrir_o_deck()
+    public void O_gasto_em_24_horas_aparece_depois_de_reabrir_o_deck_e_some_no_dia_seguinte()
     {
         var c = new Cenario();
         c.AteComprar();
         c.Evento("""{"k":"mktSorteio","id":7,"fase":"fim","ok":true}""");
-        c.Oportunidades = [Op("9", 800_000)];
         c.M = c.Nova();
         c.Avancar(60_000);
-        Assert.Single(c.Tipos, t => t == "market.anuncio");
+        Assert.Equal(800_000, c.M.Status.Gasto24h);
+        Assert.StartsWith("Gasto nas últimas 24 h: 800", c.M.Status.Texto);
         c.Avancar(86_400_000);
-        Assert.Equal(2, c.Tipos.Count(t => t == "market.anuncio"));
+        Assert.Equal(0, c.M.Status.Gasto24h);
+        Assert.Null(c.M.Status.Texto);
     }
 
     [Fact]
@@ -404,15 +375,15 @@ public class CompraMercadoTests
     }
 
     [Fact]
-    public void Anuncio_em_retencao_volta_a_valer_quando_ela_acaba()
+    public void Anuncio_em_retencao_nao_e_comprado_e_so_um_novo_clique_tenta_de_novo()
     {
         var c = new Cenario();
-        c.M.Tique();
+        c.M.Pedir("7", 800_000);
         c.Anuncio("7", 800_000, compravelEm: c.Agora + 60_000);
-        c.Avancar(30_000);
+        c.Avancar(61_000);
         Assert.Single(c.Enviados);
-        c.Avancar(31_000);
-        Assert.Equal(2, c.Enviados.Count);
+        c.AteComprar();
+        Assert.Equal(1, c.Compras);
     }
 
     [Fact]
@@ -425,16 +396,18 @@ public class CompraMercadoTests
     }
 
     [Fact]
-    public void Pedido_de_2fa_para_a_compra_automatica()
+    public void Pedido_de_2fa_orienta_a_cancelar_e_o_aviso_some_quando_a_compra_termina()
     {
-        var c = new Cenario { Oportunidades = [Op("7", 800_000), Op("9", 300_000)] };
+        var c = new Cenario();
         c.AteComprar();
         c.Evento("""{"k":"tfaPedir","acao":"compra"}""");
         Assert.Equal(SituacaoCompra.Pendente, c.Situacao);
         c.Avancar(60_000);
         Assert.Equal(1, c.Compras);
-        Assert.Single(c.Tipos, t => t == "market.anuncio");
         Assert.Contains("2FA", c.M.Status.Texto);
+        Assert.Contains("cancele", c.M.Status.Texto);
+        c.Evento("""{"k":"mktSorteio","id":7,"fase":"fim","perdeu":true}""");
+        Assert.Null(c.M.Status.Texto);
     }
 
     [Fact]
@@ -469,32 +442,20 @@ public class CompraMercadoTests
     }
 
     [Fact]
-    public void No_recomendar_simula_uma_vez_sem_contar_gasto()
-    {
-        var c = new Cenario();
-        c.M.Tique();
-        c.Resposta = SituacaoComando.Simulado;
-        c.Anuncio("7", 800_000);
-        Assert.Equal(0, c.M.Status.Gasto24h);
-        Assert.Empty(c.M.Status.Compras);
-        c.Avancar(60_000);
-        Assert.Equal(1, c.Compras);
-    }
-
-    [Fact]
     public void Compra_segurada_pelo_guardiao_nao_conta_gasto()
     {
         var c = new Cenario();
-        c.M.Tique();
+        c.M.Pedir("7", 800_000);
         c.Resposta = null;
         c.Anuncio("7", 800_000);
         Assert.Empty(c.M.Status.Compras);
+        Assert.Contains("segurada", c.M.Status.Mensagem);
     }
 
     [Fact]
-    public void Botao_compra_o_confirmado_mesmo_com_a_automatica_desligada()
+    public void Botao_compra_o_que_foi_confirmado()
     {
-        var c = new Cenario { Prefs = PreferenciasMercado.Padrao, PodeAutomatico = false };
+        var c = new Cenario();
         Assert.Null(c.M.Pedir("7", 800_000));
         c.Anuncio("7", 800_000);
         Assert.Equal(1, c.Compras);
@@ -505,19 +466,11 @@ public class CompraMercadoTests
     [Fact]
     public void Botao_recusa_preco_mudado_anuncio_sumido_e_gold_insuficiente()
     {
-        var c = new Cenario { Prefs = PreferenciasMercado.Padrao };
+        var c = new Cenario();
         Assert.NotNull(c.M.Pedir("7", 700_000));
         Assert.NotNull(c.M.Pedir("99", 800_000));
         c.Gold = 799_999;
         Assert.NotNull(c.M.Pedir("7", 800_000));
         Assert.Empty(c.Enviados);
-    }
-
-    [Fact]
-    public void Ligada_sem_os_limites_explica_o_que_falta()
-    {
-        var c = new Cenario { Prefs = PreferenciasMercado.Padrao with { CompraAutomatica = true } };
-        Assert.Contains("preço máximo", c.M.Status.Texto);
-        Assert.Contains("reserva", c.M.Status.Texto);
     }
 }

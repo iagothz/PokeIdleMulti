@@ -150,20 +150,4 @@ public static class MapaDrops
         return new DropPorHora(d.Chave, d.ItemId, d.Nome, d.Fonte, d.Chance, d.QtdPorAbate,
             abatesH is double ah ? d.QtdPorAbate * ah * (limite?.ParcelaDoDia ?? 1) : null, limite);
     }
-
-    public static (LinhaMapaHunt Linha, double PorHora)? MelhorHuntParaItem(string chave, IReadOnlyList<LinhaMapaHunt> linhas)
-    {
-        (LinhaMapaHunt Linha, double PorHora)? melhor = null;
-        foreach (var l in linhas)
-        {
-            if (!l.Liberada)
-                continue;
-            var porHora = l.Drops.FirstOrDefault(d => d.Chave == chave)?.PorHora;
-            if (porHora is not double ph || ph <= 0)
-                continue;
-            if (melhor is null || ph > melhor.Value.PorHora)
-                melhor = (l, ph);
-        }
-        return melhor;
-    }
 }

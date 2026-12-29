@@ -103,15 +103,6 @@ public class MapaDropsTests
     }
 
     [Fact]
-    public void Melhor_hunt_liberada_com_o_maior_por_hora_do_item()
-    {
-        var linhas = Linhas();
-        Assert.Equal("out", MapaDrops.MelhorHuntParaItem("10", linhas)?.Linha.Slug);
-        Assert.Equal("out", MapaDrops.MelhorHuntParaItem("70013", linhas)?.Linha.Slug);
-        Assert.Null(MapaDrops.MelhorHuntParaItem("inexistente", linhas));
-    }
-
-    [Fact]
     public void Lista_onde_cai_do_maior_por_hora_e_os_bosses()
     {
         var linhas = Linhas();

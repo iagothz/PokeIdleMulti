@@ -104,7 +104,6 @@ internal sealed partial class DeckForm
                     return;
                 BeginInvoke(() =>
                 {
-                    MostrarPausa();
                     if (_config.PainelConta == indice)
                         _painel.Mostrar(instantaneo);
                 });
@@ -131,10 +130,8 @@ internal sealed partial class DeckForm
         };
         _painel.AvisoSazonalConfirmado += desde => _servicos[_config.PainelConta].ConfirmarAvisoSazonal(desde);
         _painel.TopCatchPedido += () => _servicos[_config.PainelConta].PedirTopCatch(true);
-        _painel.PularHuntTopCatch += slug => _servicos[_config.PainelConta].PularHuntTopCatch(slug);
         _painel.PreferenciasAutomacaoAlteradas += (mudar, nick) => _servicos[_config.PainelConta].AlterarPreferenciasAutomacao(mudar, nick);
         _painel.CancelarViagem += () => _servicos[_config.PainelConta].CancelarViagem();
-        _painel.RetomarAutomacaoPedido += () => _servicos[_config.PainelConta].RetomarAutomacao();
         AbaOpcoes.Versao = VersaoDeck;
         AbaOpcoes.RaizBackup = GravadorBackup.RotuloDa(RaizDoBackup(), PastaDownloads.Caminho());
         var opcoes = _painel.Opcoes;
@@ -549,48 +546,6 @@ internal sealed partial class DeckForm
         _painel.Aba = abaAntes;
     }
 
-    private const string TextoPausarTudo = "⏸ Pausar tudo";
-    private const string TextoRetomarTudo = "▶ Retomar tudo";
-    private static readonly TimeSpan DuracaoPausa = TimeSpan.FromMinutes(30);
-
-    private bool AlgumaPausada => _servicos.Any(s => s.Atual.Modelo?.Automacao?.PausaAte is not null);
-
-    private void AlternarPausa()
-    {
-        if (AlgumaPausada)
-            RetomarTudo();
-        else
-            PausarTudo();
-    }
-
-    private void PausarTudo()
-    {
-        var ate = DateTimeOffset.UtcNow + DuracaoPausa;
-        foreach (var s in _servicos)
-            s.PausarAutomacao(ate);
-        _logPainel.Info("Automação pausada em todas as contas", new Dictionary<string, object?> { ["minutos"] = DuracaoPausa.TotalMinutes });
-        MostrarPausa(true);
-    }
-
-    private void RetomarTudo()
-    {
-        foreach (var s in _servicos)
-            s.RetomarAutomacao();
-        _logPainel.Info("Automação retomada em todas as contas");
-        MostrarPausa(false);
-    }
-
-    private void MostrarPausa(bool? forcar = null)
-    {
-        var pausado = forcar ?? AlgumaPausada;
-        var texto = pausado ? TextoRetomarTudo : TextoPausarTudo;
-        if (_pausaButton.Text != texto)
-        {
-            _pausaButton.Text = texto;
-            _pausaButton.ForeColor = pausado ? Theme.Warn : Theme.Text;
-        }
-    }
-
     private async Task SelfTestAutomacaoAsync(Action<string, bool, string> check, Func<Func<bool>, int, Task<bool>> esperar, Func<int, string, Task<string>> eval, string socket)
     {
         var abaAntes = _painel.Aba;
@@ -602,48 +557,35 @@ internal sealed partial class DeckForm
             "estado: { cheio: true, nick: 'teste', level: 50, gold: 100, huntSlug: 'bellsprout', balls: { '1': 5 }, passe: { ultimo: 0, degrau: 0 } } }); 1");
         await esperar(() => _servicos[0].Atual.Nick == "teste", 3);
         var servico = _servicos[0];
-        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar, Passe = true });
-        servico.Viajar("oddish");
-        bool simulou = await esperar(() => servico.Atual.Modelo?.Automacao?.Comandos.Count(c => c.Situacao == SituacaoComando.Simulado) >= 1, 6);
-        bool aviso = await esperar(() => _painel.TextoDaAbaAutomacao.Contains(VistaAutomacao.TextoModo(ModoAutomacao.Recomendar)), 3);
-        await Task.Delay(500);
-        SalvarAba("PokeIdleDeck-automacao.png");
-        check("painel: a aba Automação mostra o modo Recomendar e registra as decisões como simuladas",
-            simulou && aviso && _painel.TextoDaAbaAutomacao.Contains("simulado"),
-            $"comandos={servico.Atual.Modelo?.Automacao?.Comandos.Count} texto='{Resumir(_painel.TextoDaAbaAutomacao)}'");
-        var acoes = new List<string>();
-        for (int i = 0; i < Accounts; i++)
+        async Task<List<string>> Acoes()
         {
-            string bruto = await eval(i, "JSON.stringify((window.__enviados || []).map(m => m && m.t))");
-            var lista = JsonNode.Parse(System.Text.Json.JsonSerializer.Deserialize<string>(bruto) ?? "[]")?.AsArray() ?? [];
-            acoes.AddRange(lista.Select(n => n?.GetValue<string>() ?? "").Where(t => ComandosDeAcao.Contains(t)).Select(t => $"conta{i + 1}:{t}"));
+            var acoes = new List<string>();
+            for (int i = 0; i < Accounts; i++)
+            {
+                string bruto = await eval(i, "JSON.stringify((window.__enviados || []).map(m => m && m.t))");
+                var lista = JsonNode.Parse(System.Text.Json.JsonSerializer.Deserialize<string>(bruto) ?? "[]")?.AsArray() ?? [];
+                acoes.AddRange(lista.Select(n => n?.GetValue<string>() ?? "").Where(t => ComandosDeAcao.Contains(t)).Select(t => $"conta{i + 1}:{t}"));
+            }
+            return acoes;
         }
-        check("painel: em modo simulação nenhum comando de ação chega ao jogo em nenhuma conta",
-            acoes.Count == 0,
-            $"acoes=[{string.Join(", ", acoes)}]");
-        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with
-        {
-            Modo = ModoAutomacao.Automatico,
-            AutomaticoConfirmado = true,
-            Passe = true,
-        });
+        await Task.Delay(3000);
+        var sozinho = await Acoes();
+        check("painel: sem clique nenhum comando de ação chega ao jogo em nenhuma conta", sozinho.Count == 0, $"acoes=[{string.Join(", ", sozinho)}]");
         servico.ReceberDaPagina("painel:{\"tipo\":\"conexao\",\"recebidoEm\":1,\"dados\":{\"aberta\":false}}");
-        bool segurou = await esperar(() => servico.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true, 6);
-        bool mostrouSegurado = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("segurado: sem conexão"), 3);
-        check("painel: no Automático sem conexão com o jogo a ação fica segurada e o histórico diz o motivo",
-            segurou && mostrouSegurado,
+        servico.Viajar("oddish");
+        bool segurou = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("segurado: sem conexão"), 5);
+        check("painel: Viajar sem conexão com o jogo não envia nada e o histórico diz o motivo",
+            segurou && (await Acoes()).Count == 0,
             $"texto='{Resumir(_painel.TextoDaAbaAutomacao)}'");
-        PausarTudo();
-        PausarTudo();
-        bool pausou = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("Pausado · volta em 30 min") && _pausaButton.Text == TextoRetomarTudo, 3);
-        _painel.RolarAutomacaoAoTopo();
-        await Task.Delay(300);
-        SalvarAba("PokeIdleDeck-automacao-pausa.png");
-        AlternarPausa();
-        bool retomou = await esperar(() => !_painel.TextoDaAbaAutomacao.Contains("Pausado") && _pausaButton.Text == TextoPausarTudo, 3);
-        check("painel: F8 sempre pausa por 30 min (repetir não retoma), mostra na aba e o botão Retomar tudo retoma",
-            pausou && retomou,
-            $"pausou={pausou} retomou={retomou} botão='{_pausaButton.Text}'");
+        servico.ReceberDaPagina("painel:{\"tipo\":\"conexao\",\"recebidoEm\":1,\"dados\":{\"aberta\":true}}");
+        servico.Viajar("oddish");
+        bool indo = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("indo para oddish"), 5);
+        await Task.Delay(4000);
+        SalvarAba("PokeIdleDeck-automacao.png");
+        var doClique = await Acoes();
+        check("painel: um clique em Viajar envia um único pedido de troca de hunt",
+            indo && doClique is ["conta1:hunt.select"],
+            $"indo={indo} acoes=[{string.Join(", ", doClique)}] texto='{Resumir(_painel.TextoDaAbaAutomacao)}'");
         _painel.RolarAutomacaoAteDiario();
         await Task.Delay(300);
         SalvarAba("PokeIdleDeck-automacao-diario.png");
@@ -651,7 +593,7 @@ internal sealed partial class DeckForm
         long hojePasse = PokeIdleDeck.Painel.Dominio.PasseBatalha.Dia(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         await eval(0, "window.__msg({ t: 'estado', estado: { level: 50, passe: { ultimo: " + hojePasse + ", degrau: 7 }, automation: { preyCartela2: 1, prey: { dia: '" + hojePrey +
             "', cartelas: [{ lista: [43, 69], pk: 43, bonus: 'captura', est: 2, n: [0, 0, 0] }, { lista: [150], bonus: 'spawn', est: 3, n: [0, 0, 0] }] } } } }); 1");
-        bool diario = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("Dia 7 de 30 · já coletado hoje") && _painel.TextoDaAbaAutomacao.Contains("+6% de captura · 2★"), 5);
+        bool diario = await esperar(() => _painel.TextoDaAbaAutomacao.Contains("Passe: dia 7 de 30 · já coletado hoje") && _painel.TextoDaAbaAutomacao.Contains("+6% de captura · 2★"), 5);
         await Task.Delay(300);
         _painel.RolarAutomacaoAteDiario();
         await Task.Delay(300);
@@ -660,7 +602,7 @@ internal sealed partial class DeckForm
         servico.ReceberDaPagina("painel:{\"tipo\":\"conexao\",\"recebidoEm\":1,\"dados\":{\"aberta\":true}}");
         servico.CancelarViagem();
         await eval(0, "window.__msg({ t: 'batalha', ev: [{ k: 'autoVendaDepot', ativo: true }] }); 1");
-        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Recomendar });
+        servico.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao);
         bool venda = await esperar(() => _painel.TextoDaAbaAutomacao.Contains(VistaAutomacao.TextoNoJogo) && _painel.TextoDaAbaAutomacao.Contains("Auto Venda do jogo: ligada"), 5);
         _painel.RolarAutomacaoAteAutoVenda();
         await Task.Delay(300);

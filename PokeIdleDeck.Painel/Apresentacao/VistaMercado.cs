@@ -15,10 +15,6 @@ public enum CampoMercado
     AmostrasMinimas,
     DiasVendas,
     PaginasMax,
-    MargemCompra,
-    PrecoMaxCompra,
-    GastoMaxDia,
-    ReservaGold,
 }
 
 public sealed record LinhaOportunidadeVista(string Id, IReadOnlyList<string> Celulas, double MargemPct, double Preco = 0, string Confirmacao = "", string FonteCurta = "");
@@ -41,15 +37,11 @@ public sealed record VistaMercado(
     bool PodeComprar = false)
 {
     public const int MaxLinhasCompras = 10;
-    public const string TituloCompra = "Compra automática";
+    public const string TituloCompra = "Compra";
     public const string TituloCompras = "Últimas compras do Deck";
-    public const string TextoChaveCompra = "Comprar sozinho as oportunidades";
-    public const string TextoAjudaCompra = "Só no modo Automático, só pokémon à venda por Coins, um de cada vez. O Deck confere o anúncio antes e espera o sorteio. Deixar um limite vazio impede a compra. O gasto conta as últimas 24 h, com as compras do botão Comprar; esse botão só exige Coins suficientes.";
+    public const string TextoAjudaCompra = "O Deck só compra quando você clica em Comprar e confirma: um pokémon de cada vez, só por Coins. Antes, ele confere o anúncio de novo; depois, espera o sorteio.";
     public const string TextoComprar = "Comprar";
     public const string TituloConfirmarCompra = "Comprar no Mercado";
-    public const string TituloConfirmarChave = "Compra automática";
-    public const string VerboConfirmarChave = "Ligar a compra";
-    public const string TextoConfirmarChave = "No modo Automático o Deck vai gastar Coins de verdade nas oportunidades que couberem nos seus limites. O valor justo é uma estimativa e a compra não tem volta.";
 
     public IReadOnlyList<string> Compras => UltimasCompras ?? [];
 
@@ -71,14 +63,6 @@ public sealed record VistaMercado(
         (CampoMercado.AmostrasMinimas, "Amostras mínimas"),
         (CampoMercado.DiasVendas, "Dias de vendas"),
         (CampoMercado.PaginasMax, "Páginas por varredura"),
-    ];
-
-    public static readonly IReadOnlyList<(CampoMercado Campo, string Rotulo)> CamposCompra =
-    [
-        (CampoMercado.MargemCompra, "Margem mínima (%)"),
-        (CampoMercado.PrecoMaxCompra, "Preço máximo por compra"),
-        (CampoMercado.GastoMaxDia, "Gasto máximo por dia"),
-        (CampoMercado.ReservaGold, "Reserva de Coins"),
     ];
 
     private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-BR");
@@ -236,10 +220,6 @@ public sealed record VistaMercado(
         CampoMercado.PrecoMax => p.PrecoMax?.ToString(CultureInfo.InvariantCulture) ?? "",
         CampoMercado.AmostrasMinimas => p.AmostrasMinimas.ToString(CultureInfo.InvariantCulture),
         CampoMercado.DiasVendas => p.DiasVendas.ToString(CultureInfo.InvariantCulture),
-        CampoMercado.MargemCompra => p.MargemCompraPct.ToString(CultureInfo.InvariantCulture),
-        CampoMercado.PrecoMaxCompra => p.PrecoMaxCompra?.ToString(CultureInfo.InvariantCulture) ?? "",
-        CampoMercado.GastoMaxDia => p.GastoMaxDia?.ToString(CultureInfo.InvariantCulture) ?? "",
-        CampoMercado.ReservaGold => p.ReservaGold?.ToString(CultureInfo.InvariantCulture) ?? "",
         _ => p.PaginasMax.ToString(CultureInfo.InvariantCulture),
     };
 
@@ -251,12 +231,12 @@ public sealed record VistaMercado(
 
     private static readonly Regex ComMilhares = new(@"^\d{1,3}([.,\s]\d{3})+$", RegexOptions.CultureInvariant);
 
-    private static long? PrecoOuNulo(string texto, double minimo = 1)
+    private static long? PrecoOuNulo(string texto)
     {
         var limpo = texto.Trim();
         if (ComMilhares.IsMatch(limpo))
             limpo = string.Concat(limpo.Where(char.IsAsciiDigit));
-        return limpo.Length > 0 && Numero(limpo) is double n && n >= minimo ? (long)Math.Min(PreferenciasMercado.PrecoMaximo, Math.Floor(n)) : null;
+        return limpo.Length > 0 && Numero(limpo) is double n && n >= 1 ? (long)Math.Min(PreferenciasMercado.PrecoMaximo, Math.Floor(n)) : null;
     }
 
     public static PreferenciasMercado AplicarCampo(PreferenciasMercado p, CampoMercado campo, string texto)
@@ -269,10 +249,6 @@ public sealed record VistaMercado(
             CampoMercado.PrecoMax => p with { PrecoMax = PrecoOuNulo(texto) },
             CampoMercado.AmostrasMinimas => p with { AmostrasMinimas = Inteiro(texto, p.AmostrasMinimas) },
             CampoMercado.DiasVendas => p with { DiasVendas = Inteiro(texto, p.DiasVendas) },
-            CampoMercado.MargemCompra => p with { MargemCompraPct = Numero(texto) is double m && m >= 1 ? m : p.MargemCompraPct },
-            CampoMercado.PrecoMaxCompra => p with { PrecoMaxCompra = PrecoOuNulo(texto) },
-            CampoMercado.GastoMaxDia => p with { GastoMaxDia = PrecoOuNulo(texto) },
-            CampoMercado.ReservaGold => p with { ReservaGold = PrecoOuNulo(texto, 0) },
             _ => p with { PaginasMax = Inteiro(texto, p.PaginasMax) },
         };
         return PreferenciasMercado.Ler(System.Text.Json.JsonSerializer.SerializeToNode(novo, JsonMercado.Opcoes));

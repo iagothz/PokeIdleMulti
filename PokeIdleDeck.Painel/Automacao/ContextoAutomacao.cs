@@ -13,8 +13,6 @@ public interface IContextoAutomacao
     bool Enviar(Comando? comando, string origem);
 
     ILogPainel Log { get; }
-
-    bool UltimoEnvioSimulado => false;
 }
 
 internal static class Ctx

@@ -31,11 +31,9 @@ public sealed partial class AplicacaoConta
 {
     private RastreadorTopCatch _rastreadorTopCatch = new();
     private PreferenciasAutomacao _preferenciasAutomacao = PreferenciasAutomacao.Padrao;
-    private Postar _postar = (_, _) => SituacaoComando.Simulado;
+    private Postar _postar = (_, _) => SituacaoComando.Recusado;
     private ServicoAutomacao? _automacao;
     private int _primeiroIdComando = 1;
-    private long? _pausaAte;
-    private string? _avisoAutomacao;
     private int _versaoSessoes;
     private readonly Memo<ModeloTopCatch?> _memoTopCatch = new();
     private readonly Memo<ModeloShinies> _memoShinies = new();
@@ -49,10 +47,8 @@ public sealed partial class AplicacaoConta
     public void SalvarPreferenciasAutomacao(PreferenciasAutomacao p)
     {
         p = PreferenciasAutomacao.Ler(p.ParaJson());
-        if (p.Modo != _preferenciasAutomacao.Modo)
-            _avisoAutomacao = null;
         _preferenciasAutomacao = p;
-        _logAutomacao.Info("Preferências de automação alteradas", new Dictionary<string, object?> { ["ligada"] = p.Ligada });
+        _logAutomacao.Info("Preferências de recomendação alteradas", Ctx.De(("criterio", p.Criterio.ToString()), ("margemPct", p.MargemPct), ("tier", p.OutlandTier)));
         if (_repositorio is null)
             return;
         try
@@ -61,7 +57,7 @@ public sealed partial class AplicacaoConta
         }
         catch (Exception erro)
         {
-            _log.Error("Falha ao gravar as preferências de automação", null, erro);
+            _log.Error("Falha ao gravar as preferências de recomendação", null, erro);
         }
     }
 
@@ -76,51 +72,10 @@ public sealed partial class AplicacaoConta
         return true;
     }
 
-    public long? PausaAutomacao => _pausaAte;
-
-    public void PausarAutomacao(long ateMs)
-    {
-        _pausaAte = ateMs;
-        _logAutomacao.Info("Automação pausada", Ctx.De(("ate", DateTimeOffset.FromUnixTimeMilliseconds(ateMs).ToString("O"))));
-    }
-
-    public void RetomarAutomacao()
-    {
-        if (_pausaAte is null)
-            return;
-        _pausaAte = null;
-        _logAutomacao.Info("Automação retomada");
-    }
-
-    private void MudarModoAutomacao(ModoAutomacao modo, string aviso)
-    {
-        SalvarPreferenciasAutomacao(_preferenciasAutomacao with { Modo = modo });
-        _avisoAutomacao = aviso;
-        _logAutomacao.Warn("Modo da automação mudado sozinho", Ctx.De(("modo", PreferenciasAutomacao.NomeModo(modo)), ("aviso", aviso)));
-    }
-
     public void TiqueAutomacao()
     {
         _rastreadorTopCatch.VerificarVirada(_agora());
         Automacao.Tique();
-    }
-
-    public string? SemanaTopCatch() => _rastreadorTopCatch.Situacao()?.Semana;
-
-    public IReadOnlyList<AlvoTopCatch>? AlvosTopCatch(IReadOnlySet<string> pulados)
-    {
-        var s = _rastreadorTopCatch.Situacao();
-        if (s?.Especies is null)
-            return null;
-        return Analise.AlvosTopCatch.Calcular(_estado.Hunts, _estado.Jogador()?.Level, s.Especies, pulados);
-    }
-
-    public DestinoFarm? DestinoFarm(string item, int? tier)
-    {
-        var m = MontarDrops(tier, null);
-        if (MapaDrops.MelhorHuntParaItem(item, m.Linhas) is not { } melhor)
-            return null;
-        return new DestinoFarm(melhor.Linha.Slug, melhor.Linha.Outland ? m.Tier?.Tier : null);
     }
 
     public ModeloDrops Drops(int? tier) => MontarDrops(tier, _estado.RecebeuWelcome ? LimitesDeHoje() : null);
@@ -152,24 +107,14 @@ public sealed partial class AplicacaoConta
     }
 
     private ServicoAutomacao CriarAutomacao() => new(new DependenciasAutomacao(
-        () => _preferenciasAutomacao,
         () => _estado.Jogador(),
         (id, c) => _postar(id, c),
-        slug => RankingAtual()?.Linhas.FirstOrDefault(l => l.Slug == slug)?.MelhorPokemon?.Id.Texto,
-        CandidatasRotacao,
-        item => DestinoFarm(item, _preferenciasAutomacao.OutlandTier),
-        SemanaTopCatch,
-        AlvosTopCatch,
         _agora,
         _logAutomacao,
         _primeiroIdComando,
         () => _conectado(),
-        () => _pausaAte,
-        MudarModoAutomacao,
         () => _estado.Passe(AgoraDoJogo()),
         () => _estado.Prey(AgoraDoJogo()),
-        () => _estado.HuntPorSlug(_estado.Jogador()?.HuntSlug),
-        MelhoresHunts,
         id => _especies.Obter(id)?.Nome));
 
     public bool DefinirAutoVenda(bool ativo, string? nickEsperado)
@@ -190,27 +135,9 @@ public sealed partial class AplicacaoConta
             _adiantamentoDoRelogio = recebidoEm - (long)servidor;
     }
 
-    private IReadOnlyList<Hunt> MelhoresHunts()
-    {
-        if (_especies.Tamanho == 0)
-            return [];
-        return Rotacao.Melhores(CandidatasRotacao(), _estado.Jogador()?.Level ?? 0, _preferenciasAutomacao.Rotacao.Criterio)
-            .Select(_estado.HuntPorSlug)
-            .OfType<Hunt>()
-            .Take(PreyAutomatico.MaximoHunts)
-            .ToList();
-    }
-
     private Func<bool> _conectado = () => true;
 
     public void DefinirConexao(Func<bool> conectado) => _conectado = conectado;
-
-    private IReadOnlyList<CandidataRotacao> CandidatasRotacao() =>
-        (RankingAtual()?.Linhas ?? []).Select(l =>
-        {
-            var e = Recomendacoes.Estimar(l);
-            return new CandidataRotacao(l.Slug, l.Nivel, e.Valores.LucroH, e.Valores.XpH, e.Valores.GoldH, e.Confianca);
-        }).ToList();
 
     private void ReiniciarAutomacao()
     {
@@ -231,7 +158,7 @@ public sealed partial class AplicacaoConta
         }
         catch (Exception erro)
         {
-            _log.Error("Falha ao ler as preferências de automação; usando o padrão", null, erro);
+            _log.Error("Falha ao ler as preferências de recomendação; usando o padrão", null, erro);
             return PreferenciasAutomacao.Padrao;
         }
     }

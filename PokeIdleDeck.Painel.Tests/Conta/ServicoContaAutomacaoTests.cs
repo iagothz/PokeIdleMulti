@@ -82,68 +82,48 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         }
     }
 
-    private static readonly PreferenciasAutomacao Tudo = PreferenciasAutomacao.Padrao with
-    {
-        Modo = ModoAutomacao.Automatico,
-        Passe = true,
-        Rotacao = new PreferenciasRotacao(true, CriterioRotacao.Nivel, 1, 5),
-        TopCatch = new PreferenciasTopCatch(true, 20),
-    };
-
     private static string Conexao(bool aberta) =>
         "painel:" + new JsonObject { ["tipo"] = "conexao", ["recebidoEm"] = 1, ["dados"] = new JsonObject { ["aberta"] = aberta } }.ToJsonString();
 
     private IEnumerable<string> TiposPostados() => _postados.Select(f => JsonNode.Parse(f)!["comando"]!["t"]!.GetValue<string>());
 
     [Fact]
-    public async Task Recomendar_nunca_posta_comando_de_acao()
+    public async Task Sem_clique_so_saem_comandos_de_leitura()
     {
-        var s = Novo();
-        s.ReceberDaPagina(Welcome("Ana"));
-        s.ReceberDaPagina(Conexao(true));
-        await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(Tudo with { Modo = ModoAutomacao.Recomendar });
+        var s = await ComLogin();
         s.PedirTopCatch(true);
         await Tiques(5);
-        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Simulado) == true);
         await Esperar(() => !_postados.IsEmpty);
-        foreach (var frame in _postados)
-        {
-            var t = JsonNode.Parse(frame)!["comando"]!["t"]!.GetValue<string>();
-            Assert.Contains(t, Comandos.DeLeitura);
-        }
+        Assert.All(TiposPostados(), t => Assert.Contains(t, Comandos.DeLeitura));
     }
 
     [Fact]
     public async Task Preferencias_gravadas_por_nick_no_meta()
     {
-        var p = Tudo with { Rotacao = Tudo.Rotacao with { MargemPct = 12 } };
+        var p = PreferenciasAutomacao.Padrao with { MargemPct = 12 };
         var s = Novo();
         s.ReceberDaPagina(Welcome("Ana"));
         await Esperar(() => s.Atual.Nick == "Ana");
         s.SalvarPreferenciasAutomacao(p);
-        await Esperar(() => s.Atual.Modelo?.PreferenciasAutomacao?.Rotacao.MargemPct == 12);
+        await Esperar(() => s.Atual.Modelo?.PreferenciasAutomacao?.MargemPct == 12);
         await s.DisposeAsync();
         SqliteConnection.ClearAllPools();
         var reaberta = Novo();
         reaberta.ReceberDaPagina(Welcome("Ana"));
-        await Esperar(() => reaberta.Atual.Modelo?.PreferenciasAutomacao?.Rotacao.MargemPct == 12);
+        await Esperar(() => reaberta.Atual.Modelo?.PreferenciasAutomacao?.MargemPct == 12);
         Assert.Equal(p.ParaJson().ToJsonString(), reaberta.Atual.Modelo!.PreferenciasAutomacao!.ParaJson().ToJsonString());
     }
 
     [Fact]
-    public async Task Troca_de_nick_recarrega_preferencias_e_reinicia_automacao()
+    public async Task Troca_de_nick_recarrega_preferencias_e_encerra_a_viagem()
     {
-        var s = Novo();
-        s.ReceberDaPagina(Welcome("Ana"));
-        await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico });
+        var s = await ComLogin();
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { MargemPct = 12 });
         s.Viajar("geodude");
         await Esperar(() => s.Atual.Modelo?.Automacao?.Viagem is not null);
         s.ReceberDaPagina(Welcome("Bia"));
-        await Esperar(() => s.Atual.Nick == "Bia" && s.Atual.Modelo?.Automacao?.Ligada == false);
+        await Esperar(() => s.Atual.Nick == "Bia" && s.Atual.Modelo?.PreferenciasAutomacao == PreferenciasAutomacao.Padrao);
         var m = s.Atual.Modelo!.Automacao!;
-        Assert.False(m.Ligada);
         Assert.Empty(m.Comandos);
         Assert.Null(m.Viagem);
     }
@@ -152,13 +132,11 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     public async Task Salvar_sem_nick_nao_grava()
     {
         var s = Novo();
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico });
+        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { MargemPct = 12 });
         await Tiques(2);
         Assert.False(Directory.Exists(_pasta) && Directory.EnumerateFiles(_pasta, "*.db").Any());
         s.ReceberDaPagina(Welcome("Ana"));
-        await Esperar(() => s.Atual.Nick == "Ana");
-        await Esperar(() => s.Atual.Modelo?.PreferenciasAutomacao?.Ligada == false);
-        Assert.False(s.Atual.Modelo!.Automacao!.Ligada);
+        await Esperar(() => s.Atual.Nick == "Ana" && s.Atual.Modelo?.PreferenciasAutomacao == PreferenciasAutomacao.Padrao);
     }
 
     [Fact]
@@ -181,24 +159,23 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Conexao_da_pagina_libera_e_bloqueia_a_automacao()
+    public async Task Viajar_sai_uma_vez_com_conexao_e_fica_segurado_sem_ela()
     {
-        var s = Novo();
-        s.ReceberDaPagina(Welcome("Ana"));
-        s.ReceberDaPagina(Conexao(true));
-        await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
-        await Tiques(3);
-        await Esperar(() => TiposPostados().Contains("passe.resgatar"));
-        while (_postados.TryDequeue(out _))
-        {
-        }
-        s.ReceberDaPagina(Conexao(false));
+        var s = await ComLogin();
         s.Viajar("geodude");
+        await Tiques(5);
+        await Esperar(() => TiposPostados().Contains("hunt.select"));
+        Assert.Single(TiposPostados(), t => t == "hunt.select");
+        s.ReceberDaPagina(Conexao(false));
+        s.CancelarViagem();
+        s.Viajar("geodude");
+        await EsperarSegurado(s);
         await Tiques(3);
-        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true);
-        Assert.Empty(TiposPostados());
+        Assert.Single(TiposPostados(), t => t == "hunt.select");
     }
+
+    private static Task EsperarSegurado(ServicoConta s) =>
+        Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true);
 
     [Fact]
     public async Task EnviarLeituraAsync_recusa_escrita_como_invalido()
@@ -208,23 +185,6 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         Assert.False(r.Enviado);
         Assert.Equal(MotivoRecusa.Invalido, r.Motivo);
         Assert.Empty(_postados);
-    }
-
-    [Fact]
-    public async Task Pausa_do_servico_segura_a_automacao()
-    {
-        var s = Novo();
-        s.ReceberDaPagina(Welcome("Ana"));
-        s.ReceberDaPagina(Conexao(true));
-        await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
-        s.PausarAutomacao(_relogio.GetUtcNow().AddMinutes(30));
-        await Tiques(3);
-        await Esperar(() => s.Atual.Modelo?.Automacao?.PausaAte is not null);
-        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado) == true);
-        Assert.DoesNotContain("passe.resgatar", TiposPostados());
-        s.RetomarAutomacao();
-        await Esperar(() => s.Atual.Modelo?.Automacao?.PausaAte is null);
     }
 
     private static string ConexaoNova() => Conexao(true).Replace("\"aberta\":true", "\"aberta\":true,\"nova\":true");
@@ -241,21 +201,22 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Reconexao_so_libera_a_automacao_depois_de_um_login_novo(bool avisouFechamento)
+    public async Task Reconexao_so_libera_o_clique_depois_de_um_login_novo(bool avisouFechamento)
     {
         var s = await ComLogin();
         if (avisouFechamento)
             s.ReceberDaPagina(Conexao(false));
         s.ReceberDaPagina(ConexaoNova());
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
         s.ReceberDaPagina(Envelope(JsonNode.Parse("""{"t":"estado","estado":{"gold":999999}}""")!));
         await Esperar(() => s.Atual.Gold == 999999);
-        await Tiques(3);
-        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Situacao == SituacaoComando.Segurado && c.Motivo == "sem conexão") == true);
-        Assert.DoesNotContain("passe.resgatar", TiposPostados());
+        s.Viajar("geodude");
+        await EsperarSegurado(s);
+        Assert.DoesNotContain("hunt.select", TiposPostados());
         s.ReceberDaPagina(Welcome("Ana"));
-        await Tiques(62);
-        await Esperar(() => TiposPostados().Contains("passe.resgatar"));
+        await Tiques(2);
+        Assert.DoesNotContain("hunt.select", TiposPostados());
+        s.Viajar("geodude");
+        await Esperar(() => TiposPostados().Contains("hunt.select"));
     }
 
     [Fact]
@@ -268,10 +229,9 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
         s.ReceberDaPagina(ConexaoNova());
         s.SoltarLaco();
         await Esperar(() => s.Atual.Nick == "Ana");
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
-        await Tiques(3);
-        await Esperar(() => s.Atual.Modelo?.Automacao?.Comandos.Any(c => c.Motivo == "sem conexão") == true);
-        Assert.DoesNotContain("passe.resgatar", TiposPostados());
+        s.Viajar("geodude");
+        await EsperarSegurado(s);
+        Assert.DoesNotContain("hunt.select", TiposPostados());
     }
 
     [Fact]
@@ -279,8 +239,7 @@ public sealed class ServicoContaAutomacaoTests : IAsyncDisposable
     {
         var s = await ComLogin();
         s.ReceberDaPagina(Conexao(true));
-        s.SalvarPreferenciasAutomacao(PreferenciasAutomacao.Padrao with { Modo = ModoAutomacao.Automatico, Passe = true });
-        await Tiques(3);
-        await Esperar(() => TiposPostados().Contains("passe.resgatar"));
+        s.Viajar("geodude");
+        await Esperar(() => TiposPostados().Contains("hunt.select"));
     }
 }

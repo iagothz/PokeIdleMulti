@@ -20,25 +20,11 @@ public sealed class Comando
 
     public static Comando? HuntSelect(string slug) => Montar("hunt.select", ("slug", slug));
 
-    public static Comando? TeamActive(string pokemonId) => Montar("team.active", ("pokemonId", pokemonId));
-
-    public static Comando? TeamActive(long pokemonId) => Montar("team.active", ("pokemonId", pokemonId));
-
-    public static Comando? OutlandTier(int tier) => Montar("outland.tier", ("tier", tier));
-
     public static Comando TopCatchPedir() => Montar("topcatch.pedir")!;
 
     public static Comando RankingPedir() => Montar("ranking.pedir", ("aba", "capturas"))!;
 
     public static Comando WikiEconomia() => Montar("wiki.economia")!;
-
-    public static Comando PasseResgatar() => Montar("passe.resgatar")!;
-
-    public static Comando? PreyRoletarGratis(int cartela, string dia) =>
-        Montar("prey.roletar", ("cartela", cartela), ("categoria", "tudo"), ("dia", dia), ("n", 0));
-
-    public static Comando? PreyEscolher(int cartela, string dia, int pk) =>
-        Montar("prey.escolher", ("cartela", cartela), ("dia", dia), ("pk", pk));
 
     public static Comando? MarketAnuncio(long id) => Montar("market.anuncio", ("id", id));
 

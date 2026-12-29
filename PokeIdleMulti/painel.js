@@ -6,9 +6,8 @@
   const LOTE_POR_CICLO = 200;
   const TIPOS = new Set(['welcome', 'estado', 'batalha', 'topCatch', 'ranking', 'market', 'tetosDoDia']);
   const TIPOS_COMANDO = new Set([
-    'hunt.select', 'team.active', 'outland.tier',
+    'hunt.select',
     'topcatch.pedir', 'ranking.pedir', 'market.listar', 'market.historicoGlobal',
-    'passe.resgatar', 'prey.roletar', 'prey.escolher',
     'market.anuncio', 'market.historicoCompras', 'market.comprar',
     'shop.autoVendaDepot', 'wiki.economia',
   ]);

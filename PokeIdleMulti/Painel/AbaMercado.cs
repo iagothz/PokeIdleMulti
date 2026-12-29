@@ -21,8 +21,6 @@ internal sealed class AbaMercado : AbaRolavel
     private readonly Label _totais = Rotulo(Theme.Muted);
     private readonly ListView _oportunidades = Tabela(("Espécie", 130, HorizontalAlignment.Left), ("Preço", 50, HorizontalAlignment.Right), ("Justo", 54, HorizontalAlignment.Right), ("Fonte", 110, HorizontalAlignment.Left), ("Margem", 62, HorizontalAlignment.Right), ("%", 44, HorizontalAlignment.Right), ("", 64, HorizontalAlignment.Left));
     private readonly Label _tituloCompra = Titulo(VistaMercado.TituloCompra);
-    private readonly UiSwitch _comprarSozinho = new(VistaMercado.TextoChaveCompra) { Margin = new Padding(2, 4, 2, 2) };
-    private readonly TableLayoutPanel _camposCompra = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, Margin = new Padding(2, 2, 2, 4) };
     private readonly Label _textoCompra = Rotulo(Theme.Destaque);
     private readonly Label _mensagemCompra = Rotulo(Theme.Warn);
     private readonly Label _ajudaCompra = Rotulo(Theme.Muted);
@@ -34,7 +32,6 @@ internal sealed class AbaMercado : AbaRolavel
     private const int ColunaComprar = 6;
     private const int LarguraComJusto = 500;
     private static readonly (int Coluna, int Largura)[] ColunasDoJusto = [(2, 54), (3, 110)];
-    private bool _preenchendo;
     private bool _podiaComprar;
     private ModeloConta? _modelo;
     private VistaMercado? _vista;
@@ -46,8 +43,7 @@ internal sealed class AbaMercado : AbaRolavel
         _controles.Controls.Add(_progresso);
         _progresso.Margin = new Padding(4, 8, 2, 2);
         MontarCampos(_campos, VistaMercado.Campos);
-        MontarCampos(_camposCompra, VistaMercado.CamposCompra);
-        foreach (var c in new Control[] { _vazio, _controles, _avisoRmt, _aviso, _mensagemCompra, _tituloOportunidades, _instrucao, _totais, _oportunidades, _semOportunidades, _tituloCompra, _comprarSozinho, _camposCompra, _textoCompra, _ajudaCompra, _tituloCompras, _compras, _tituloPreferencias, _campos, _tituloSumidos, _sumidos })
+        foreach (var c in new Control[] { _vazio, _controles, _avisoRmt, _aviso, _mensagemCompra, _tituloOportunidades, _instrucao, _totais, _oportunidades, _semOportunidades, _tituloCompra, _textoCompra, _ajudaCompra, _tituloCompras, _compras, _tituloPreferencias, _campos, _tituloSumidos, _sumidos })
             Fluxo.Empilhado(c);
         _ajudaCompra.Text = VistaMercado.TextoAjudaCompra;
         _oportunidades.ShowItemToolTips = true;
@@ -67,7 +63,6 @@ internal sealed class AbaMercado : AbaRolavel
             e.Handled = true;
             Comprar(linha);
         };
-        _comprarSozinho.CheckedChanged += (_, _) => MudarCompraAutomatica();
         _botao.Click += (_, _) =>
         {
             if (_vista?.Varrendo == true)
@@ -116,22 +111,6 @@ internal sealed class AbaMercado : AbaRolavel
         var nick = _modelo?.Nick;
         if (DeckBox.Confirm(FindForm(), linha.Confirmacao, VistaMercado.TituloConfirmarCompra, VistaMercado.TextoComprar, danger: true))
             ComprarPedido?.Invoke(linha.Id, linha.Preco, nick);
-    }
-
-    private void MudarCompraAutomatica()
-    {
-        if (_preenchendo)
-            return;
-        var ligar = _comprarSozinho.Checked;
-        var nick = _modelo?.Nick;
-        if (ligar && !DeckBox.Confirm(FindForm(), VistaMercado.TextoConfirmarChave, VistaMercado.TituloConfirmarChave, VistaMercado.VerboConfirmarChave, danger: true))
-        {
-            _preenchendo = true;
-            _comprarSozinho.Checked = false;
-            _preenchendo = false;
-            return;
-        }
-        PreferenciasAlteradas?.Invoke(p => p with { CompraAutomatica = ligar }, nick);
     }
 
     private void PintarBotaoComprar(object? origem, DrawListViewSubItemEventArgs e)
@@ -210,14 +189,11 @@ internal sealed class AbaMercado : AbaRolavel
             foreach (var (campo, caixa) in _caixas)
                 if (!caixa.Focused && caixa.Text != VistaMercado.ValorCampo(p, campo))
                     caixa.Text = VistaMercado.ValorCampo(p, campo);
-        _tituloCompra.Visible = _comprarSozinho.Visible = _camposCompra.Visible = _ajudaCompra.Visible = tem;
+        _tituloCompra.Visible = _ajudaCompra.Visible = tem;
         Definir(_textoCompra, v.TextoCompra);
         Definir(_mensagemCompra, v.MensagemCompra);
         _tituloCompras.Visible = v.Compras.Count > 0;
         Definir(_compras, v.Compras.Count > 0 ? string.Join("\n", v.Compras) : null);
-        _preenchendo = true;
-        _comprarSozinho.Checked = _modelo?.Mercado?.Prefs.CompraAutomatica == true;
-        _preenchendo = false;
         if (_podiaComprar != v.PodeComprar)
         {
             _podiaComprar = v.PodeComprar;

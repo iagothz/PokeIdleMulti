@@ -25,10 +25,6 @@ public sealed record VistaDrops(
     string? DicaTier,
     IReadOnlyList<OpcaoVista> Itens,
     string? Item,
-    string? BotaoFarm,
-    bool FarmHabilitado,
-    string? AvisoFarm,
-    string? AvisoDesligada,
     IReadOnlyList<LinhaOndeVista> Onde,
     IReadOnlyList<OpcaoVista> Hunts,
     string? Hunt,
@@ -38,10 +34,7 @@ public sealed record VistaDrops(
     bool LimiteEsgotado = false)
 {
     public const string TextoSemLogin = "O mapa de drops aparece depois do login no jogo.";
-    public const string TextoFarmar = "Farmar este item";
-    public const string Parar = "Parar de farmar";
     public const string TextoEsperandoLimite = "Esperando o jogo informar o limite de hoje; o por hora ainda não conta com ele.";
-    public const string DicaLigar = "Ligue as automações na aba Automação";
     public const string Maximo = "maximo";
     private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-BR");
 
@@ -52,7 +45,7 @@ public sealed record VistaDrops(
             yield return Vazio;
             yield break;
         }
-        foreach (var t in new[] { DicaTier, AvisoFarm, AvisoDesligada, NotaLimite, ResumoHunt })
+        foreach (var t in new[] { DicaTier, NotaLimite, ResumoHunt })
             if (t is not null)
                 yield return t;
         foreach (var o in Onde)
@@ -80,18 +73,13 @@ public sealed record VistaDrops(
 
     public static string RotuloMult(double mult) => "×" + mult.ToString("0.###", Pt);
 
-    public static PreferenciasAutomacao Farmar(PreferenciasAutomacao p, string item, string nome) =>
-        VistaAutomacao.Alternar(p with { Farm = new PreferenciasFarm(true, item, nome) }, "farm", true);
-
-    public static PreferenciasAutomacao PararFarm(PreferenciasAutomacao p) => VistaAutomacao.Alternar(p, "farm", false);
-
     public static int? TierDe(string valor) =>
         valor == Maximo ? null : int.TryParse(valor, NumberStyles.Integer, CultureInfo.InvariantCulture, out var t) ? t : null;
 
-    public static VistaDrops Montar(ModeloDrops m, PreferenciasAutomacao prefs, TierOutland? maximo, VisaoDrops visao, string? itemEscolhido, string? huntEscolhida, string? huntAtual = null, DestinoFarm? destino = null, bool outlandAberta = false)
+    public static VistaDrops Montar(ModeloDrops m, PreferenciasAutomacao prefs, TierOutland? maximo, VisaoDrops visao, string? itemEscolhido, string? huntEscolhida, string? huntAtual = null, bool outlandAberta = false)
     {
         if (m.Linhas.Count == 0)
-            return new VistaDrops(TextoSemLogin, [], Maximo, null, [], null, null, false, null, null, [], [], null, null, []);
+            return new VistaDrops(TextoSemLogin, [], Maximo, null, [], null, [], [], null, null, []);
         var tiers = m.Tiers.Select(t => new OpcaoVista(
             t.Tier.ToString(CultureInfo.InvariantCulture),
             $"{t.Rotulo} · nv {Formatar.Numero(t.Nivel)} · {Mult(t)}{(m.NivelTreinador is double n && t.Nivel > n ? " · travado" : "")}"))
@@ -108,19 +96,8 @@ public sealed record VistaDrops(
         if (visao == VisaoDrops.Item)
         {
             var item = itens.Any(i => i.Valor == itemEscolhido) ? itemEscolhido : itens.FirstOrDefault()?.Valor;
-            var nomeItem = itens.FirstOrDefault(i => i.Valor == item)?.Texto ?? item ?? "";
-            var farm = prefs.Farm;
-            var farmandoEste = farm.Ligado && farm.Item == item;
-            var nomeDestino = destino is null ? null : m.Linhas.FirstOrDefault(l => l.Slug == destino.Slug)?.Nome ?? destino.Slug;
-            var aviso = farm.Ligado && farm.Item is not null
-                ? $"Farmando {farm.Nome ?? farm.Item}{(nomeDestino is not null ? $" · destino: {nomeDestino}" : "")}. A rotação de hunts fica pausada e o destino é reavaliado a cada {Formatar.Numero(prefs.Rotacao.ReavaliarMin)} min."
-                : null;
             return new VistaDrops(
                 null, tiers, escolhido, dica, itens, item,
-                farmandoEste ? Parar : TextoFarmar,
-                farmandoEste || prefs.Ligada,
-                aviso,
-                prefs.Ligada ? null : "Para farmar um item, ligue as automações na aba Automação.",
                 item is null ? [] : LinhasOnde(MapaDrops.MapaPorItem(item, m.Linhas, m.Bosses), outlandAberta),
                 hunts, null, null, [], NotaDoLimite(m, item), LimiteDoItem(m, item) is { Esgotado: true });
         }
@@ -139,7 +116,7 @@ public sealed record VistaDrops(
             Formatar.Quantidade(d.QtdPorAbate),
             d.PorHora is double ph ? Formatar.Quantidade(ph) : Formatar.Vazio,
             d.Limite is { Esgotado: true })).ToList();
-        return new VistaDrops(null, tiers, escolhido, dica, itens, null, null, false, null, null, [], hunts, slug, resumo, drops);
+        return new VistaDrops(null, tiers, escolhido, dica, itens, null, [], hunts, slug, resumo, drops);
     }
 
     private static LimiteDrop? LimiteDoItem(ModeloDrops m, string? item) =>
